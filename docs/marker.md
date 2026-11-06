@@ -141,9 +141,39 @@ Nutzdaten.
 5. **Danach** — Gyro+Flow-Brücke zwischen Markern; Mobil ohne Telemetrie mit
    `move` (Client und Kamera-Agent).
 
+## Spike-Ergebnis (06.11.2026, Notebook-Webcam 1280×720, Chrome)
+
+Tag 60 mm, Brennweite aus dem Blatt (f/w 0,774, zweimal auf 1 % reproduziert),
+Tag und Kamera ruhig, je Messung 2 s:
+
+| Breite | erkennen p50/p95 | 0,5 m σ x/y/z | 1 m σ x/y/z | Reichweite (Seite ≥ 20 px, Trefferquote) |
+|---|---|---|---|---|
+| 480 px | 5 / 12 ms | 1/0/4 mm | 3/1/10 mm | ~1,0 m |
+| 640 px | 8 / 12 ms | 0/0/2 mm | 1/1/7 mm | 1,3 m bei 41 %, 1,5 m bei 5 % |
+| 960 px | 14 / 19 ms | 0/0/1 mm | 2/1/8 mm | 1,85 m bei ~90 %, σ z 30 mm |
+
+Schräg 45° in 1 m: 1/0/4 mm. Die Pose ist damit weit unter den Schwellen
+(10 mm x/y, 30 mm z); **js-aruco2 reicht, OpenCV.js ist nicht nötig.** Die
+Grenze ist nicht die Bibliothek, sondern die **Pixelzahl pro Tag**: unter
+~22 px Seite bricht die Erkennung ein, die Hamming-Distanz steigt. Ab Werk
+nahm der Detektor bis 11 falsche von 36 Bits an und erfand IDs aus dem
+Hintergrund — Grenze 4, Mindestseite 20 px.
+
+Folgen für Schritt 2:
+
+* **Zwei Betriebsarten.** Suchen: ganzes Bild bei 640 px, wenige Male pro
+  Sekunde. Verfolgen: nur ein Ausschnitt um die letzte Tag-Lage, aber aus dem
+  **vollen** Kamerabild (1280 oder 1920 px). Der Ausschnitt ist klein, also
+  schnell, und die Reichweite wächst mit der Kameraauflösung statt mit der
+  Rechenzeit — ein 6-cm-Tag auf 3 m wird damit realistisch.
+* Reichweite planbar: Seite_px = f/w · Breite · Taggröße / Abstand. Für Tags
+  an Racks (2–3 m) eher 8–10 cm drucken.
+* Noch offen: Erkennungszeit am Telefon (nur die Zeile „erkennen p50“ fehlt;
+  Notebook 8 ms bei 640 px, Telefon erwartet 3–5×).
+
 ## Offen
 
-* Spike-Ergebnis: Bildrate, Erkennungszeit, Rauschen (Schwellen im PoC-README).
+* Erkennungszeit am Telefon (siehe Spike-Ergebnis).
 * Akku und Bildrate mit **beiden** Detektoren bei laufendem SLAM — erst in
   Schritt 2 messbar.
 * Wörterbuch: MIP_36h12 (250 IDs, robust) als Vorgabe; ob ARUCO 7×7 (1023 IDs)

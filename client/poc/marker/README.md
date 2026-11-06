@@ -50,6 +50,12 @@ erfindet so IDs aus Mustern im Hintergrund; die Seite begrenzt das auf
 | Schräge Sicht (45°) | wird noch erkannt? POSIT-Fehler stabil? |
 | Bildrate der Seite | bleibt bei 30 fps, während erkannt wird? |
 
+## Ergebnis
+
+Steht in [docs/marker.md](../../../docs/marker.md#spike-ergebnis-06112026-notebook-webcam-1280720-chrome):
+js-aruco2 reicht, die Grenze ist die Pixelzahl pro Tag. Vom Telefon fehlt nur
+noch die Erkennungszeit.
+
 ## Dateien
 
 - `aruco.html` — das Messgerät. Parameter stehen im Kopf der Datei.
