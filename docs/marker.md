@@ -253,3 +253,13 @@ Folgen für Schritt 2:
 * Wörterbuch: MIP_36h12 (250 IDs, robust) als Vorgabe; ob ARUCO 7×7 (1023 IDs)
   als zweites angeboten wird, hängt an der Erkennungsrate bei kleinen Tags.
 * Mehrere Beobachter im Mobil-Modus; Frischeschwelle für Telemetrie.
+* **Unauffällige Tags** (Idee 06.11.2026): Tags aus Polarisationsfolie
+  (Zellen um 90° gedreht bzw. links-/rechtszirkular wie Kino-3D-Brillen,
+  Verzögerungsschicht nach außen) sind fürs Auge gleichmäßig grau, für eine
+  Kamera mit Analysator ein ArUco-Muster. Linear kippt mit der Kameradrehung,
+  zirkular verliert ab ~45° Sicht; Spielertelefone haben keinen Filter.
+  Zweite Variante: zwei Schwarz (Ruß vs. Farbstoff), nur im Infrarot ein
+  Muster. Beides passt zur **festen Kamera als Agent** (Filter vor der Linse
+  oder Polarisationssensor), nicht zum Telefon. Für Wohnräume bleibt das
+  Wandbild als Bild-Target der unaufdringliche Weg. Versuch: 3D-Brille, ein
+  Glas vor die Kamera, das andere in Zellen auf weißen Karton.
