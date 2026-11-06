@@ -22,6 +22,16 @@
     ?d=1.0          Kalibrierung MIT Metermaß: ein Tag in d Metern Abstand → f
     ?dict=ARUCO_MIP_36h12   oder ARUCO (7x7, 1023 IDs)
     ?hz=0           0 = jedes Bild (rAF), sonst Erkennungen pro Sekunde (z. B. 10)
+    ?hd=4           höchste erlaubte Hamming-Distanz beim Decodieren (die
+                    Bibliothek nimmt sonst bis tau−1 = 11 von 36 Bits an und
+                    erfindet IDs aus Fliegenschiss)
+    ?minside=20     Tags mit kleinerer Seitenlänge (px) zählen nicht
+
+  „Messen 3 s“: nach 3 s Vorlauf werden 2 s eingefroren und als Messung
+  gelistet — so landen weder das Antippen noch das Weglegen in der Statistik.
+  Je Abstand einmal drücken; die Messungen sammeln sich im Protokoll.
+  Ohne ?f=/?fn= nimmt die Messung die zuletzt mit ?calib=sheet ermittelte
+  Brennweite aus localStorage.
 
   Unten links „Protokoll kopieren“: fasst Gerät, Einstellungen, Bildrate,
   Erkennungszeiten und das Rauschen je Tag zusammen — das ist, was zurückkommt.
@@ -49,7 +59,8 @@
 <canvas id="proc" hidden></canvas>
 <div id="hud">…</div>
 <div id="bar">
-  <button id="copy">Protokoll kopieren</button>
+  <button id="measure">Messen 3 s</button>
+  <button id="copy" class="alt">Protokoll kopieren</button>
   <button id="reset" class="alt">Messung neu</button>
 </div>
 <div id="tap"><p><b>Ajna · ArUco-Spike</b><br><br>Antippen startet die Rückkamera.<br>Tags aus <code>print.html</code> drucken, Kantenlänge des schwarzen Quadrats als <code>?size=</code> angeben (Vorgabe 0,06 m).<br>Kalibrieren ohne Metermaß: <code>?calib=sheet</code> mit dem Blatt <code>?ids=0-11</code>.</p></div>
@@ -73,6 +84,13 @@ const CFG = {
   gapMm: Math.max(0, parseFloat(q.get('gap') || '10')),
   dict: q.get('dict') || 'ARUCO_MIP_36h12',
   hz: parseFloat(q.get('hz') || '0'),
+  hd: parseInt(q.get('hd') || '4', 10),
+  minSide: parseFloat(q.get('minside') || '20'),
+}
+const STORE_KEY = 'ajna.aruco.fn'
+let fSource = CFG.f ? 'URL' : null
+if (!CFG.f && !q.get('d') && q.get('calib') !== 'sheet') {
+  try { const fn = parseFloat(localStorage.getItem(STORE_KEY)); if (fn > 0) { CFG.f = fn * CFG.w; fSource = 'gespeichert' } } catch {}
 }
 
 const video = document.getElementById('video')
@@ -85,8 +103,11 @@ const pctx = proc.getContext('2d', { willReadFrequently: true })
 let detector = null, posit = null, sheet = null, estimator = null
 let procH = 0
 // Messwerte
-const stats = { frames: 0, t0: 0, grabMs: [], detMs: [], seen: new Map() /* id → {n, side[], t[], err[]} */ }
+const stats = { frames: 0, t0: 0, grabMs: [], detMs: [], seen: new Map() /* id → {n, side[], t[], err[]} */, tooSmall: 0 }
 let lastHud = 0, lastDet = 0, fpsEma = 0, lastFrameT = 0, calibF = []
+// „Messen 3 s“: capture = { startAt, endAt, data: Map id → samples }, results go to measurements[]
+let capture = null
+const measurements = []
 
 const pct = (arr, p) => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))] }
 const mean = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0
@@ -94,7 +115,8 @@ const std = (a) => { if (a.length < 2) return 0; const m = mean(a); return Math.
 const sideOf = (c) => { let s = 0; for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; s += Math.hypot(a.x - b.x, a.y - b.y) } return s / 4 }
 
 function resetStats() {
-  stats.frames = 0; stats.t0 = performance.now(); stats.grabMs = []; stats.detMs = []; stats.seen = new Map(); calibF = []
+  stats.frames = 0; stats.t0 = performance.now(); stats.grabMs = []; stats.detMs = []; stats.seen = new Map(); stats.tooSmall = 0; calibF = []
+  measurements.length = 0; capture = null
   if (estimator) estimator.reset()
 }
 
@@ -106,7 +128,7 @@ async function start() {
   await video.play()
   procH = Math.round(CFG.w * video.videoHeight / video.videoWidth)
   proc.width = CFG.w; proc.height = procH
-  detector = new AR.Detector({ dictionaryName: CFG.dict })
+  detector = new AR.Detector({ dictionaryName: CFG.dict, maxHammingDistance: CFG.hd })
   // POSIT rechnet in Millimetern; die Brennweite gilt für das Verarbeitungsbild.
   posit = new POS.Posit(CFG.sizeM * 1000, CFG.f || CFG.w)
   if (CFG.calibSheet) {
@@ -135,16 +157,23 @@ function loop(now) {
   stats.grabMs.push(t2 - t1); stats.detMs.push(t3 - t2)
   if (stats.grabMs.length > 600) { stats.grabMs.shift(); stats.detMs.shift() }
 
+  const capturing = capture && now >= capture.startAt && now < capture.endAt
   const poses = markers.map(m => {
+    const side = sideOf(m.corners)
+    if (side < CFG.minSide) { stats.tooSmall++; return { m, pose: null, side, small: true } }
     const corners = m.corners.map(c => ({ x: c.x - CFG.w / 2, y: procH / 2 - c.y }))
     const pose = posit.pose(corners)
-    const side = sideOf(m.corners)
-    const s = stats.seen.get(m.id) || { n: 0, side: [], tx: [], ty: [], tz: [], err: [] }
-    s.n++; s.side.push(side)
+    const s = stats.seen.get(m.id) || { n: 0, side: [], tx: [], ty: [], tz: [], err: [], hd: [] }
+    s.n++; s.side.push(side); s.hd.push(m.hammingDistance)
     if (pose) {
       s.tx.push(pose.bestTranslation[0]); s.ty.push(pose.bestTranslation[1]); s.tz.push(pose.bestTranslation[2]); s.err.push(pose.bestError)
-      for (const k of ['side', 'tx', 'ty', 'tz', 'err']) if (s[k].length > 120) s[k].shift()
+      if (capturing) {
+        const c = capture.data.get(m.id) || { side: [], tx: [], ty: [], tz: [], err: [], hd: [] }
+        c.side.push(side); c.tx.push(pose.bestTranslation[0]); c.ty.push(pose.bestTranslation[1]); c.tz.push(pose.bestTranslation[2]); c.err.push(pose.bestError); c.hd.push(m.hammingDistance)
+        capture.data.set(m.id, c)
+      }
     }
+    for (const k of ['side', 'tx', 'ty', 'tz', 'err', 'hd']) if (s[k].length > 120) s[k].shift()
     stats.seen.set(m.id, s)
     // Kalibrierung: f = Seitenlänge_px · Abstand / Kantenlänge
     if (CFG.calibD && markers.length === 1) { calibF.push(side * CFG.calibD / CFG.sizeM); if (calibF.length > 120) calibF.shift() }
@@ -152,8 +181,28 @@ function loop(now) {
   })
 
   if (sheet) calibrateFromSheet(markers)
+  if (capture && now >= capture.endAt) finishCapture()
   draw(poses)
   if (now - lastHud > 250) { lastHud = now; hud.textContent = summary(poses) }
+}
+
+function startCapture() {
+  const now = performance.now()
+  capture = { startAt: now + 3000, endAt: now + 5000, data: new Map() }
+}
+function finishCapture() {
+  const no = measurements.length + 1
+  for (const [id, c] of capture.data) {
+    const d = c.tz.map((z, i) => Math.hypot(c.tx[i], c.ty[i], z))
+    measurements.push({ no, id, n: c.side.length, side: mean(c.side), dist: mean(d) / 1000, sd: std(d), sx: std(c.tx), sy: std(c.ty), sz: std(c.tz), err: mean(c.err), hd: mean(c.hd) })
+  }
+  if (!capture.data.size) measurements.push({ no, id: null })
+  capture = null
+}
+function perId(label, s) {
+  const d = s.tz.map((z, i) => Math.hypot(s.tx[i], s.ty[i], z) / 1000)
+  return `${label}: ${s.n} Sichtungen · Seite ${mean(s.side).toFixed(0)} px · Abstand ${mean(d).toFixed(2)} m` +
+    ` · Rauschen σ x/y/z ${std(s.tx).toFixed(0)}/${std(s.ty).toFixed(0)}/${std(s.tz).toFixed(0)} mm · POSIT-Fehler ${mean(s.err).toFixed(1)} · Hamming ${mean(s.hd).toFixed(1)}`
 }
 
 // Sheet calibration: match detected tags to the printed layout, fit one
@@ -177,6 +226,9 @@ function calibrateFromSheet(markers) {
   }
   sheetShift = best.shift
   estimator.add(best.src, best.dst)
+  if (estimator.accepted() >= 300 && estimator.accepted() % 50 === 0) {
+    try { localStorage.setItem(STORE_KEY, (estimator.f() / CFG.w).toFixed(4)) } catch {}
+  }
 }
 
 // Verarbeitungsbild → Bildschirm (object-fit: contain)
@@ -191,14 +243,14 @@ function draw(poses) {
   const { sc, ox, oy } = mapping()
   octx.clearRect(0, 0, overlay.width, overlay.height)
   octx.lineWidth = 3; octx.font = '16px ui-monospace, monospace'
-  for (const { m, pose } of poses) {
-    octx.strokeStyle = '#6ee787'; octx.beginPath()
+  for (const { m, pose, small } of poses) {
+    octx.strokeStyle = small ? '#ffcf6f' : '#6ee787'; octx.beginPath()
     m.corners.forEach((c, i) => { const x = ox + c.x * sc, y = oy + c.y * sc; i ? octx.lineTo(x, y) : octx.moveTo(x, y) })
     octx.closePath(); octx.stroke()
     // erste Ecke markieren (Orientierung)
     octx.fillStyle = '#ff8f8f'; octx.beginPath(); octx.arc(ox + m.corners[0].x * sc, oy + m.corners[0].y * sc, 5, 0, Math.PI * 2); octx.fill()
     const d = pose ? Math.hypot(...pose.bestTranslation) / 1000 : NaN
-    const label = `ID ${m.id}` + (pose ? ` · ${d.toFixed(2)} m` : '')
+    const label = `ID ${m.id}` + (pose ? ` · ${d.toFixed(2)} m` : small ? ' · zu klein' : '')
     const x = ox + m.corners[0].x * sc, y = oy + m.corners[0].y * sc - 10
     octx.fillStyle = 'rgba(0,0,0,0.6)'; octx.fillRect(x - 4, y - 16, octx.measureText(label).width + 8, 20)
     octx.fillStyle = '#fff'; octx.fillText(label, x, y)
@@ -209,11 +261,20 @@ function summary(poses) {
   const secs = (performance.now() - stats.t0) / 1000
   const lines = [
     `Ajna ArUco-Spike · ${CFG.dict} · Kamera ${video.videoWidth}×${video.videoHeight} → ${CFG.w}×${procH}` +
-      ` · Tag ${(CFG.sizeM * 100).toFixed(1)} cm · f=${CFG.f ? CFG.f + ' px' : (CFG.w + ' px (UNKALIBRIERT, ?f= setzen)')}`,
+      ` · Tag ${(CFG.sizeM * 100).toFixed(1)} cm · f=${CFG.f ? CFG.f.toFixed(0) + ' px (' + fSource + ')' : (CFG.w + ' px (UNKALIBRIERT, ?calib=sheet)')} · Hamming ≤ ${CFG.hd} · Seite ≥ ${CFG.minSide} px`,
     `Bildrate ${fpsEma.toFixed(1)} fps · Erkennungen ${(stats.frames / Math.max(secs, 0.01)).toFixed(1)}/s über ${secs.toFixed(0)} s` +
       ` · Bild holen ${pct(stats.grabMs, 0.5).toFixed(1)} ms · erkennen p50 ${pct(stats.detMs, 0.5).toFixed(1)} / p95 ${pct(stats.detMs, 0.95).toFixed(1)} ms`,
-    `Im Bild: ${poses.length ? poses.map(p => 'ID ' + p.m.id).join(', ') : '—'}`,
+    `Im Bild: ${poses.length ? poses.map(p => 'ID ' + p.m.id + (p.small ? ' (zu klein)' : '')).join(', ') : '—'}` + (stats.tooSmall ? ` · ${stats.tooSmall} Sichtungen zu klein` : ''),
   ]
+  if (capture) {
+    const now = performance.now()
+    lines.push(now < capture.startAt ? `MESSUNG in ${((capture.startAt - now) / 1000).toFixed(1)} s — ruhig halten` : `MESSUNG LÄUFT … ${((capture.endAt - now) / 1000).toFixed(1)} s`)
+  }
+  for (const m of measurements) {
+    lines.push(m.id == null ? `Messung ${m.no}: kein Tag im Bild`
+      : `Messung ${m.no} · ID ${m.id}: ${m.n} Bilder · Seite ${m.side.toFixed(0)} px · Abstand ${m.dist.toFixed(3)} m (σ ${m.sd.toFixed(0)} mm)` +
+        ` · σ x/y/z ${m.sx.toFixed(0)}/${m.sy.toFixed(0)}/${m.sz.toFixed(0)} mm · POSIT-Fehler ${m.err.toFixed(1)} · Hamming ${m.hd.toFixed(1)}`)
+  }
   if (estimator) {
     const f = estimator.f(), r = estimator.last
     const now = r ? (r.ok ? `Neigung ${r.tilt.toFixed(0)}° ✓ (Fehler ${r.rms.toFixed(1)} px)`
@@ -222,20 +283,18 @@ function summary(poses) {
       : 'mindestens zwei Tags des Blatts zeigen') : '—'
     lines.push(f
       ? `KALIBRIERUNG (Blatt): f ≈ ${f.toFixed(0)} px · f/w = ${(f / CFG.w).toFixed(3)} · Median ${(estimator.median() ?? 0).toFixed(0)} σ ${(estimator.spread() ?? 0).toFixed(0)} · ${estimator.accepted()} Bilder angenommen, ${estimator.rejected.tilt} zu flach, ${estimator.rejected.rms} unpassend · Eckenversatz ${sheetShift}
-→ Messung mit ?fn=${(f / CFG.w).toFixed(3)} · jetzt: ${now}`
+→ Messung mit ?fn=${(f / CFG.w).toFixed(3)}${estimator.accepted() >= 300 ? ' (gespeichert, gilt ohne Parameter)' : ''} · jetzt: ${now}`
       : `KALIBRIERUNG (Blatt): Blatt schräg (30–60°) aus mehreren Richtungen zeigen · jetzt: ${now}`)
   }
   if (CFG.calibD) lines.push(calibF.length ? `KALIBRIERUNG bei ${CFG.calibD} m: f ≈ ${mean(calibF).toFixed(0)} px (σ ${std(calibF).toFixed(0)}, n=${calibF.length}) → diese Seite mit ?f=${mean(calibF).toFixed(0)} neu laden` : `KALIBRIERUNG: genau EINEN Tag in ${CFG.calibD} m Abstand zeigen`)
-  for (const [id, s] of stats.seen) {
-    const d = s.tz.map((z, i) => Math.hypot(s.tx[i], s.ty[i], z) / 1000)
-    lines.push(`ID ${id}: ${s.n} Sichtungen · Seite ${mean(s.side).toFixed(0)} px · Abstand ${mean(d).toFixed(2)} m` +
-      ` · Rauschen σ x/y/z ${std(s.tx).toFixed(0)}/${std(s.ty).toFixed(0)}/${std(s.tz).toFixed(0)} mm · POSIT-Fehler ${mean(s.err).toFixed(1)}`)
-  }
+  lines.push('Live (letzte 2 s je ID, enthält Bewegung — für Rauschen die Messungen oben nehmen):')
+  for (const [id, s] of stats.seen) lines.push(perId(`ID ${id}`, s))
   return lines.join('\n')
 }
 
 document.getElementById('tap').addEventListener('click', () => start().catch(e => { hud.textContent = 'Kamera: ' + (e?.message || e); hud.className = 'err' }))
 document.getElementById('reset').addEventListener('click', resetStats)
+document.getElementById('measure').addEventListener('click', () => { if (detector && !capture) startCapture() })
 document.getElementById('copy').addEventListener('click', async () => {
   const text = `${navigator.userAgent}\n${location.search}\n${summary([])}`
   try { await navigator.clipboard.writeText(text); hud.textContent += '\n\n✓ kopiert' } catch { prompt('Protokoll:', text) }

@@ -25,12 +25,20 @@ Browser, in Brave und im WebView.
    Warum das ohne Abstand geht: steht in `calib.js` oben und in
    [docs/marker.md](../../../docs/marker.md#kalibrierung-ohne-metermaß).
    Zur Kontrolle gibt es weiterhin `?size=0.06&d=1.0` (ein Tag in genau 1 m).
-3. **Messen:** `/poc/marker/aruco.html?size=0.06&fn=N.NNN` — Tag aus 0,5 m, 1 m
-   und 2 m zeigen, je 10–20 s ruhig halten, dazwischen „Messung neu“. Einmal mit
-   `&w=480`, einmal mit `&w=960` wiederholen (`fn` gilt für alle Breiten).
+3. **Messen:** `/poc/marker/aruco.html?size=0.06` (die Brennweite liegt nach
+   der Kalibrierung im localStorage, sonst `&fn=N.NNN`). Tag und Kamera
+   **beide ruhig** — Tag an die Wand, Telefon aufstützen —, dann **„Messen
+   3 s“**: nach 3 s Vorlauf werden 2 s eingefroren und als Messung gelistet.
+   Das je einmal aus 0,5 m, 1 m und 2 m, dazu einmal schräg (45°). Die
+   Live-Zeilen darunter enthalten Bewegung und das Weglegen, daraus kein
+   Rauschen ablesen. Dann einmal mit `&w=480`, einmal mit `&w=960`.
 4. **„Protokoll kopieren“** und den Text hierher zurückgeben. Er enthält
-   Gerät, Einstellungen, Bildrate, Erkennungszeit (p50/p95) und je ID Abstand und
-   Rauschen (σ in mm) der POSIT-Pose.
+   Gerät, Einstellungen, Bildrate, Erkennungszeit (p50/p95) und je Messung
+   Abstand und Rauschen (σ in mm) der POSIT-Pose.
+
+Der Detektor nimmt ab Werk Codes mit bis zu 11 falschen von 36 Bits an und
+erfindet so IDs aus Mustern im Hintergrund; die Seite begrenzt das auf
+`?hd=4` und wertet Tags unter `?minside=20` Pixeln nicht (gelb gezeichnet).
 
 ## Was wir wissen wollen
 
