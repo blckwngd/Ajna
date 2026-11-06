@@ -77,7 +77,7 @@ zu klein wird.
 |---|---|
 | Anlegen | Im Editor eines Objekts, das man **bearbeiten** darf, Abschnitt „Marker“: **Generieren** (ArUco: der Server vergibt eine freie ID aus dem Wörterbuch, der Client rendert das SVG zum Drucken mit Name und Größe) oder **Bild hochladen** (Natural Feature). Kein freier Marker ohne Objekt. |
 | Verknüpfung | Ein Objekt trägt eine **Verankerung** (`state.anchor`): eine Liste von Tags, Bild oder ArUco gemischt. Ein Tag ist der Sonderfall einer Liste mit einem Eintrag. Siehe „Verankerung mit mehreren Tags". |
-| Lage | Der erste Tag der Liste ist der Bezug: sein Ursprung = Objektlage, Ausrichtung = `heading` des Objekts (wie heute). Alle weiteren Tags stehen mit ihrer Lage **relativ zum Bezugstag** in der Liste. |
+| Lage | **Bezug ist das Objekt selbst** (Lage + `heading`, wie heute), nicht ein Tag. Jeder Tag trägt seine Pose relativ zum Objektrahmen; der erste angelegte bekommt die Identität, ist aber nicht ausgezeichnet. Nur so lässt sich jeder Tag entfernen, ohne die anderen umzurechnen. |
 | Mehrere Objekte, eine Konstellation | Über Sammelobjekte: das Objekt mit der Verankerung ist der Elternteil (das Rack), die anderen (Server, Switch, Sensor) sind Kinder mit `local`-Versatz. Nichts Neues zu bauen — `parent`/`local` gibt es. |
 | ID-Wiederverwendung | Dieselbe Tag-ID darf an verschiedenen Orten vorkommen; die Zuordnung läuft wie heute über den Umkreis (`RADIUS_M`). 250 IDs sind kein globaler Vorrat, sondern ein lokaler. |
 
@@ -100,8 +100,23 @@ Bild ist. Dafür muss die Lage der Tags zueinander bekannt sein — und die
    entscheiden: ein Tag am Nachbarschrank ist genauso starr wie die eigenen.
    Die App kann aber **warnen**, wenn ein Tag seine Relativlage im Lauf des
    Scans geändert hat (etwas Bewegliches) oder nur in einem Bild war.
-3. **Speichern** als Liste; Bezugstag ist der erste bestätigte (Vorschlag:
-   der meistgesehene). Die Welt-Lage des Objekts bleibt, wie sie ist.
+3. **Speichern** als Liste, jeder Tag mit Pose relativ zum Objektrahmen. Die
+   Welt-Lage des Objekts bleibt, wie sie ist.
+
+**Anlegen ist Erweitern.** Es gibt einen Ablauf, „Verankerung erweitern", und
+er funktioniert ab null Tags: der erste bestätigte Tag bekommt die Identität,
+jeder weitere braucht im Scan ein Bild gemeinsam mit einem schon bekannten
+(oder eine Kette über andere neue). Bekannte Tags erscheinen im Scan grün,
+neue als Vorschlag. Derselbe Ablauf misst einen bestehenden Tag nach
+(„Nachmessen", etwa nach dem Umhängen eines Bilds). So wächst ein kleines
+Ein-Tag-Experiment ohne Neuanlage zur Konstellation.
+
+**Entfernen** ist Löschen eines Listeneintrags, nichts wird neu gerechnet —
+das ist der Grund, warum der Bezug das Objekt ist und nicht der erste Tag.
+Gilt auch für Brückentags (ein Tag in der Zimmerecke nur als Startpunkt des
+Scans): nach dem Scan entfernen, die über ihn gemessenen Posen bleiben gültig.
+Verschwindet der erste Tag, sitzt der Objektursprung an einer leeren Stelle;
+das ist die Objektlage, wer sie verschiebt, verschiebt alle Tags mit.
 
 Genauigkeit und Fallen, aus dem Spike abgeleitet:
 
@@ -164,9 +179,10 @@ gerade meinen. Die Spielerkorrektur ist ein Nebenprodukt derselben Messung.
   "anchor": {
     "mode": "fixed",                      // "fixed" | "mobile" — für die ganze Verankerung
     "tags": [
-      { "kind": "aruco", "dict": "ARUCO_MIP_36h12", "id": 17, "sizeM": 0.06 },   // Bezugstag: Objektlage
+      { "kind": "aruco", "dict": "ARUCO_MIP_36h12", "id": 17, "sizeM": 0.06,
+        "pose": { "x": 0, "y": 0, "z": 0, "rx": 0, "ry": 0, "rz": 0 } },        // Meter/Grad relativ zum Objektrahmen
       { "kind": "aruco", "dict": "ARUCO_MIP_36h12", "id": 18, "sizeM": 0.06,
-        "pose": { "x": 0, "y": -0.9, "z": 0, "rx": 0, "ry": 0, "rz": 0 } },     // Meter/Grad relativ zum Bezugstag
+        "pose": { "x": 0, "y": -0.9, "z": 0, "rx": 0, "ry": 0, "rz": 0 } },
       { "kind": "image", "image": "https://…/plakat.jpg", "sizeM": 0.42,
         "pose": { "x": 0.6, "y": -0.4, "z": 0, "rx": 0, "ry": 0, "rz": 0 } }
     ]
@@ -174,7 +190,8 @@ gerade meinen. Die Spielerkorrektur ist ein Nebenprodukt derselben Messung.
 }
 ```
 
-`pose` fehlt beim Bezugstag. Heutige Bild-Marker (`state.marker` mit `image`,
+Kein Tag ist ausgezeichnet; die Reihenfolge der Liste bedeutet nichts.
+Heutige Bild-Marker (`state.marker` mit `image`,
 `widthM`) werden beim Lesen auf eine Liste mit einem `image`-Eintrag
 abgebildet; nichts muss migriert werden. Schlüssel englisch, wie überall in
 Nutzdaten.
@@ -192,8 +209,9 @@ Nutzdaten.
 4. **Marker-relatives Rendern** — Objekt und seine Sammelobjekt-Kinder im
    Kameraraum, solange ein Tag der Verankerung sichtbar ist; mehrere
    sichtbare Tags gemeinsam.
-4b. **Scannen** — Relativlagen der Tags aus dem Abfahren mit der Kamera,
-   Bestätigen-Dialog, Warnung bei beweglichen Tags.
+4b. **Erweitern/Scannen** — ein Ablauf ab null Tags: Relativlagen aus dem
+   Abfahren mit der Kamera, Bestätigen-Dialog, Nachmessen, Entfernen,
+   Warnung bei beweglichen Tags.
 5. **Danach** — Gyro+Flow-Brücke zwischen Markern; Mobil ohne Telemetrie mit
    `move` (Client und Kamera-Agent).
 
