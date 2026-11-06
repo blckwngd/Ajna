@@ -13,8 +13,13 @@
   URL-Parameter:
     ?w=640          Breite des Verarbeitungsbilds in Pixeln (480 / 640 / 960)
     ?size=0.06      Kantenlänge des SCHWARZEN Quadrats in Metern, wie gedruckt
-    ?f=700          Brennweite in Pixeln des Verarbeitungsbilds (aus ?d= ermittelt)
-    ?d=1.0          Kalibrierung: Tag steht in d Metern Abstand → f wird angezeigt
+    ?f=700          Brennweite in Pixeln des Verarbeitungsbilds (aus der Kalibrierung)
+    ?fn=1.27        dasselbe als f/w — gilt für jede Verarbeitungsbreite
+    ?calib=sheet    Kalibrierung OHNE Metermaß: das gedruckte Blatt (print.html,
+                    ?ids=0-11&mm=30) schräg aus mehreren Richtungen zeigen → f
+                    aus den Homographien (Zhang). Layout über ?ids= ?cols= ?gap=
+                    wie beim Druck angeben; ?mm= ist dafür unerheblich.
+    ?d=1.0          Kalibrierung MIT Metermaß: ein Tag in d Metern Abstand → f
     ?dict=ARUCO_MIP_36h12   oder ARUCO (7x7, 1023 IDs)
     ?hz=0           0 = jedes Bild (rAF), sonst Erkennungen pro Sekunde (z. B. 10)
 
@@ -47,19 +52,25 @@
   <button id="copy">Protokoll kopieren</button>
   <button id="reset" class="alt">Messung neu</button>
 </div>
-<div id="tap"><p><b>Ajna · ArUco-Spike</b><br><br>Antippen startet die Rückkamera.<br>Tag aus <code>print.html</code> drucken, Kantenlänge des schwarzen Quadrats als <code>?size=</code> angeben (Vorgabe 0,06 m).</p></div>
+<div id="tap"><p><b>Ajna · ArUco-Spike</b><br><br>Antippen startet die Rückkamera.<br>Tags aus <code>print.html</code> drucken, Kantenlänge des schwarzen Quadrats als <code>?size=</code> angeben (Vorgabe 0,06 m).<br>Kalibrieren ohne Metermaß: <code>?calib=sheet</code> mit dem Blatt <code>?ids=0-11</code>.</p></div>
 
 <script src="vendor/cv.js"></script>
 <script src="vendor/aruco.js"></script>
 <script src="vendor/svd.js"></script>     <!-- posit1 braucht SVD davor -->
 <script src="vendor/posit1.js"></script>
+<script src="sheet.js"></script>
+<script src="calib.js"></script>
 <script>
 const q = new URLSearchParams(location.search)
 const CFG = {
   w: Math.max(240, parseInt(q.get('w') || '640', 10)),
   sizeM: parseFloat(q.get('size') || '0.06'),
-  f: q.get('f') ? parseFloat(q.get('f')) : null,
+  f: q.get('f') ? parseFloat(q.get('f')) : (q.get('fn') ? parseFloat(q.get('fn')) * Math.max(240, parseInt(q.get('w') || '640', 10)) : null),
   calibD: q.get('d') ? parseFloat(q.get('d')) : null,
+  calibSheet: q.get('calib') === 'sheet',
+  ids: q.get('ids') || '0-11',
+  cols: Math.max(1, parseInt(q.get('cols') || '3', 10)),
+  gapMm: Math.max(0, parseFloat(q.get('gap') || '10')),
   dict: q.get('dict') || 'ARUCO_MIP_36h12',
   hz: parseFloat(q.get('hz') || '0'),
 }
@@ -71,7 +82,7 @@ const hud = document.getElementById('hud')
 const octx = overlay.getContext('2d')
 const pctx = proc.getContext('2d', { willReadFrequently: true })
 
-let detector = null, posit = null
+let detector = null, posit = null, sheet = null, estimator = null
 let procH = 0
 // Messwerte
 const stats = { frames: 0, t0: 0, grabMs: [], detMs: [], seen: new Map() /* id → {n, side[], t[], err[]} */ }
@@ -84,6 +95,7 @@ const sideOf = (c) => { let s = 0; for (let i = 0; i < 4; i++) { const a = c[i],
 
 function resetStats() {
   stats.frames = 0; stats.t0 = performance.now(); stats.grabMs = []; stats.detMs = []; stats.seen = new Map(); calibF = []
+  if (estimator) estimator.reset()
 }
 
 async function start() {
@@ -97,6 +109,11 @@ async function start() {
   detector = new AR.Detector({ dictionaryName: CFG.dict })
   // POSIT rechnet in Millimetern; die Brennweite gilt für das Verarbeitungsbild.
   posit = new POS.Posit(CFG.sizeM * 1000, CFG.f || CFG.w)
+  if (CFG.calibSheet) {
+    // Board geometry in mm, exactly as print.html laid it out. Size does not matter for f.
+    sheet = AjnaSheet.layout({ ids: AjnaSheet.parseIds(CFG.ids, detector.dictionary.codeList.length), mm: 30, markSize: detector.dictionary.markSize, cols: CFG.cols, gapMm: CFG.gapMm })
+    estimator = new AjnaCalib.Estimator({ provisionalF: CFG.w })
+  }
   resetStats()
   requestAnimationFrame(loop)
 }
@@ -134,8 +151,32 @@ function loop(now) {
     return { m, pose, side }
   })
 
+  if (sheet) calibrateFromSheet(markers)
   draw(poses)
   if (now - lastHud > 250) { lastHud = now; hud.textContent = summary(poses) }
+}
+
+// Sheet calibration: match detected tags to the printed layout, fit one
+// homography per frame, feed the estimator. The detector's first corner should
+// be the tag's top-left; all four cyclic shifts are tried and the one with the
+// smallest reprojection error wins (same shift for every tag in the frame).
+let sheetShift = 0
+function calibrateFromSheet(markers) {
+  const known = markers.filter(m => sheet.byId.has(m.id))
+  if (known.length < 2) { estimator.last = { ok: false, why: 'points' }; return }
+  let best = null
+  for (let shift = 0; shift < 4; shift++) {
+    const src = [], dst = []
+    for (const m of known) {
+      const tag = sheet.byId.get(m.id)
+      for (let i = 0; i < 4; i++) { src.push(tag.corners[i]); const c = m.corners[(i + shift) % 4]; dst.push({ x: c.x - CFG.w / 2, y: c.y - procH / 2 }) }
+    }
+    const H = AjnaCalib.homography(src, dst)
+    const rms = H ? AjnaCalib.rmsError(H, src, dst) : Infinity
+    if (!best || rms < best.rms) best = { shift, rms, src, dst }
+  }
+  sheetShift = best.shift
+  estimator.add(best.src, best.dst)
 }
 
 // Verarbeitungsbild → Bildschirm (object-fit: contain)
@@ -173,6 +214,17 @@ function summary(poses) {
       ` · Bild holen ${pct(stats.grabMs, 0.5).toFixed(1)} ms · erkennen p50 ${pct(stats.detMs, 0.5).toFixed(1)} / p95 ${pct(stats.detMs, 0.95).toFixed(1)} ms`,
     `Im Bild: ${poses.length ? poses.map(p => 'ID ' + p.m.id).join(', ') : '—'}`,
   ]
+  if (estimator) {
+    const f = estimator.f(), r = estimator.last
+    const now = r ? (r.ok ? `Neigung ${r.tilt.toFixed(0)}° ✓ (Fehler ${r.rms.toFixed(1)} px)`
+      : r.why === 'tilt' ? `Neigung ${r.tilt.toFixed(0)}° — zu flach, Telefon weiter kippen`
+      : r.why === 'rms' ? `Ecken passen nicht zum Layout (Fehler ${r.rms.toFixed(1)} px) — ?ids/?cols/?gap wie gedruckt?`
+      : 'mindestens zwei Tags des Blatts zeigen') : '—'
+    lines.push(f
+      ? `KALIBRIERUNG (Blatt): f ≈ ${f.toFixed(0)} px · f/w = ${(f / CFG.w).toFixed(3)} · Median ${(estimator.median() ?? 0).toFixed(0)} σ ${(estimator.spread() ?? 0).toFixed(0)} · ${estimator.accepted()} Bilder angenommen, ${estimator.rejected.tilt} zu flach, ${estimator.rejected.rms} unpassend · Eckenversatz ${sheetShift}
+→ Messung mit ?fn=${(f / CFG.w).toFixed(3)} · jetzt: ${now}`
+      : `KALIBRIERUNG (Blatt): Blatt schräg (30–60°) aus mehreren Richtungen zeigen · jetzt: ${now}`)
+  }
   if (CFG.calibD) lines.push(calibF.length ? `KALIBRIERUNG bei ${CFG.calibD} m: f ≈ ${mean(calibF).toFixed(0)} px (σ ${std(calibF).toFixed(0)}, n=${calibF.length}) → diese Seite mit ?f=${mean(calibF).toFixed(0)} neu laden` : `KALIBRIERUNG: genau EINEN Tag in ${CFG.calibD} m Abstand zeigen`)
   for (const [id, s] of stats.seen) {
     const d = s.tz.map((z, i) => Math.hypot(s.tx[i], s.ty[i], z) / 1000)

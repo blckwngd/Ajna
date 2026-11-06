@@ -6,58 +6,69 @@
     ?ids=17           eine ID, eine Liste (3,4,5) oder ein Bereich (0-11)
     ?mm=60            Kantenlänge des SCHWARZEN Quadrats in Millimetern — der
                       Wert, der später als „size" gilt (Ruhezone kommt dazu)
+    ?cols=3           Tags je Zeile
+    ?gap=10           Abstand zwischen den Zellen in Millimetern
     ?dict=ARUCO       anderes Wörterbuch (Vorgabe ARUCO_MIP_36h12)
     ?name=Rack%20A3   Beschriftung unter dem Tag
 
-  Drucken mit „Tatsächliche Größe"/100 %, matt, flach aufkleben. Die weiße
-  Ruhezone um das schwarze Quadrat gehört zum Tag — nicht abschneiden.
+  Das Raster ist fest (sheet.js), damit aruco.html?calib=sheet die Lage jeder
+  Ecke kennt. Für die Brennweiten-Kalibrierung ist der Druckmaßstab egal, für
+  die Abstandsmessung nicht: dort mit „Tatsächliche Größe"/100 % drucken, matt,
+  flach aufkleben. Die weiße Ruhezone gehört zum Tag — nicht abschneiden.
 -->
 <meta charset="utf-8">
 <title>Ajna — ArUco-Tags drucken</title>
 <style>
+  @page { margin: 10mm; }
   body { margin: 10mm; font: 11pt/1.4 system-ui, sans-serif; color: #111; background: #fff; }
   #hint { margin-bottom: 8mm; color: #444; }
-  .sheet { display: flex; flex-wrap: wrap; gap: 10mm; }
-  .tag { break-inside: avoid; text-align: center; }
+  #sheet { display: grid; justify-content: start; }
+  .tag { position: relative; }
   .tag svg { display: block; shape-rendering: crispEdges; }
-  .tag .label { margin-top: 1mm; font-size: 9pt; }
-  @media print { #hint { display: none; } body { margin: 10mm; } }
+  .tag .label { position: absolute; left: 0; right: 0; text-align: center; font-size: 8pt; line-height: 1; white-space: nowrap; overflow: hidden; }
+  #foot { margin-top: 6mm; font-size: 8pt; color: #444; }
+  @media print { #hint { display: none; } body { margin: 0; } }
 </style>
-<p id="hint">Drucken mit 100 % (keine Seitenanpassung). <code>?ids=0-11&amp;mm=60</code> für ein Blatt mit zwölf Tags.</p>
-<div class="sheet" id="sheet"></div>
+<p id="hint">Drucken mit 100 % (keine Seitenanpassung). <code>?ids=0-11&amp;mm=30</code> ergibt das Kalibrierblatt für <code>aruco.html?calib=sheet</code>.</p>
+<div id="sheet"></div>
+<div id="foot"></div>
 
 <script src="vendor/cv.js"></script>
 <script src="vendor/aruco.js"></script>
+<script src="sheet.js"></script>
 <script>
 const q = new URLSearchParams(location.search)
 const dictName = q.get('dict') || 'ARUCO_MIP_36h12'
 const mm = Math.max(10, parseFloat(q.get('mm') || '60'))
 const name = q.get('name') || ''
 const dict = new AR.Dictionary(dictName)
-const ids = []
-for (const part of (q.get('ids') || '0').split(',')) {
-  const m = part.trim().match(/^(\d+)(?:-(\d+))?$/)
-  if (!m) continue
-  const a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a
-  for (let i = a; i <= b && i < dict.codeList.length; i++) ids.push(i)
-}
-// Das SVG der Bibliothek hat (markSize+2) Einheiten Kante: 1 Einheit weiße
-// Ruhezone, dann das schwarze Quadrat mit markSize Einheiten. „mm" meint das
-// schwarze Quadrat — daher die Gesamtkante hochrechnen.
-const units = dict.markSize + 2
-const totalMm = mm * units / dict.markSize
-const sheet = document.getElementById('sheet')
-for (const id of ids) {
-  const el = document.createElement('div')
-  el.className = 'tag'
-  el.innerHTML = dict.generateSVG(id)
-  const svg = el.querySelector('svg')
-  svg.setAttribute('width', totalMm + 'mm'); svg.setAttribute('height', totalMm + 'mm')
+const ids = AjnaSheet.parseIds(q.get('ids') || '0', dict.codeList.length)
+const sheet = AjnaSheet.layout({
+  ids, mm, markSize: dict.markSize,
+  cols: Math.max(1, parseInt(q.get('cols') || '3', 10)),
+  gapMm: Math.max(0, parseFloat(q.get('gap') || '10')),
+})
+
+const el = document.getElementById('sheet')
+el.style.gridTemplateColumns = `repeat(${sheet.cols}, ${sheet.totalMm}mm)`
+el.style.gridAutoRows = `${sheet.totalMm + sheet.labelMm}mm`
+el.style.columnGap = `${sheet.gapMm}mm`
+el.style.rowGap = `${sheet.gapMm}mm`
+for (const tag of sheet.tags) {
+  const cell = document.createElement('div')
+  cell.className = 'tag'
+  cell.innerHTML = dict.generateSVG(tag.id)
+  const svg = cell.querySelector('svg')
+  svg.setAttribute('width', sheet.totalMm + 'mm'); svg.setAttribute('height', sheet.totalMm + 'mm')
   const label = document.createElement('div')
   label.className = 'label'
-  label.textContent = `${dictName} · ID ${id} · ${mm} mm${name ? ' · ' + name : ''}`
-  el.appendChild(label)
-  sheet.appendChild(el)
+  label.style.top = sheet.totalMm + 'mm'
+  label.style.height = sheet.labelMm + 'mm'
+  label.textContent = `ID ${tag.id} · ${mm} mm${name ? ' · ' + name : ''}`
+  cell.appendChild(label)
+  el.appendChild(cell)
 }
+document.getElementById('foot').textContent =
+  `${dictName} · ${ids.length} Tags · schwarz ${mm} mm · Raster ${sheet.cols} Spalten, Abstand ${sheet.gapMm} mm · Blatt ${sheet.widthMm.toFixed(1)} × ${sheet.heightMm.toFixed(1)} mm · Kontrolle: Außenkante links oben bis rechts unten`
 document.title = `Ajna — ArUco ${ids.join(',')} · ${mm} mm`
 </script>

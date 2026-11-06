@@ -10,16 +10,24 @@ Browser, in Brave und im WebView.
 
 ## Ablauf
 
-1. **Tag drucken:** `/poc/marker/print.html?ids=17&mm=60` → Drucken mit 100 %,
+1. **Drucken:** Kalibrierblatt `/poc/marker/print.html?ids=0-11&mm=30` und
+   den Mess-Tag `/poc/marker/print.html?ids=17&mm=60`. Drucken mit 100 %,
    matt, flach aufkleben. `mm` ist die Kante des **schwarzen** Quadrats; die
-   weiße Ruhezone gehört dazu.
-2. **Kalibrieren** (einmal pro Gerät): Tag in genau 1,00 m Abstand mittig
-   zeigen, Seite `/poc/marker/aruco.html?size=0.06&d=1.0` öffnen. Nach ein paar
-   Sekunden steht im Kopf „f ≈ NNN px“. Diese Zahl ist die Brennweite des
-   Verarbeitungsbilds.
-3. **Messen:** `/poc/marker/aruco.html?size=0.06&f=NNN` — Tag aus 0,5 m, 1 m
+   weiße Ruhezone gehört dazu. Das Blatt verträgt einen falschen Maßstab, der
+   Mess-Tag nicht.
+2. **Kalibrieren** (einmal pro Gerät, ohne Metermaß):
+   `/poc/marker/aruco.html?calib=sheet` öffnen und das Blatt aus 30–60 cm
+   **schräg** zeigen — Telefon langsam um das Blatt herum kippen, aus mehreren
+   Richtungen, 10–20 s. Frontale Bilder tragen nichts bei und werden verworfen
+   („zu flach“); die Anzeige „Neigung NN° ✓“ sagt, wann es zählt. Im Kopf steht
+   dann „f ≈ NNN px · f/w = N.NNN“. Die zweite Zahl ist unabhängig von der
+   Verarbeitungsbreite — die nehmen wir mit.
+   Warum das ohne Abstand geht: steht in `calib.js` oben und in
+   [docs/marker.md](../../../docs/marker.md#kalibrierung-ohne-metermaß).
+   Zur Kontrolle gibt es weiterhin `?size=0.06&d=1.0` (ein Tag in genau 1 m).
+3. **Messen:** `/poc/marker/aruco.html?size=0.06&fn=N.NNN` — Tag aus 0,5 m, 1 m
    und 2 m zeigen, je 10–20 s ruhig halten, dazwischen „Messung neu“. Einmal mit
-   `&w=480`, einmal mit `&w=960` wiederholen.
+   `&w=480`, einmal mit `&w=960` wiederholen (`fn` gilt für alle Breiten).
 4. **„Protokoll kopieren“** und den Text hierher zurückgeben. Er enthält
    Gerät, Einstellungen, Bildrate, Erkennungszeit (p50/p95) und je ID Abstand und
    Rauschen (σ in mm) der POSIT-Pose.
@@ -37,7 +45,9 @@ Browser, in Brave und im WebView.
 ## Dateien
 
 - `aruco.html` — das Messgerät. Parameter stehen im Kopf der Datei.
-- `print.html` — Tags als SVG in exakter Größe, einzeln oder als Blatt (`?ids=0-11`).
+- `print.html` — Tags als SVG in exakter Größe, einzeln oder als Blatt (`?ids=0-11`) in festem Raster.
+- `sheet.js` — das Raster (mm-Koordinaten jeder Ecke), gemeinsam für Druck und Kalibrierung.
+- `calib.js` — Brennweite aus Homographien zum Blatt (Zhang); in Node geprüft: synthetische f = 812 px wird bei 1 px Eckenrauschen auf ±2 px getroffen.
 - `vendor/` — js-aruco2 2.0.0 unverändert (MIT), siehe `HERKUNFT.txt`.
 
 Nicht Teil dieses Spikes: ArUco **neben** laufendem SLAM. Das misst sich erst im

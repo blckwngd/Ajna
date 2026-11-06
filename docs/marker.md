@@ -28,10 +28,36 @@ Serverschränken, Robotern, Gegenständen.
 | Simultan | **Ja.** Bild-Targets bleiben in der Engine, ArUco läuft als eigener Detektor auf der CPU. Beide liefern dieselbe Größe: Relativpose Kamera↔Marker. |
 | Bildquelle | Eine Abstraktion „Frame-Quelle“: im Passthrough-Modus das `<video>` von `ArPassthrough`, im SLAM-Modus die `slam-camerafeed`-Canvas. Der ArUco-Detektor merkt nicht, ob die Engine läuft. |
 | 8th Wall schaltbar | **Ja, unabhängig.** Die Umschaltung nach Entfernung (`slamCfg.range`) und der Einstellungs-Schalter bleiben; ArUco läuft in beiden Zuständen weiter. Ziel: in präparierten Umgebungen (Rack, Wohnung mit Markern) kommt der Client **ohne** SLAM aus. |
-| Intrinsics ohne Engine | Einmalige Kalibrierung pro Gerät mit einem Tag bekannter Größe in gemessenem Abstand (Brennweite in Pixeln), gespeichert in `localStorage`. Mit Engine kommen sie aus `reality.intrinsics`. |
+| Intrinsics ohne Engine | Einmalige Kalibrierung pro Gerät **ohne Metermaß** mit dem gedruckten Tag-Blatt, schräg betrachtet (siehe unten), gespeichert in `localStorage` als f/Bildbreite. Mit Engine kommen sie aus `reality.intrinsics`. |
 | Snap | Über die vorhandene **kamera-relative** Variante von `computeSnap` (`relCamM`): Kamera = Marker-Geo − R_Kamera · Relativvektor. Modusunabhängig; die Kamerarotation darf von SLAM oder vom Gyro kommen. |
 | Zwischen zwei Markern | Mit SLAM: wie heute (`drTimeS`/`drMaxM`). Ohne SLAM: Gyro für die Rotation, keine Translation. Später (Schritt 5): KLT-Feature-Tracking für Rotationskorrektur und Marker-Nachführung. |
 | Detektor | **js-aruco2** (reines JS, ~60 KB für Detektor+POSIT, MIT, Wörterbuch ARUCO_MIP_36h12 mit 250 IDs, Hamming 12). OpenCV.js (~8 MB WASM) nur, wenn der Spike zeigt, dass Genauigkeit oder Schräglage nicht reichen. |
+
+### Kalibrierung ohne Metermaß
+
+Ein frontal gesehenes Tag verrät die Brennweite nicht: ein Bild in 1 m mit f
+ist pixelgleich mit einem in 2 m bei 2f. Daran ändern auch mehrere Tags in
+derselben Ebene nichts — die Information steckt nicht in der Anzahl, sondern in
+der **Perspektive**. Schräg betrachtet legt die Verkürzung (die Fluchtpunkte der
+beiden Kantenrichtungen) f fest; aus der Homographie Blatt→Bild folgen zwei
+lineare Gleichungen in 1/f² (Zhang 2000), die bei frontaler Sicht beide zu 0=0
+entarten. Das gedruckte Zwölf-Tag-Blatt ist unser Schachbrett: Layout durch
+den Druck bekannt, 48 Ecken je Bild, Telefon einige Sekunden schräg um das
+Blatt bewegen, frontale Bilder fliegen über die Neigung raus, kleinste Quadrate
+über den Rest.
+
+Zwei Eigenschaften, die das bequem machen:
+
+* **Der Druckmaßstab ist egal.** Die Gleichungen sind in den Blattkoordinaten
+  homogen; nur die Form des Rasters zählt. Die Tag-Größe braucht man erst für
+  die metrische Pose.
+* **Das Ergebnis ist f/Bildbreite**, damit es für jede Verarbeitungsbreite
+  gilt. Hauptpunkt = Bildmitte (bei Telefon-Hauptkameras bis auf wenige Pixel
+  richtig), Verzeichnung ignoriert — für Weitwinkelkameras später nachprüfen.
+
+Umgesetzt in `client/poc/marker/calib.js` (reines JS, nur die SVD aus
+js-aruco2), in Node gegen synthetische Kameras geprüft. Dieselbe Rechnung
+übernimmt in Schritt 2 der Client.
 
 ### Optical Flow ersetzt SLAM nicht
 
@@ -104,7 +130,7 @@ Nutzdaten.
 ## Reihenfolge
 
 1. **Spike am Gerät** — `client/poc/marker/` (README dort). Entscheidet
-   js-aruco2 gegen OpenCV.js. Braucht Telefon und gedruckten Tag.
+   js-aruco2 gegen OpenCV.js. Braucht Telefon, Kalibrierblatt und einen Tag.
 2. **Marker-Pfad im Client** — Frame-Quelle, ArUco-Detektor als zweiter
    Lieferant für `computeSnap`, Overlay, `state.marker.aruco`,
    Intrinsics-Kalibrierung, Einstellungs-Schalter getrennt von SLAM.
