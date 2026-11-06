@@ -76,9 +76,57 @@ zu klein wird.
 | Frage | Entscheidung |
 |---|---|
 | Anlegen | Im Editor eines Objekts, das man **bearbeiten** darf, Abschnitt „Marker“: **Generieren** (ArUco: der Server vergibt eine freie ID aus dem Wörterbuch, der Client rendert das SVG zum Drucken mit Name und Größe) oder **Bild hochladen** (Natural Feature). Kein freier Marker ohne Objekt. |
-| Verknüpfung | Der Marker liegt **am Objekt** (`state.marker`). Ein Objekt mit mehreren Tags (Rack vorn und hinten) kommt später über Sammelobjekte: Marker als Kinder mit `local`-Versatz, die mitwandern und Rechte erben. |
-| Lage | Marker-Ursprung = Objektlage, Ausrichtung = `heading` des Objekts (wie heute). |
+| Verknüpfung | Ein Objekt trägt eine **Verankerung** (`state.anchor`): eine Liste von Tags, Bild oder ArUco gemischt. Ein Tag ist der Sonderfall einer Liste mit einem Eintrag. Siehe „Verankerung mit mehreren Tags". |
+| Lage | Der erste Tag der Liste ist der Bezug: sein Ursprung = Objektlage, Ausrichtung = `heading` des Objekts (wie heute). Alle weiteren Tags stehen mit ihrer Lage **relativ zum Bezugstag** in der Liste. |
+| Mehrere Objekte, eine Konstellation | Über Sammelobjekte: das Objekt mit der Verankerung ist der Elternteil (das Rack), die anderen (Server, Switch, Sensor) sind Kinder mit `local`-Versatz. Nichts Neues zu bauen — `parent`/`local` gibt es. |
 | ID-Wiederverwendung | Dieselbe Tag-ID darf an verschiedenen Orten vorkommen; die Zuordnung läuft wie heute über den Umkreis (`RADIUS_M`). 250 IDs sind kein globaler Vorrat, sondern ein lokaler. |
+
+### Verankerung mit mehreren Tags
+
+Ein Rack hat Tags oben, mitten, unten; der Techniker schwenkt die Kamera am
+Rack entlang, ohne die Verfolgung zu verlieren, sobald irgendeiner der Tags im
+Bild ist. Dafür muss die Lage der Tags zueinander bekannt sein — und die
+**misst die App, der Mensch misst nichts**:
+
+1. **Scannen.** Im Editor „Verankerung scannen": die Kamera läuft mit beiden
+   Detektoren, der Nutzer fährt das Objekt ab. Immer wenn zwei oder mehr Tags
+   gleichzeitig im Bild sind, liefert jedes Paar eine Beobachtung seiner
+   Relativlage (Pose A⁻¹·B). Über viele Bilder und Paare entsteht ein Graph;
+   die Relativlagen zum Bezugstag kommen als Median über die Kette heraus
+   (Marker-Bundle-Kalibrierung, wie in ArUco/AprilTag „marker mapper").
+2. **Bestätigen.** Die App zeigt die gesehenen Tags mit Bildausschnitt und
+   Sichtungszahl; der Nutzer hakt ab, welche dazugehören („Bild 1, ArUco 7 und
+   12 ja; ArUco 13 war nur zufällig im Bild"). Das kann die App nicht selbst
+   entscheiden: ein Tag am Nachbarschrank ist genauso starr wie die eigenen.
+   Die App kann aber **warnen**, wenn ein Tag seine Relativlage im Lauf des
+   Scans geändert hat (etwas Bewegliches) oder nur in einem Bild war.
+3. **Speichern** als Liste; Bezugstag ist der erste bestätigte (Vorschlag:
+   der meistgesehene). Die Welt-Lage des Objekts bleibt, wie sie ist.
+
+Genauigkeit und Fallen, aus dem Spike abgeleitet:
+
+* Je Bild liegt eine Tag-**Position** auf wenige Millimeter, die
+  **Rotation** aus POSIT nicht: 1° Fehler im Tag A wird auf 1 m Hebel zu
+  17 mm im Tag B. Darum die Relativlage aus den Tag-**Mittelpunkten**
+  ableiten, sobald drei nicht-kollineare Tags da sind (starre Passung nach
+  Kabsch), Rotationen nur als Stütze. Zwei Tags: Rotation nötig, dafür
+  schräge Sichten bevorzugen (dieselbe Regel wie bei der Kalibrierung).
+* Planar-Pose-Zweideutigkeit (POSIT liefert zwei Lösungen, frontal fast
+  gleich gut): Paarweise die Kombination nehmen, die zur bisherigen Schätzung
+  passt; Bilder mit kleinem Unterschied der beiden Fehler verwerfen.
+* Beim **Verfolgen** mit mehreren sichtbaren Tags nicht die Posen mitteln,
+  sondern **alle Ecken gemeinsam** in eine Pose rechnen (3D-Modell der
+  Konstellation → POSIT für nicht-koplanare Punkte bzw. später PnP). Das ist
+  stabiler als jeder Tag allein und wird besser, je weiter die Tags auseinander
+  liegen.
+* Maßstab kommt aus der gedruckten Tag-Größe — jede Tag-Größe steht am
+  Eintrag. Bild-Marker brauchen die Breite wie heute.
+
+Auswirkung auf die Bedienung: aus dem Abschnitt „Marker" im Editor wird
+„Verankerung" mit Liste (Generieren / Bild hochladen / Scannen), die Druck-
+ansicht druckt die ganze Liste als Blatt, und „Mobil/Fixiert" gilt für die
+Verankerung als Ganzes. Für das Wandbild mit einem Tag ändert sich nichts
+Sichtbares — die Liste hat einen Eintrag.
 
 ### Fixiert und Mobil
 
@@ -113,17 +161,21 @@ gerade meinen. Die Spielerkorrektur ist ein Nebenprodukt derselben Messung.
 
 ```jsonc
 "state": {
-  "marker": {
-    "kind": "aruco",                      // "image" | "aruco"
-    "aruco": { "dict": "ARUCO_MIP_36h12", "id": 17 },
-    "image": null,                        // bei kind "image": URL des Targets
-    "sizeM": 0.06,                        // Kante des schwarzen Quadrats bzw. Bildbreite
-    "mode": "fixed"                       // "fixed" | "mobile"
+  "anchor": {
+    "mode": "fixed",                      // "fixed" | "mobile" — für die ganze Verankerung
+    "tags": [
+      { "kind": "aruco", "dict": "ARUCO_MIP_36h12", "id": 17, "sizeM": 0.06 },   // Bezugstag: Objektlage
+      { "kind": "aruco", "dict": "ARUCO_MIP_36h12", "id": 18, "sizeM": 0.06,
+        "pose": { "x": 0, "y": -0.9, "z": 0, "rx": 0, "ry": 0, "rz": 0 } },     // Meter/Grad relativ zum Bezugstag
+      { "kind": "image", "image": "https://…/plakat.jpg", "sizeM": 0.42,
+        "pose": { "x": 0.6, "y": -0.4, "z": 0, "rx": 0, "ry": 0, "rz": 0 } }
+    ]
   }
 }
 ```
 
-Heutige Bild-Marker (`image`, `widthM`) werden beim Lesen auf `kind: "image"`
+`pose` fehlt beim Bezugstag. Heutige Bild-Marker (`state.marker` mit `image`,
+`widthM`) werden beim Lesen auf eine Liste mit einem `image`-Eintrag
 abgebildet; nichts muss migriert werden. Schlüssel englisch, wie überall in
 Nutzdaten.
 
@@ -134,10 +186,14 @@ Nutzdaten.
 2. **Marker-Pfad im Client** — Frame-Quelle, ArUco-Detektor als zweiter
    Lieferant für `computeSnap`, Overlay, `state.marker.aruco`,
    Intrinsics-Kalibrierung, Einstellungs-Schalter getrennt von SLAM.
-3. **Anlage aus dem Editor** — Generieren/Hochladen, ID-Vergabe am Server
-   (`POST /api/objects/{id}/marker`), Druckansicht, Schalter Fixiert/Mobil.
+3. **Anlage aus dem Editor** — Verankerung als Liste: Generieren/Hochladen,
+   ID-Vergabe am Server (`POST /api/objects/{id}/anchor/tags`), Druckansicht
+   für die Liste, Schalter Fixiert/Mobil.
 4. **Marker-relatives Rendern** — Objekt und seine Sammelobjekt-Kinder im
-   Kameraraum, solange der Marker sichtbar ist.
+   Kameraraum, solange ein Tag der Verankerung sichtbar ist; mehrere
+   sichtbare Tags gemeinsam.
+4b. **Scannen** — Relativlagen der Tags aus dem Abfahren mit der Kamera,
+   Bestätigen-Dialog, Warnung bei beweglichen Tags.
 5. **Danach** — Gyro+Flow-Brücke zwischen Markern; Mobil ohne Telemetrie mit
    `move` (Client und Kamera-Agent).
 
