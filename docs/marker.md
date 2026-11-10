@@ -76,7 +76,7 @@ zu klein wird.
 
 | Frage | Entscheidung |
 |---|---|
-| Anlegen | Im Editor eines Objekts, das man **bearbeiten** darf, Abschnitt „Marker“: **Generieren** (ArUco: der Server vergibt eine freie ID aus dem Wörterbuch, der Client rendert das SVG zum Drucken mit Name und Größe) oder **Bild hochladen** (Natural Feature). Kein freier Marker ohne Objekt. |
+| Anlegen | **Antippen im Kamerabild** (Entscheidung 10.11., siehe „Anlegen per Antippen"): der Detektor liest alle Tags, unbekannte werden grau gezeichnet; ein Tipp bindet den Tag an das vorgemerkte Objekt oder legt ein neues an. Keine ID-Vergabe am Server — man druckt ein Blatt beliebiger IDs. Bild-Marker weiter im Editor **hochladen** (ein unbekanntes Wandbild kann der Detektor nicht finden). Kein freier Marker ohne Objekt. |
 | Verknüpfung | Ein Objekt trägt eine **Verankerung** (`state.anchor`): eine Liste von Tags, Bild oder ArUco gemischt. Ein Tag ist der Sonderfall einer Liste mit einem Eintrag. Siehe „Verankerung mit mehreren Tags". |
 | Lage | **Bezug ist das Objekt selbst** (Lage + `heading`, wie heute), nicht ein Tag. Jeder Tag trägt seine Pose relativ zum Objektrahmen; der erste angelegte bekommt die Identität, ist aber nicht ausgezeichnet. Nur so lässt sich jeder Tag entfernen, ohne die anderen umzurechnen. |
 | Mehrere Objekte, eine Konstellation | Über Sammelobjekte: das Objekt mit der Verankerung ist der Elternteil (das Rack), die anderen (Server, Switch, Sensor) sind Kinder mit `local`-Versatz. Nichts Neues zu bauen — `parent`/`local` gibt es. Der Träger darf unsichtbar sein: eine Konstellation steht für einen zusammenhängenden Ausschnitt der Welt („Wohnzimmer“, „Tisch“, „Rack 3“). Wer ihn lesen darf, bekommt daraus seine eigene 6DoF-Pose — relativ zum Anker exakt, absolut so gut wie dessen Weltlage. |
@@ -144,6 +144,36 @@ ansicht druckt die ganze Liste als Blatt, und „Mobil/Fixiert" gilt für die
 Verankerung als Ganzes. Für das Wandbild mit einem Tag ändert sich nichts
 Sichtbares — die Liste hat einen Eintrag.
 
+### Anlegen per Antippen
+
+Der Detektor läuft **immer**, wenn die AR-Ansicht offen ist und Marker
+eingeschaltet sind — auch ohne bekannte Kandidaten, dann mit wenigen Bildern
+pro Sekunde (Suchmodus), und zieht an, sobald etwas im Bild ist. Bekannte Tags
+erscheinen wie bisher mit Name und Abstand, unbekannte dünn und grau mit
+„antippen".
+
+Beim Antippen eines unbekannten Tags fragt ein Dialog die **Kantenlänge** ab
+(Vorgabe 60 mm, der Druck-Standard; sie steht auf dem Blatt unter jedem Tag) —
+ohne Größe kennt POSIT nur die Richtung, nicht den Abstand. Dann, je nach
+Zustand:
+
+| Zustand | Angebot |
+|---|---|
+| kein Objekt vorgemerkt | **Neues Objekt an diesem Tag anlegen** — mit Lage und Heading des Tags, Verankerung = dieser Tag (Identität). Braucht das Anlegen-Recht. |
+| Objekt vorgemerkt, ohne Verankerung | **An Tag binden** — Tag wird erster Eintrag mit Identitätspose, das Objekt wandert an die gemessene Tag-Lage (es sitzt physisch dort; die Kartenposition war Schätzung). Braucht Bearbeiten am Objekt. |
+| Objekt vorgemerkt, Verankerung vorhanden | **Verankerung erweitern** — nur wenn der Snap an einen bekannten Tag dieses Objekts frisch ist (dann steht die relative Pose auf Zentimeter). Sonst: „einen bekannten Tag mit ins Bild nehmen". |
+
+Die Tag-Lage ist **nicht** die GPS-Position des Spielers, sondern
+Spielerlage + R_Kamera · (Kamera→Tag) — der Snap rückwärts; die Tag-Normale
+gibt das Heading. Ist der Spieler gerade an einem Tag ausgerichtet, ist die
+neue Lage relativ zu diesem Anker zentimetergenau: das ist das „Erweitern"
+aus dem Abschnitt oben, ohne eigenen Scan-Modus. Der Scan (4b) bleibt für
+den Fall, dass viele Tags auf einmal eingemessen werden sollen.
+
+„Vormerken" ist derselbe Menüpunkt wie beim Platzieren in Sammelobjekte.
+Bibliothek: `addAnchorTag(objectId, tag)`, `removeAnchorTag(objectId, index)`,
+`setAnchorMode(objectId, mode)`; die Oberfläche schreibt nie direkt.
+
 ### Fixiert und Mobil
 
 Physikalisch ist die Beziehung symmetrisch: Kamera↔Marker-Pose plus Welt-Pose
@@ -202,9 +232,9 @@ Nutzdaten.
 1. **Spike am Gerät** — `client/poc/marker/` (README dort). Entscheidet
    js-aruco2 gegen OpenCV.js. Braucht Telefon, Kalibrierblatt und einen Tag.
 2. **Marker-Pfad im Client** — *gebaut 10.11.*, siehe „Stand Schritt 2".
-3. **Anlage aus dem Editor** — Verankerung als Liste: Generieren/Hochladen,
-   ID-Vergabe am Server (`POST /api/objects/{id}/anchor/tags`), Druckansicht
-   für die Liste, Schalter Fixiert/Mobil.
+3. **Anlegen per Antippen** — Detektor immer an, unbekannte Tags grau,
+   Tipp → Größe → binden / anlegen / erweitern; Bibliotheksmethoden für die
+   Verankerung; Editor: Liste mit Entfernen, Bild hochladen, Fixiert/Mobil.
 4. **Marker-relatives Rendern** — Objekt und seine Sammelobjekt-Kinder im
    Kameraraum, solange ein Tag der Verankerung sichtbar ist; mehrere
    sichtbare Tags gemeinsam.

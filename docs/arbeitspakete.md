@@ -207,8 +207,10 @@ Pfaden, Overlay, Zeitbudget, Kalibrier-Panel, Einstellung „Tracking: Marker" =
 Aus / ArUco / Bild + ArUco (Engine nur für SLAM und Bild-Targets).
 
 **Offen, in dieser Reihenfolge:** 2b Schritt 2 am Gerät prüfen (SLAM-Canvas-
-Auslesen, Normalen-Vorzeichen, Deckung), 3 Anlage aus dem Editor als
-Verankerungs-Liste mit ID-Vergabe, 4 marker-relatives Rendern samt
+Auslesen, Normalen-Vorzeichen, Deckung), 3 Anlegen per Antippen (Detektor
+immer an, unbekannte Tags antippen → binden/anlegen/erweitern, keine
+ID-Vergabe am Server; Editor nur Liste, Entfernen, Bild hochladen),
+4 marker-relatives Rendern samt
 Sammelobjekt-Kindern, 4b Erweitern/Scannen der Konstellation, 5 Gyro+Flow-
 Brücke und Mobil ohne Telemetrie.
 
