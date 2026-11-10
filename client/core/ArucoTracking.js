@@ -96,6 +96,7 @@ export class ArucoTracking {
     const p = this.getPlayerLocal?.()
     if (!p) return
     const cands = new Map()
+    let anchored = 0, nearestM = Infinity, nearestId = null
     for (const o of this._objects) {
       if (!o || !Number.isFinite(o.lat) || !Number.isFinite(o.lon)) continue
       const a = anchorOf(o)
@@ -104,6 +105,8 @@ export class ArucoTracking {
       if (!tags.length) continue
       const l = this.geo.toLocal(o.lat, o.lon, 0)
       const d = Math.hypot(l.x - p.x, l.z - p.z)
+      anchored++
+      if (d < nearestM) { nearestM = d; nearestId = o.id }
       if (d > this.cfg.radiusM) continue
       const alt = a.legacy?.alt != null ? a.legacy.alt : (Number.isFinite(o.altitude) ? o.altitude : 1.2)
       const headingDeg = a.legacy?.headingDeg != null ? a.legacy.headingDeg : (+o.heading || 0)
@@ -116,6 +119,7 @@ export class ArucoTracking {
     }
     for (const list of cands.values()) list.sort((a, b) => a.d - b.d)
     this._cands = cands
+    this._anchored = { count: anchored, nearestM: Number.isFinite(nearestM) ? nearestM : null, nearestId }
   }
 
   _detector(dict) {
@@ -235,8 +239,13 @@ export class ArucoTracking {
 
   stats() {
     const { fn, calibrated } = focalNorm()
+    const src = this.frames.source()
     return { running: this.running, enabled: this.enabled, stride: this._stride, grabMs: this._cost.grabMs, detMs: this._cost.detMs,
-      candidates: this._cands.size, fn, calibrated, detections: this._last?.detections?.length || 0 }
+      source: src ? `${src.kind} ${src.w}×${src.h}` : null, frame: this._last?.frame ? `${this._last.frame.width}×${this._last.frame.height}` : null,
+      candidates: this._cands.size, anchoredObjects: this._anchored?.count ?? 0, nearestAnchoredM: this._anchored?.nearestM ?? null,
+      nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this.cfg.radiusM,
+      fn, calibrated, fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
+      calibrating: !!this._calib }
   }
 
   // ── calibration with the printed sheet ───────────────────────────────────
