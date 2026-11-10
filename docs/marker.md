@@ -270,13 +270,37 @@ Folgen für Schritt 2 (zusätzlich zu oben):
   die AR-Szene ruckelt.
 * Verfolgen im Ausschnitt (siehe oben) senkt beides, Holen und Erkennen.
 
-Fazit unverändert: js-aruco2 reicht; die Arbeit steckt in Bildquelle und
-Threading, nicht im Detektor.
+Nachmessung am selben Telefon, lange Kante 640:
+
+| Kamerabild | Bild holen | erkennen p50 / p95 | Seitenbildrate |
+|---|---|---|---|
+| 720×1280 → 360×640 | 28,1 ms | 6,1 / 9,0 ms | 28 fps |
+| 360×640 → 360×640 | **4,0 ms** | 7,1 / 9,6 ms | **60 fps** |
+
+Das Holen hängt allein an der Größe des **Kamerabilds**, nicht des Zielbilds.
+Mit kleinem Kamerabild kostet der ganze ArUco-Pfad am Telefon rund 11 ms und
+läuft in jedem Bild bei 60 fps, selbst auf dem Main-Thread.
+
+Fazit: js-aruco2 reicht; die Arbeit steckt in Bildquelle und Threading, nicht
+im Detektor. **Schritt 1 ist abgeschlossen.**
+
+Entschieden für Schritt 2:
+
+* **Ohne SLAM:** Kamera mit langer Kante 640 anfordern, Erkennung in jedem
+  Bild. Reichweite 6-cm-Tag ≈ 1,3–1,5 m (f ≈ 0,77 · 640 px).
+* **Mehr Reichweite** nicht über ein größeres Vollbild (Holen 28 ms), sondern
+  über den Ausschnitt: in Chrome liefert `MediaStreamTrackProcessor` im Worker
+  `VideoFrame.copyTo(buffer, { rect })` — der Ausschnitt kommt aus dem vollen
+  Kamerabild, ohne das ganze Bild zu kopieren. Suchen im kleinen Vollbild,
+  Verfolgen im hochaufgelösten Ausschnitt. Ob `drawImage` mit Quellrechteck
+  dasselbe spart, wird in Schritt 2 gemessen, nicht angenommen.
+* **Mit SLAM:** die Bildquelle ist die 8th-Wall-Canvas; was deren Auslesen
+  kostet, ist die erste Messung in Schritt 2.
 
 ## Offen
 
-* Telefon: „Bild holen" mit `?cam=640` nachmessen (erwartet deutlich unter
-  30 ms); Worker-Variante erst in Schritt 2.
+* Kosten des Auslesens der SLAM-Canvas; `drawImage` mit Quellrechteck gegen
+  `VideoFrame.copyTo({rect})` (Schritt 2).
 * Akku und Bildrate mit **beiden** Detektoren bei laufendem SLAM — erst in
   Schritt 2 messbar.
 * Wörterbuch: MIP_36h12 (250 IDs, robust) als Vorgabe; ob ARUCO 7×7 (1023 IDs)
