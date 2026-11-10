@@ -242,12 +242,41 @@ Folgen für Schritt 2:
   Rechenzeit — ein 6-cm-Tag auf 3 m wird damit realistisch.
 * Reichweite planbar: Seite_px = f/w · Breite · Taggröße / Abstand. Für Tags
   an Racks (2–3 m) eher 8–10 cm drucken.
-* Noch offen: Erkennungszeit am Telefon (nur die Zeile „erkennen p50“ fehlt;
-  Notebook 8 ms bei 640 px, Telefon erwartet 3–5×).
+**Telefon (10.11.2026, Android 10, Chrome 156, Kamera 720×1280 hochkant,
+Blatt mit 12 Tags, 0,5–0,7 m):**
+
+| | Telefon | Notebook zum Vergleich |
+|---|---|---|
+| Verarbeitungsbild | 640×1138 = 728 k px (Breite 640 im Hochformat) | 640×360 = 230 k px |
+| erkennen p50 / p95 | 20,6 / 26,5 ms | 7,6 / 11,7 ms |
+| **Bild holen** (drawImage + getImageData) | **30,2 ms** | 7,5 ms |
+| Seitenbildrate | 18 fps | 60 fps |
+
+Je Pixel ist der Detektor am Telefon **so schnell wie am Notebook** (28 gegen
+33 ns/px) — die 20 ms kommen von der 3,2-fachen Pixelzahl, weil „Breite 640" im
+Hochformat die kurze Kante war. Der eigentliche Engpass ist das **Holen des
+Bildes**: 30 ms für die Kopie des Kamerabilds aus dem GPU-Speicher in ein
+auslesbares Canvas. Beides zusammen drückt die Seite auf 18 fps.
+
+Folgen für Schritt 2 (zusätzlich zu oben):
+
+* **Pixelbudget statt Breite:** die lange Kante bestimmt die Größe, 640 heißt
+  640×360 in beiden Ausrichtungen (≈ 7 ms erkennen am Telefon).
+* **Kleineres Kamerabild anfordern,** wenn kein SLAM läuft (`?cam=640` im
+  Spike): das Holen skaliert mit dem Kamerabild, nicht mit dem Zielbild.
+* **Detektor aus dem Render-Thread:** Worker mit übertragenem Puffer; in
+  Chrome `MediaStreamTrackProcessor` direkt im Worker, dann berührt der
+  Main-Thread das Bild gar nicht. Erkennen darf dann 20 ms dauern, ohne dass
+  die AR-Szene ruckelt.
+* Verfolgen im Ausschnitt (siehe oben) senkt beides, Holen und Erkennen.
+
+Fazit unverändert: js-aruco2 reicht; die Arbeit steckt in Bildquelle und
+Threading, nicht im Detektor.
 
 ## Offen
 
-* Erkennungszeit am Telefon (siehe Spike-Ergebnis).
+* Telefon: „Bild holen" mit `?cam=640` nachmessen (erwartet deutlich unter
+  30 ms); Worker-Variante erst in Schritt 2.
 * Akku und Bildrate mit **beiden** Detektoren bei laufendem SLAM — erst in
   Schritt 2 messbar.
 * Wörterbuch: MIP_36h12 (250 IDs, robust) als Vorgabe; ob ARUCO 7×7 (1023 IDs)

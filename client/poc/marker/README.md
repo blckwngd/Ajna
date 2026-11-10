@@ -53,8 +53,10 @@ erfindet so IDs aus Mustern im Hintergrund; die Seite begrenzt das auf
 ## Ergebnis
 
 Steht in [docs/marker.md](../../../docs/marker.md#spike-ergebnis-06112026-notebook-webcam-1280720-chrome):
-js-aruco2 reicht, die Grenze ist die Pixelzahl pro Tag. Vom Telefon fehlt nur
-noch die Erkennungszeit.
+js-aruco2 reicht, die Grenze ist die Pixelzahl pro Tag. Telefon: Detektor je
+Pixel so schnell wie das Notebook, Engpass ist das Holen des Kamerabilds
+(30 ms bei 720×1280). `?w=` meint seither die **lange** Kante, `?cam=` die
+Kameragröße — am Telefon `aruco.html?cam=640` gegen die Vorgabe vergleichen.
 
 ## Dateien
 

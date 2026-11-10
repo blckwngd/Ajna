@@ -11,7 +11,12 @@
   dasselbe Bild von der 8th-Wall-Canvas.
 
   URL-Parameter:
-    ?w=640          Breite des Verarbeitungsbilds in Pixeln (480 / 640 / 960)
+    ?w=640          LANGE Kante des Verarbeitungsbilds in Pixeln (480 / 640 / 960);
+                    im Hochformat also 360×640 statt 640×1138 — f/w bezieht sich
+                    auf diese Kante und gilt damit in beiden Ausrichtungen
+    ?cam=1280       gewünschte lange Kante des Kamerabilds (getUserMedia ideal).
+                    Am Telefon kostete das Bildholen aus 720×1280 30 ms; mit
+                    ?cam=640 liefert die Kamera kleiner und das Holen wird billiger
     ?size=0.06      Kantenlänge des SCHWARZEN Quadrats in Metern, wie gedruckt
     ?f=700          Brennweite in Pixeln des Verarbeitungsbilds (aus der Kalibrierung)
     ?fn=1.27        dasselbe als f/w — gilt für jede Verarbeitungsbreite
@@ -86,6 +91,7 @@ const CFG = {
   hz: parseFloat(q.get('hz') || '0'),
   hd: parseInt(q.get('hd') || '4', 10),
   minSide: parseFloat(q.get('minside') || '20'),
+  cam: Math.max(320, parseInt(q.get('cam') || '1280', 10)),
 }
 const STORE_KEY = 'ajna.aruco.fn'
 let fSource = CFG.f ? 'URL' : null
@@ -101,7 +107,7 @@ const octx = overlay.getContext('2d')
 const pctx = proc.getContext('2d', { willReadFrequently: true })
 
 let detector = null, posit = null, sheet = null, estimator = null
-let procH = 0
+let procW = 0, procH = 0   // Verarbeitungsbild; die lange Kante ist CFG.w
 // Messwerte
 const stats = { frames: 0, t0: 0, grabMs: [], detMs: [], seen: new Map() /* id → {n, side[], t[], err[]} */, tooSmall: 0 }
 let lastHud = 0, lastDet = 0, fpsEma = 0, lastFrameT = 0, calibF = []
@@ -122,12 +128,13 @@ function resetStats() {
 
 async function start() {
   document.getElementById('tap').remove()
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: CFG.cam }, height: { ideal: Math.round(CFG.cam * 9 / 16) } }, audio: false })
   video.srcObject = stream
   await new Promise(r => { video.onloadedmetadata = r })
   await video.play()
-  procH = Math.round(CFG.w * video.videoHeight / video.videoWidth)
-  proc.width = CFG.w; proc.height = procH
+  const scale = CFG.w / Math.max(video.videoWidth, video.videoHeight)
+  procW = Math.round(video.videoWidth * scale); procH = Math.round(video.videoHeight * scale)
+  proc.width = procW; proc.height = procH
   detector = new AR.Detector({ dictionaryName: CFG.dict, maxHammingDistance: CFG.hd })
   // POSIT rechnet in Millimetern; die Brennweite gilt für das Verarbeitungsbild.
   posit = new POS.Posit(CFG.sizeM * 1000, CFG.f || CFG.w)
@@ -149,8 +156,8 @@ function loop(now) {
   stats.frames++
 
   const t1 = performance.now()
-  pctx.drawImage(video, 0, 0, CFG.w, procH)
-  const img = pctx.getImageData(0, 0, CFG.w, procH)
+  pctx.drawImage(video, 0, 0, procW, procH)
+  const img = pctx.getImageData(0, 0, procW, procH)
   const t2 = performance.now()
   const markers = detector.detect(img)
   const t3 = performance.now()
@@ -161,7 +168,7 @@ function loop(now) {
   const poses = markers.map(m => {
     const side = sideOf(m.corners)
     if (side < CFG.minSide) { stats.tooSmall++; return { m, pose: null, side, small: true } }
-    const corners = m.corners.map(c => ({ x: c.x - CFG.w / 2, y: procH / 2 - c.y }))
+    const corners = m.corners.map(c => ({ x: c.x - procW / 2, y: procH / 2 - c.y }))
     const pose = posit.pose(corners)
     const s = stats.seen.get(m.id) || { n: 0, side: [], tx: [], ty: [], tz: [], err: [], hd: [] }
     s.n++; s.side.push(side); s.hd.push(m.hammingDistance)
@@ -218,7 +225,7 @@ function calibrateFromSheet(markers) {
     const src = [], dst = []
     for (const m of known) {
       const tag = sheet.byId.get(m.id)
-      for (let i = 0; i < 4; i++) { src.push(tag.corners[i]); const c = m.corners[(i + shift) % 4]; dst.push({ x: c.x - CFG.w / 2, y: c.y - procH / 2 }) }
+      for (let i = 0; i < 4; i++) { src.push(tag.corners[i]); const c = m.corners[(i + shift) % 4]; dst.push({ x: c.x - procW / 2, y: c.y - procH / 2 }) }
     }
     const H = AjnaCalib.homography(src, dst)
     const rms = H ? AjnaCalib.rmsError(H, src, dst) : Infinity
@@ -235,8 +242,8 @@ function calibrateFromSheet(markers) {
 function mapping() {
   const W = overlay.clientWidth, H = overlay.clientHeight
   if (overlay.width !== W || overlay.height !== H) { overlay.width = W; overlay.height = H }
-  const sc = Math.min(W / CFG.w, H / procH)
-  return { sc, ox: (W - CFG.w * sc) / 2, oy: (H - procH * sc) / 2 }
+  const sc = Math.min(W / procW, H / procH)
+  return { sc, ox: (W - procW * sc) / 2, oy: (H - procH * sc) / 2 }
 }
 
 function draw(poses) {
@@ -260,7 +267,7 @@ function draw(poses) {
 function summary(poses) {
   const secs = (performance.now() - stats.t0) / 1000
   const lines = [
-    `Ajna ArUco-Spike · ${CFG.dict} · Kamera ${video.videoWidth}×${video.videoHeight} → ${CFG.w}×${procH}` +
+    `Ajna ArUco-Spike · ${CFG.dict} · Kamera ${video.videoWidth}×${video.videoHeight} → ${procW}×${procH}` +
       ` · Tag ${(CFG.sizeM * 100).toFixed(1)} cm · f=${CFG.f ? CFG.f.toFixed(0) + ' px (' + fSource + ')' : (CFG.w + ' px (UNKALIBRIERT, ?calib=sheet)')} · Hamming ≤ ${CFG.hd} · Seite ≥ ${CFG.minSide} px`,
     `Bildrate ${fpsEma.toFixed(1)} fps · Erkennungen ${(stats.frames / Math.max(secs, 0.01)).toFixed(1)}/s über ${secs.toFixed(0)} s` +
       ` · Bild holen ${pct(stats.grabMs, 0.5).toFixed(1)} ms · erkennen p50 ${pct(stats.detMs, 0.5).toFixed(1)} / p95 ${pct(stats.detMs, 0.95).toFixed(1)} ms`,
