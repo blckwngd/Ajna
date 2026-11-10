@@ -1,0 +1,6 @@
+js-aruco2 2.0.0 (MIT, https://github.com/damianofalcioni/js-aruco2), aus dem npm-Paket.
+Dateien als .cjs, weil package.json "type": "module" setzt und die Dateien
+CommonJS-Stil sind (this.X = X, require). Einzige Aenderung gegenueber dem
+Original: die require-Pfade in aruco.cjs ('./cv.cjs') und posit1.cjs
+('./svd.cjs'). index.js ist unser ESM-Einstieg. Dasselbe Paket liegt
+unveraendert als Mess-Harness unter client/poc/marker/vendor.

@@ -77,6 +77,8 @@ import { ArPassthrough } from "./core/ArPassthrough.js"
 import { WorldTracker } from "./core/WorldTracker.js"
 import { MarkerPreview } from "./core/MarkerPreview.js"
 import { MarkerTracking } from "./core/MarkerTracking.js"
+import { ArucoTracking } from "./core/ArucoTracking.js"
+import { ArucoCalibrationHud } from "./core/ArucoCalibrationHud.js"
 import { ArFovCalibration } from "./core/ArFovCalibration.js"
 import { CompassCalibration } from "./core/CompassCalibration.js"
 import { HeadingStabilizer } from "./core/headingStabilizer.js"
@@ -381,10 +383,15 @@ async function init() {
   //               disableWorldTracking (VIO AUS → misst die reine Marker-Last;
   //               zugleich der Modus für Browser ohne Sensoren, s. Doku)
   //   ?marker=0 → Marker aus, auch bei slam=1 (misst die reine SLAM-Last)
+  //   ?marker=aruco → nur ArUco-Tags: eigener Detektor auf dem Kamerabild, OHNE Engine
   //   (unset)   → Marker an, wenn SLAM an (Standard)
+  // Der ArUco-Detektor läuft bei '1' UND 'aruco' — auf dem Passthrough-Video oder
+  // der SLAM-Canvas, je nachdem, was gerade die Kamera hält (docs/marker.md).
   const MARKER_MODE = _cfg('marker', '')
-  let MARKERS_ENABLED = MARKER_MODE === '1' || (MARKER_MODE !== '0' && SLAM_ENABLED)
-  let ENGINE_ENABLED = SLAM_ENABLED || MARKER_MODE === '1'   // 8th-Wall-Engine überhaupt starten?
+  let MARKER_SETTING = (MARKER_MODE === '1' || MARKER_MODE === 'aruco') ? MARKER_MODE : (MARKER_MODE === '0' ? '0' : (SLAM_ENABLED ? '1' : '0'))
+  let MARKERS_ENABLED = MARKER_SETTING === '1'           // Bild-Targets über die Engine
+  let ARUCO_ENABLED = MARKER_SETTING !== '0'             // ArUco-Detektor (eigener Pfad)
+  let ENGINE_ENABLED = SLAM_ENABLED || MARKERS_ENABLED   // 8th-Wall-Engine überhaupt starten?
   // Laufzeit-Modi (Einstellungen → „Tracking: SLAM/Marker"): gespeicherte Werte
   // überstimmen die URL-Defaults, außer die URL nennt den Parameter explizit
   // (dann gewinnt sie und wird als neuer Modus gespeichert).
@@ -397,13 +404,16 @@ async function init() {
       localStorage.setItem('ajna.track.slam', SLAM_ENABLED ? (slamCfg.translation ? 'full' : 'rotation') : 'off')
     }
     const storedMarker = localStorage.getItem('ajna.track.marker')
-    if (storedMarker != null && !/[?&]marker=/.test(location.search)) MARKERS_ENABLED = storedMarker === '1'
-    else localStorage.setItem('ajna.track.marker', MARKERS_ENABLED ? '1' : '0')
+    if (storedMarker != null && !/[?&]marker=/.test(location.search)) MARKER_SETTING = (storedMarker === '1' || storedMarker === 'aruco') ? storedMarker : '0'
+    else localStorage.setItem('ajna.track.marker', MARKER_SETTING)
+    MARKERS_ENABLED = MARKER_SETTING === '1'
+    ARUCO_ENABLED = MARKER_SETTING !== '0'
     ENGINE_ENABLED = SLAM_ENABLED || MARKERS_ENABLED
   } catch {}
   const worldTracker = new WorldTracker({ scene, appCanvas: canvas, skybox: arEnv?.skybox, dpr: slamCfg.dpr })
   let _slamTheta = null, _slamOrigin = null, _slamIntrLogged = false   // Nord-Alignment + Ursprung + Diag
   let markerTracking = null   // wird nach player/geo-Setup instanziiert (braucht Spieler-Position)
+  let arucoTracking = null, arucoCalib = null   // ArUco-Detektor + Kalibrier-Panel, ebenfalls nach dem Setup
   // Anker der marker-verankerten Koppelnavigation: letzter Snap (Geo-Position der
   // Kamera, SLAM-Position, gemessene Skala u/m, Zeitstempel). SLAM trägt die
   // Bewegung davon weiter, bis Zeit-/Distanz-Budget erschöpft ist.
@@ -594,6 +604,7 @@ async function init() {
       return new BABYLON.Vector3(snap.markerLocal.x - _off.x, snap.markerLocal.y - _off.y, snap.markerLocal.z - _off.z)
     }
     let _compassSnapAt = 0   // letzter Marker-Snap im Kompass-Pfad (GPS-Resume)
+    let _snapHoldAt = 0      // letzter ArUco-Snap im SLAM-Pfad ohne gemessene Skala: 2 s halten, dann GPS
     // Bildet die rohe SLAM-Pose auf die rechtshändige App-Kamera ab: Rotation +
     // (optional) Translation, einmaliges Nord-Alignment (θ) am Kompass, Intrinsics-FOV.
     const _applySlamPose = (q, r) => {
@@ -613,8 +624,9 @@ async function init() {
       // --- Marker-Snap: exakte, frame-lokale Metrik-Referenz. Überstimmt das
       //     Kompass-θ (Marker-Ausrichtung ist präziser) und setzt die Kamera-
       //     Position cm-genau (GPS pausiert währenddessen). ---
-      const snap = markerTracking && markerTracking.computeSnap(r)
-      if (snap) _slamTheta = _lerpAngle(_slamTheta, snap.theta, 0.15)
+      // Bild-Target (Engine) oder ArUco-Tag (eigener Detektor) — dieselbe Snap-Form.
+      const snap = (markerTracking && markerTracking.computeSnap(r)) || (arucoTracking && arucoTracking.snap())
+      if (snap && snap.theta != null) _slamTheta = _lerpAngle(_slamTheta, snap.theta, 0.15)
       BABYLON.Quaternion.RotationYawPitchRollToRef(_eul.y + _slamTheta, _eul.x, _eul.z * slamCfg.rollScale, q)
       if (snap) {
         const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = true
@@ -624,10 +636,16 @@ async function init() {
         const target = _markerSnapTarget(q, snap)
         // Anker für die Koppelnavigation: Geo-Ziel + SLAM-Position + GEMESSENE
         // Skala dieses Frames (der Marker misst die SLAM-Einheiten!).
-        _markerAnchor = {
-          cam: target.clone(),
-          slam: { x: r.position.x, y: r.position.y, z: r.position.z },
-          upm: snap.upm, at: performance.now(),
+        if (Number.isFinite(snap.upm) && snap.upm > 0) {
+          _markerAnchor = {
+            cam: target.clone(),
+            slam: { x: r.position.x, y: r.position.y, z: r.position.z },
+            upm: snap.upm, at: performance.now(),
+          }
+        } else {
+          // ArUco misst keine SLAM-Skala → keine Koppelnavigation, nur kurz halten.
+          _markerAnchor = null
+          _snapHoldAt = performance.now()
         }
         const rp = player.root.position
         rp.x += (target.x - _camBase.x - rp.x) * 0.2
@@ -656,6 +674,9 @@ async function init() {
           _markerAnchor = null
           if (!slamCfg.translation) { const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = false }
         }
+      } else if (_snapHoldAt && performance.now() - _snapHoldAt > 2000) {
+        _snapHoldAt = 0
+        if (!slamCfg.translation) { const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = false }
       }
       // --- Translation (Phase 2): SLAM-Versatz seit Start, RH-gemappt, nord-
       //     gedreht, skaliert, auf Reichweite begrenzt, gemischt → auf Augenhöhe.
@@ -717,9 +738,9 @@ async function init() {
       // liefert die kamera-relative Marker-Pose, die Rotation kommt vom Kompass.
       // Solange ein Marker sichtbar ist, wird die Kamera deckungsgleich platziert;
       // 2 s nach Verlust übernimmt wieder GPS (ohne VIO keine Koppelnavigation).
-      if (worldTracker.active && markerTracking && markerTracking.enabled) {
-        const mr = worldTracker.reality
-        const msnap = mr ? markerTracking.computeSnap(mr) : null
+      if ((worldTracker.active && markerTracking && markerTracking.enabled) || (arucoTracking && arucoTracking.enabled)) {
+        const mr = worldTracker.active ? worldTracker.reality : null
+        const msnap = (mr && markerTracking ? markerTracking.computeSnap(mr) : null) || (arucoTracking ? arucoTracking.snap() : null)
         if (msnap) {
           _compassSnapAt = performance.now()
           const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = true
@@ -798,6 +819,7 @@ async function init() {
       arPassthrough.enable().catch(err => { if (!_toast) _toast = new Toast(); _toast.show(err?.message || t('Kamera nicht verfügbar'), { title: "AR" }) })
       arFov?.activate()   // FOV an Kamerabild angleichen
     }
+    if (ARUCO_ENABLED) arucoTracking?.start()   // ArUco läuft in jedem Modus auf der aktuellen Bildquelle
   }
 
   // Laufzeit-Umschaltung der Tracking-Modi (Einstellungen → Dropdowns).
@@ -806,10 +828,14 @@ async function init() {
     const mode = d.slam || 'off'
     SLAM_ENABLED = mode !== 'off'
     slamCfg.translation = mode === 'full'
-    MARKERS_ENABLED = !!d.marker
+    MARKER_SETTING = (d.marker === true || d.marker === '1') ? '1' : (d.marker === 'aruco' ? 'aruco' : '0')
+    MARKERS_ENABLED = MARKER_SETTING === '1'
+    ARUCO_ENABLED = MARKER_SETTING !== '0'
     ENGINE_ENABLED = SLAM_ENABLED || MARKERS_ENABLED
     markerTracking?.setEnabled(MARKERS_ENABLED)
-    console.log(`[tracking] SLAM=${mode} Marker=${MARKERS_ENABLED ? 'an' : 'aus'}`)
+    arucoTracking?.setEnabled(ARUCO_ENABLED)
+    if (ARUCO_ENABLED && _debugCam?.activeMode === 'player') arucoTracking?.start()
+    console.log(`[tracking] SLAM=${mode} Marker=${MARKER_SETTING}`)
     if (_debugCam?.activeMode !== 'player') return   // greift beim nächsten AR-Start
     // Engine-Neustart nur wenn nötig (an/aus oder VIO-Modus geändert);
     // rotation↔voll geht live (nur GPS-Pause nachziehen).
@@ -838,6 +864,8 @@ async function init() {
       _stopSlamGate()
       _slamOff()            // SLAM aus + Kamera/GPS/Projektion wiederherstellen (idempotent)
       arPassthrough.disable()
+      arucoCalib?.finish(false)
+      arucoTracking?.stop()
       arFov?.deactivate() // XR/Skybox: virtuelle Kamera auf Default-FOV, Slider aus
       compass.deactivate()
       objectAura.deactivate()
@@ -1898,6 +1926,27 @@ async function init() {
   window.markerTracking = markerTracking   // Konsole: ajnaMarkerCfg.radiusM etc.
   ajnaManager.onObjectsChanged(() => markerTracking.refresh(ajnaManager.getObjectList()))
   markerTracking.refresh(ajnaManager.getObjectList())
+
+  // ArUco-Tags (docs/marker.md, Schritt 2): eigener Detektor auf der aktuellen
+  // Bildquelle — Passthrough-Video oder SLAM-Canvas —, mit und ohne Engine.
+  // Liefert denselben Snap wie die Bild-Targets; Brennweite aus den Engine-
+  // Intrinsics oder der Blatt-Kalibrierung (Einstellungen → Kamera-Kalibrierung).
+  arucoTracking = new ArucoTracking({
+    worldTracker, arPassthrough, geo, appCanvas: canvas,
+    getPlayerLocal: () => player?.root?.position || null,
+    getRecordName: (id) => ajnaManager.getObjectById?.(id)?.name || id,
+  })
+  arucoTracking.enabled = ARUCO_ENABLED
+  window.arucoTracking = arucoTracking   // Konsole: arucoTracking.stats(), ajnaArucoCfg.budgetMs …
+  ajnaManager.onObjectsChanged(() => arucoTracking.refresh(ajnaManager.getObjectList()))
+  arucoTracking.refresh(ajnaManager.getObjectList())
+  if (ARUCO_ENABLED && _debugCam?.activeMode === 'player') arucoTracking.start()
+  arucoCalib = new ArucoCalibrationHud({
+    tracking: arucoTracking, parent: arRoot,
+    onDone: (res, saved) => { try { if (!_toast) _toast = new Toast(); _toast.show(saved ? t('Kamera kalibriert') : t('Kalibrierung verworfen'), { title: 'ArUco' }) } catch {} },
+  })
+  // Aus den Einstellungen: Blatt zeigen, Brennweite übernehmen (nur in der AR-Ansicht).
+  window.addEventListener('ajna:aruco-calibrate', () => { if (_debugCam?.activeMode === 'player' && !arucoCalib.active) arucoCalib.start() })
 
   // ── Distanz-basierter Perf-Pass („LOD light") ────────────────────────────
   // Alle 2 s: Schattenwurf und Skelett-Animationen nur für NAHE Objekte —

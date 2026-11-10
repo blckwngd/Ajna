@@ -64,6 +64,11 @@ Kameragröße — am Telefon `aruco.html?cam=640` gegen die Vorgabe vergleichen.
 - `print.html` — Tags als SVG in exakter Größe, einzeln oder als Blatt (`?ids=0-11`) in festem Raster.
 - `sheet.js` — das Raster (mm-Koordinaten jeder Ecke), gemeinsam für Druck und Kalibrierung.
 - `calib.js` — Brennweite aus Homographien zum Blatt (Zhang); in Node geprüft: synthetische f = 812 px wird bei 1 px Eckenrauschen auf ±2 px getroffen.
+
+Die Client-Fassung dieser Rechnung ist `client/core/MarkerCalibration.js`
+(mit eigenem Eigenvektor statt der SVD, die bei genau vier Punkten über das
+Array-Ende liest), das Raster `client/core/MarkerSheet.js`. Diese Seiten hier
+bleiben das Messgerät.
 - `vendor/` — js-aruco2 2.0.0 unverändert (MIT), siehe `HERKUNFT.txt`.
 
 Nicht Teil dieses Spikes: ArUco **neben** laufendem SLAM. Das misst sich erst im

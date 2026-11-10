@@ -68,6 +68,8 @@ export class WorldTracker {
   }
 
   get active() { return this._active }
+  /** The engine's camera canvas while running (frame source for the ArUco detector). */
+  get canvas() { return this._canvas }
   /** Rohe SLAM-Pose des letzten Frames (oder null). Abbildung macht der Aufrufer. */
   get reality() { return this._reality }
   get trackingStatus() { return this._reality?.trackingStatus || null }

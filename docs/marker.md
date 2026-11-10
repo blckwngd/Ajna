@@ -1,8 +1,9 @@
 # Marker — ArUco neben Bild-Targets, Anlage aus dem Objekt, Fixiert/Mobil
 
-> **Status:** Entscheidungen vom 06.11.2026, Umsetzung gestartet. Schritt 1
-> (Spike am Gerät) liegt unter `client/poc/marker/`. Der bestehende Bild-Marker-
-> Pfad ist in `client/core/MarkerTracking.js` und
+> **Status:** Entscheidungen vom 06.11.2026. Schritt 1 (Spike, `client/poc/marker/`)
+> abgeschlossen 10.11., Schritt 2 (ArUco-Pfad im Client) gebaut 10.11. — siehe
+> „Stand Schritt 2" unten. Der Bild-Marker-Pfad ist in
+> `client/core/MarkerTracking.js` und
 > [realworld-remote.md](./realworld-remote.md#marker-zum-ausdrucken-8th-wall-bild-targets)
 > beschrieben.
 
@@ -200,9 +201,7 @@ Nutzdaten.
 
 1. **Spike am Gerät** — `client/poc/marker/` (README dort). Entscheidet
    js-aruco2 gegen OpenCV.js. Braucht Telefon, Kalibrierblatt und einen Tag.
-2. **Marker-Pfad im Client** — Frame-Quelle, ArUco-Detektor als zweiter
-   Lieferant für `computeSnap`, Overlay, `state.marker.aruco`,
-   Intrinsics-Kalibrierung, Einstellungs-Schalter getrennt von SLAM.
+2. **Marker-Pfad im Client** — *gebaut 10.11.*, siehe „Stand Schritt 2".
 3. **Anlage aus dem Editor** — Verankerung als Liste: Generieren/Hochladen,
    ID-Vergabe am Server (`POST /api/objects/{id}/anchor/tags`), Druckansicht
    für die Liste, Schalter Fixiert/Mobil.
@@ -297,10 +296,37 @@ Entschieden für Schritt 2:
 * **Mit SLAM:** die Bildquelle ist die 8th-Wall-Canvas; was deren Auslesen
   kostet, ist die erste Messung in Schritt 2.
 
+## Stand Schritt 2 (10.11.2026)
+
+Gebaut, Tests grün (72 Modul-Testdateien, UI 1114), am Gerät noch nicht gemessen:
+
+| Baustein | Datei | Was es tut |
+|---|---|---|
+| Verankerung lesen | `client/core/anchors.js` | `state.anchor.tags[]` normalisieren; `state.marker` liest sich als Liste mit einem Bild-Tag |
+| Bildquelle | `client/core/FrameSource.js` | Passthrough-`<video>` oder SLAM-Canvas → kleines CPU-Bild, Pixelbudget auf der **langen** Kante; Rückabbildung auf den Bildschirm (cover bzw. gestreckt) |
+| Detektor + Snap | `client/core/ArucoTracking.js` | js-aruco2 (Hamming ≤ 4, Seite ≥ 20 px), POSIT je Tag, Kandidaten im 25-m-Umkreis, `snap()` in der Form von `computeSnap` (kamera-relativ, `theta` nur mit Engine, `upm` null), Overlay, Schrittweite nach Zeitbudget (`ajnaArucoCfg.budgetMs`) |
+| Geometrie | `client/core/ArucoPose.js` | POSIT→Szenenkamera (z negiert), Tag-Normale, Tag-Versatz im Objektrahmen, Brennweite aus Intrinsics oder f/Kante — gegen die echte POSIT getestet |
+| Kalibrierung | `client/core/MarkerCalibration.js`, `MarkerSheet.js`, `ArucoCalibrationHud.js` | Zhang über das Blatt, eigener Jacobi-Eigenvektor (die SVD der Bibliothek liest bei rangdefizienten Matrizen über das Ende), Panel in der AR-Ansicht, Ergebnis `ajna.aruco.fn` |
+| Einstellung | `MobileShell.js`, `main.js` | „Tracking: Marker" = Aus / ArUco-Tags / Bild-Marker + ArUco-Tags; die Engine hängt nur an SLAM und Bild-Targets; „Kamera-Kalibrierung" mit Link aufs Blatt |
+| Bibliothek | `client/core/vendor/js-aruco2/*.cjs` | als CommonJS (package.json ist `type: module`), ESM-Einstieg `index.js` |
+
+Snap-Integration in `main.js`: in beiden Pfaden (SLAM-Pose und Kompass) gilt
+`Bild-Target || ArUco`. Ein ArUco-Snap misst keine SLAM-Skala, darum keine
+Koppelnavigation: zwei Sekunden halten, dann GPS wieder frei.
+
+**Noch nicht gemessen** (erste Aufgabe am Gerät): Kosten von `drawImage` aus
+der SLAM-Canvas (WebGL; liefert sie nach dem Compositing noch das Bild?), das
+Vorzeichen der Tag-Normale im SLAM-Frame (`ajnaArucoCfg.headingSign`) und die
+Deckung virtueller/realer Tag im Passthrough-Modus. **Noch nicht gebaut:**
+Verfolgen im Ausschnitt aus dem vollen Kamerabild (`VideoFrame.copyTo({rect})`
+im Worker) — erst, wenn die Reichweite im Feld nicht reicht.
+
 ## Offen
 
-* Kosten des Auslesens der SLAM-Canvas; `drawImage` mit Quellrechteck gegen
-  `VideoFrame.copyTo({rect})` (Schritt 2).
+* Schritt 2 am Gerät: SLAM-Canvas-Auslesen, Normalen-Vorzeichen, Deckung
+  (siehe „Stand Schritt 2").
+* Ausschnitt-Verfolgung (`drawImage` mit Quellrechteck gegen
+  `VideoFrame.copyTo({rect})`), wenn die Reichweite nicht reicht.
 * Akku und Bildrate mit **beiden** Detektoren bei laufendem SLAM — erst in
   Schritt 2 messbar.
 * Wörterbuch: MIP_36h12 (250 IDs, robust) als Vorgabe; ob ARUCO 7×7 (1023 IDs)

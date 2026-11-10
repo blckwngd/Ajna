@@ -198,15 +198,19 @@ schreibt der Beobachter — auch eine feste Kamera als Agent — mit `move`).
 Entscheidungen, Datenmodell und Reihenfolge in `marker.md`; Optical Flow
 ersetzt SLAM ausdrücklich nicht (Begründung dort).
 
-**Steht:** Spike-Harness `client/poc/marker/` (`aruco.html` misst Bildrate,
-Erkennungszeit und Posen-Rauschen, `print.html` druckt Tags in exakter Größe,
-Kalibrierung der Brennweite über `?d=`).
+**Steht:** Spike abgeschlossen (10.11.: js-aruco2 reicht, Grenze ist Pixel je
+Tag, Engpass am Telefon das Bildholen — `marker.md`, „Spike-Ergebnis"); Blatt-
+Kalibrierung ohne Metermaß. Schritt 2 gebaut (10.11.): Verankerung
+`state.anchor.tags[]` (`anchors.js`, alter `state.marker` liest sich als Liste),
+Bildquelle Video/SLAM-Canvas mit Pixelbudget, ArUco-Detektor mit Snap in beiden
+Pfaden, Overlay, Zeitbudget, Kalibrier-Panel, Einstellung „Tracking: Marker" =
+Aus / ArUco / Bild + ArUco (Engine nur für SLAM und Bild-Targets).
 
-**Offen, in dieser Reihenfolge:** 1 Spike am Gerät (Telefon + gedruckter Tag,
-Protokoll zurück), 2 Marker-Pfad im Client (Frame-Quelle, Detektor, Overlay,
-`state.marker.aruco`, Kalibrierung), 3 Anlage aus dem Editor mit ID-Vergabe,
-4 marker-relatives Rendern samt Sammelobjekt-Kindern, 5 Gyro+Flow-Brücke und
-Mobil ohne Telemetrie.
+**Offen, in dieser Reihenfolge:** 2b Schritt 2 am Gerät prüfen (SLAM-Canvas-
+Auslesen, Normalen-Vorzeichen, Deckung), 3 Anlage aus dem Editor als
+Verankerungs-Liste mit ID-Vergabe, 4 marker-relatives Rendern samt
+Sammelobjekt-Kindern, 4b Erweitern/Scannen der Konstellation, 5 Gyro+Flow-
+Brücke und Mobil ohne Telemetrie.
 
 ### 0d · Weltchat in der Umgebung — *eigenes Paket, nicht jetzt*
 

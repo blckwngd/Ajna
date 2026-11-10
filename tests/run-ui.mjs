@@ -4795,3 +4795,43 @@ console.log('\n── Freundesliste')
   check('die Auflösung trifft nur genau', /username != '' && username = \{:q\}/.test(hook))
   check('die Suite läuft in npm test mit', /freunde/.test(priv))
 }
+
+// ---------------------------------------------------------------------------
+// Marker, Schritt 2 (10.11.): ArUco-Pfad im Client neben den Bild-Targets —
+// eigener Detektor auf der aktuellen Bildquelle, ohne Engine lauffähig,
+// derselbe Snap. Entscheidungen in docs/marker.md.
+console.log('\n── ArUco-Marker im Client')
+{
+  const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
+  const main = src('../client/main.js'), shell = src('../client/core/MobileShell.js')
+  const aruco = src('../client/core/ArucoTracking.js'), mt = src('../client/core/MarkerTracking.js')
+  const frames = src('../client/core/FrameSource.js')
+  check('die Einstellung kennt Aus, ArUco und Bild + ArUco',
+    /value="aruco"/.test(shell) && /ArUco-Tags<\/option>/.test(shell) && /Bild-Marker \+ ArUco-Tags/.test(shell))
+  check('der Wert geht als Zeichenkette an die AR-Ansicht',
+    /const marker = trackMarkerSel\?\.value \|\| '0'/.test(shell) && /MARKER_SETTING = \(d\.marker === true \|\| d\.marker === '1'\)/.test(main))
+  check('ArUco läuft ohne Engine: die Engine hängt nur an SLAM und Bild-Targets',
+    /let ENGINE_ENABLED = SLAM_ENABLED \|\| MARKERS_ENABLED/.test(main) && /let ARUCO_ENABLED = MARKER_SETTING !== '0'/.test(main))
+  check('beide Snap-Pfade fragen erst die Bild-Targets, dann ArUco',
+    (main.match(/arucoTracking\.snap\(\)/g) || []).length >= 2 && /snap\.theta != null/.test(main))
+  check('ohne gemessene SLAM-Skala gibt es keine Koppelnavigation, nur kurzes Halten',
+    /Number\.isFinite\(snap\.upm\) && snap\.upm > 0/.test(main) && /_snapHoldAt/.test(main))
+  check('die AR-Ansicht startet und stoppt den Detektor',
+    /if \(ARUCO_ENABLED\) arucoTracking\?\.start\(\)/.test(main) && /arucoTracking\?\.stop\(\)/.test(main))
+  check('die Bildquelle kennt Video und SLAM-Canvas, Pixelbudget auf der langen Kante',
+    /getCanvas/.test(frames) && /this\.longEdge \/ Math\.max\(s\.w, s\.h\)/.test(frames) && /willReadFrequently: true/.test(frames))
+  check('der Detektor begrenzt Hamming-Distanz und Mindestgröße',
+    /maxHammingDistance: this\.cfg\.maxHamming/.test(aruco) && /side < this\.cfg\.minSide/.test(aruco))
+  check('Brennweite aus den Engine-Intrinsics, sonst aus der Blatt-Kalibrierung',
+    /focalFromIntrinsics\(intr/.test(aruco) && /focalNorm\(\)/.test(aruco))
+  check('der Detektor hält sein Zeitbudget über die Schrittweite',
+    /strideFor\(frame\.grabMs \+ detMs, this\.cfg\.budgetMs\)/.test(aruco))
+  check('die Bild-Targets lesen die Verankerung über anchors.js',
+    /import \{ anchorOf \} from '\.\/anchors\.js'/.test(mt) && /tag\.kind !== 'image'/.test(mt))
+  check('die Kalibrierung ist aus den Einstellungen erreichbar und nennt das Blatt',
+    /data-action="aruco-calibrate"/.test(shell) && /ajna:aruco-calibrate/.test(main) && /print\.html\?ids=0-11&amp;mm=30/.test(shell))
+  check('die Bibliothek liegt als CommonJS unter core/vendor, mit Herkunft',
+    /require\('\.\/cv\.cjs'\)/.test(src('../client/core/vendor/js-aruco2/aruco.cjs')) && /js-aruco2 2\.0\.0/.test(src('../client/core/vendor/js-aruco2/HERKUNFT.txt')))
+  check('die Doku beschreibt Schritt 2',
+    /## Stand Schritt 2/.test(src('../docs/marker.md')) && /Kamera-Kalibrierung/.test(src('../wiki/Die-App.md')))
+}

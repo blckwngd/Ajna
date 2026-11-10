@@ -89,6 +89,29 @@ Drei Regler begrenzen, was die 3D-Ansicht zeichnet — der wirksamste Hebel gege
 - **Kulisse** — Gebäude, Straßen, Gewässer, Gleise. Der teuerste Posten.
 - **Gelände** — Höhenrelief ringsum. Wird automatisch mindestens so groß wie die Kulisse.
 
+### Tracking in der AR-Ansicht
+
+Zwei Einstellungen bestimmen, woran sich die AR-Ansicht ausrichtet:
+
+- **Tracking: SLAM** — *Aus* (nur Kompass), *Rotation* (ruhige Blickrichtung
+  aus dem Kamerabild, gegen das Schwimmen) oder *Voll* (auch die Position).
+  Braucht Bewegungssensoren; Brave und Firefox liefern keine.
+- **Tracking: Marker** — *Aus*, *ArUco-Tags* oder *Bild-Marker + ArUco-Tags*.
+  Sobald ein Tag oder Bild-Marker eines verankerten Objekts im Bild ist, wird
+  die eigene Position daran ausgerichtet, genauer als GPS und Kompass. ArUco-
+  Tags (schwarz-weiße Quadrate, etwa an Serverschränken) brauchen weder die
+  Tracking-Engine noch Sensoren; Bild-Marker (Wandbilder, Plakate) laufen über
+  die Engine.
+
+**Kamera-Kalibrierung:** Für genaue Abstände zu ArUco-Tags muss die App die
+Brennweite der Kamera kennen. Einmal pro Gerät: das Tag-Blatt drucken (Link in
+den Einstellungen, zwölf Tags), in der AR-Ansicht *Kalibrieren…* und das Blatt
+aus 30–60 cm **schräg** aus mehreren Richtungen zeigen, bis *Übernehmen*
+anwählbar wird. Frontale Ansichten zählen nicht, das Panel sagt, wann es passt.
+Ein Metermaß ist nicht nötig, und ob der Drucker das Blatt exakt in Originalgröße
+druckt, spielt dafür keine Rolle. Ohne Kalibrierung rechnet die App mit einem
+Schätzwert, die Abstände sind dann einige Prozent ungenau.
+
 ### Mehrere Server gleichzeitig
 
 Unter *Zugang → Server* lassen sich weitere Instanzen hinzufügen. Der Client verbindet sich zu allen und zeigt deren Objekte nebeneinander; Anmeldung, Gruppen und Inventar bleiben **je Server getrennt**. Auch die Standort-Freigabe wird pro Server eingestellt — ein Server, dem du nicht traust, bekommt „Verborgen", während ein anderer „Genau" bekommt.

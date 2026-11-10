@@ -1199,7 +1199,8 @@ export class MobileShell {
     const mapNorth = (() => { try { return parseFloat(localStorage.getItem('ajna.map.north_offset')) || 0 } catch { return 0 } })()
     const arAbsYaw = (() => { try { return localStorage.getItem('ajna.ar.abs_yaw') !== '0' } catch { return true } })()
     const trackSlam = (() => { try { return localStorage.getItem('ajna.track.slam') || 'off' } catch { return 'off' } })()
-    const trackMarker = (() => { try { return localStorage.getItem('ajna.track.marker') === '1' } catch { return false } })()
+    const trackMarker = (() => { try { const v = localStorage.getItem('ajna.track.marker'); return v === '1' || v === 'aruco' ? v : '0' } catch { return '0' } })()
+    const arucoFn = (() => { try { const v = parseFloat(localStorage.getItem('ajna.aruco.fn')); return v > 0.2 && v < 5 ? v : null } catch { return null } })()
     const uwbTagName = (() => { try { return localStorage.getItem('ajna.uwb.tag_name') || '' } catch { return '' } })()
     const arFovSlider = (() => { try { return localStorage.getItem('ajna.ar.fov_slider') === '1' } catch { return false } })()
     const arCompass = (() => { try { return localStorage.getItem('ajna.ar.compass_indicator') !== '0' } catch { return true } })()
@@ -1355,13 +1356,24 @@ export class MobileShell {
         <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:8px">
           <span style="white-space:nowrap">Tracking: Marker</span>
           <select data-field="track-marker" class="settings-input" style="width:auto;margin:0;padding:6px 10px">
-            <option value="0" ${trackMarker ? '' : 'selected'}>Aus</option>
-            <option value="1" ${trackMarker ? 'selected' : ''}>An (Erkennung + Snap)</option>
+            <option value="0" ${trackMarker === '0' ? 'selected' : ''}>Aus</option>
+            <option value="aruco" ${trackMarker === 'aruco' ? 'selected' : ''}>ArUco-Tags</option>
+            <option value="1" ${trackMarker === '1' ? 'selected' : ''}>Bild-Marker + ArUco-Tags</option>
           </select>
         </label>
         <div class="meta" style="margin-top:6px">
-          Wirkt sofort, auch in laufender AR-Ansicht. Marker ohne SLAM funktioniert
-          auch ohne Bewegungssensoren.
+          Wirkt sofort, auch in laufender AR-Ansicht. ArUco-Tags brauchen weder
+          Tracking-Engine noch Bewegungssensoren; Bild-Marker laufen über die Engine.
+        </div>
+        <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:8px">
+          <span style="white-space:nowrap">Kamera-Kalibrierung</span>
+          <span data-field="aruco-fn" style="flex:1">${arucoFn ? `Brennweite ${arucoFn.toFixed(3)} × Bildkante` : 'nicht kalibriert (Vorgabe 0,78)'}</span>
+          <button type="button" class="settings-btn-inline" data-action="aruco-calibrate" style="width:auto;padding:2px 10px">Kalibrieren…</button>
+        </label>
+        <div class="meta" style="margin-top:6px">
+          Für genaue Abstände zu ArUco-Tags. Das Tag-Blatt
+          <a href="/poc/marker/print.html?ids=0-11&amp;mm=30" target="_blank" rel="noopener">IDs 0–11</a>
+          drucken und in der AR-Ansicht schräg zeigen.
         </div>
         <label class="meta" style="display:flex;align-items:center;gap:8px;margin-top:12px">
           <input type="checkbox" data-field="ar-abs-yaw" ${arAbsYaw ? 'checked' : ''}>
@@ -2047,15 +2059,20 @@ export class MobileShell {
     const trackMarkerSel = root.querySelector('[data-field="track-marker"]')
     const emitTracking = () => {
       const slam = trackSlamSel?.value || 'off'
-      const marker = trackMarkerSel?.value === '1'
+      const marker = trackMarkerSel?.value || '0'   // '0' | 'aruco' | '1'
       try {
         localStorage.setItem('ajna.track.slam', slam)
-        localStorage.setItem('ajna.track.marker', marker ? '1' : '0')
+        localStorage.setItem('ajna.track.marker', marker)
       } catch {}
       window.dispatchEvent(new CustomEvent('ajna:tracking-mode', { detail: { slam, marker } }))
     }
     trackSlamSel?.addEventListener('change', emitTracking)
     trackMarkerSel?.addEventListener('change', emitTracking)
+    // Kamera-Kalibrierung: in die AR-Ansicht wechseln, dort öffnet main.js das Panel.
+    root.querySelector('[data-action="aruco-calibrate"]')?.addEventListener('click', () => {
+      document.querySelector('.shell-tabbar button[data-tab="ar"]')?.click()
+      setTimeout(() => window.dispatchEvent(new CustomEvent('ajna:aruco-calibrate')), 700)
+    })
 
     // Absolute AR-Yaw-Referenz an/aus — live an den AR-Kompass-Hook.
     const absYawToggle = root.querySelector('[data-field="ar-abs-yaw"]')

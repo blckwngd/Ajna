@@ -22,6 +22,8 @@
 //
 // Nutzt das globale window.BABYLON (App-Konvention).
 
+import { anchorOf } from './anchors.js'
+
 const RADIUS_M = 25          // Aktivierungs-Umkreis (Code-Konstante, s. Anforderung)
 const LEAVE_FACTOR = 1.3     // Hysterese: aktiv bleiben bis RADIUS_M × 1.3
 const MAX_TARGETS = 8        // Engine nicht fluten; nächste zuerst
@@ -85,16 +87,21 @@ export class MarkerTracking {
     if (!this.tracker?.active || !this.geo?.origin) return
     const p = this.getPlayerLocal?.()
     if (!p) return
-    this._candidates = (this._objects || [])
-      .map(o => ({ o, mk: o && ((o.state && o.state.marker) || o.marker) }))
-      .filter(({ o, mk }) => mk && mk.image && Number(mk.widthM) > 0 &&
-        Number.isFinite(o.lat) && Number.isFinite(o.lon))
-      .map(({ o, mk }) => ({
-        id: o.id, lat: o.lat, lon: o.lon,
-        alt: mk.alt != null ? +mk.alt : (Number.isFinite(o.altitude) ? o.altitude : 1.2),
-        headingDeg: mk.headingDeg != null ? +mk.headingDeg : (+o.heading || 0),
-        image: mk.image, widthM: +mk.widthM,
-      }))
+    // Kandidaten: Bild-Tags der Verankerung (state.anchor.tags, kind "image");
+    // der alte Einzelmarker (state.marker) liest sich als Liste mit einem Eintrag.
+    // Mehrere Bild-Tags an einem Objekt bekommen je ein Target "<id>#<n>".
+    this._candidates = []
+    for (const o of (this._objects || [])) {
+      if (!o || !Number.isFinite(o.lat) || !Number.isFinite(o.lon)) continue
+      const a = anchorOf(o)
+      if (!a) continue
+      const alt = a.legacy?.alt != null ? a.legacy.alt : (Number.isFinite(o.altitude) ? o.altitude : 1.2)
+      const headingDeg = a.legacy?.headingDeg != null ? a.legacy.headingDeg : (+o.heading || 0)
+      a.tags.forEach((tag, i) => {
+        if (tag.kind !== 'image') return
+        this._candidates.push({ id: i ? `${o.id}#${i}` : o.id, objId: o.id, lat: o.lat, lon: o.lon, alt, headingDeg, image: tag.image, widthM: tag.sizeM })
+      })
+    }
     const withDist = this._candidates.map(c => {
       const l = this.geo.toLocal(c.lat, c.lon, 0)
       const d = Math.hypot(l.x - p.x, l.z - p.z)
@@ -126,7 +133,7 @@ export class MarkerTracking {
           try { dims = await this._loadDims(c.image); this._dims.set(c.image, dims) }
           catch (e) { console.warn('[marker] Bild nicht ladbar:', c.image, e?.message); continue }
         }
-        this._registry.set(c.id, { aspect: dims.h / dims.w, widthM: c.widthM,
+        this._registry.set(c.id, { aspect: dims.h / dims.w, widthM: c.widthM, objId: c.objId || c.id,
           lat: c.lat, lon: c.lon, alt: c.alt, headingDeg: c.headingDeg })
         targets.push({ name: c.id, imagePath: c.image, type: 'PLANAR',
           physicalWidthInMeters: c.widthM, moveable: false,
@@ -193,7 +200,7 @@ export class MarkerTracking {
       const camM = new B.Matrix(); B.Matrix.FromQuaternionToRef(camQ, camM)
       const invCam = B.Matrix.Invert(camM)
       const relCamM = B.Vector3.TransformNormal(rel, invCam)   // rel ist bereits in Metern
-      return { theta, camLocal, relCamM, markerLocal, upm, markerId: d.name }
+      return { theta, camLocal, relCamM, markerLocal, upm, markerId: reg.objId || d.name, kind: 'image' }
     }
     return null
   }
@@ -275,7 +282,7 @@ export class MarkerTracking {
       const upm = widthU / reg.widthM
       const distM = B.Vector3.Distance(ctr, pos) / (upm || 1)
       const top = P[0] || P[1]
-      if (top) { ctx.fillStyle = '#5ef27a'; ctx.fillText(`${this.getRecordName(d.name)} · ${distM.toFixed(1)} m`, top.x, top.y - 8) }
+      if (top) { ctx.fillStyle = '#5ef27a'; ctx.fillText(`${this.getRecordName(reg.objId || d.name)} · ${distM.toFixed(1)} m`, top.x, top.y - 8) }
     }
   }
 
