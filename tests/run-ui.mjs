@@ -4834,6 +4834,9 @@ console.log('\n── ArUco-Marker im Client')
     && /side \* \(m\.pxScale \|\| 1\) < this\.cfg\.minSide/.test(aruco))
   check('im Kompass-Pfad richtet der Tag auch die Blickrichtung', /yawDelta\(q\)/.test(aruco) && /_markerYawFix = _lerpAngle\(_markerYawFix, _markerYawFix \+ dYaw, 0\.2\)/.test(main) && /\+ _arNorthRad \+ _markerYawFix, -e\.x, -e\.z, q\)/.test(main))
   const go = src('../client/engine/GameObject.js')
+  check('bei verankerten Objekten ist heading die Drehung, der Gizmo schreibt es mit',
+    /if \(this\._anchor\) data = \{ \.\.\.data, rotation: \{ x: 0, y: -this\._heading \* Math\.PI \/ 180, z: 0 \} \}/.test(go)
+    && /const heading = \(\(-rot\.y \* 180 \/ Math\.PI\) % 360 \+ 360\) % 360/.test(main) && /scale: scl, heading \}\)/.test(main))
   check('der Platzhalter eines verankerten Objekts ist der Tag in Originalgröße mit Rahmen, kein Würfel',
     /this\._anchor = anchorOf\(data\)/.test(go) && /drawTag\(tex\.getContext\(\), tag\.dict, tag\.id, 256\)/.test(go) && /tagOuterSize\(tag\.dict, tag\.sizeM\)/.test(go) && /CreateLines\(`\$\{phName\}_frame/.test(go))
   check('Brennweite aus den Engine-Intrinsics, sonst aus der Blatt-Kalibrierung',

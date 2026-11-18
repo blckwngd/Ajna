@@ -52,7 +52,10 @@ steht dann relativ dazu richtig.
    ein Hinweis namens „Anker Flur".
 2. Auf der Karte **genau dorthin setzen, wo der Tag klebt**. Die **Ausrichtung
    (°)** ist die Richtung, in die der Tag „schaut" (die Wandnormale), nicht die
-   Blickrichtung des Spielers.
+   Blickrichtung des Spielers. Feiner geht es in der freien 3D-Ansicht mit dem
+   Gizmo (Objekt antippen → Pfeile verschieben, Ring dreht): die Tafel wandert
+   live mit, und beim Loslassen werden Koordinaten, Höhe und Ausrichtung
+   gespeichert. Höhe über dem Boden ist das Feld **Höhe** des Objekts.
 3. Im Feld **State (JSON)** die Verankerung eintragen; `sizeM` ist die Kante
    des schwarzen Quadrats in Metern:
 

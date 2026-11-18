@@ -1117,7 +1117,10 @@ async function init() {
     // Server-Echo eintrifft): Geo-Anker + Smoother mit der neuen Pose füttern.
     gc?.setCoordinates?.(w.lat, w.lon, alt, ref)
     go._smoother?.feed?.({ lat: w.lat, lon: w.lon, altitude: alt, rotation: rot })
-    ajnaManager.updateObject(go.id, { lat: w.lat, lon: w.lon, altitude: alt, rotation: rot, scale: scl })
+    // heading (Grad ab Nord) mitschreiben: für verankerte Objekte ist es die
+    // Lage des Tags, für Sammelobjekte der Bezug der Kinder. rotation.y = −heading.
+    const heading = ((-rot.y * 180 / Math.PI) % 360 + 360) % 360
+    ajnaManager.updateObject(go.id, { lat: w.lat, lon: w.lon, altitude: alt, rotation: rot, scale: scl, heading })
       .then(() => { if (!_toast) _toast = new Toast(); _toast.show(`${kind} gespeichert`, { title: go.name || 'Objekt' }) })
       .catch(err => { if (!_toast) _toast = new Toast(); _toast.show(t('Speichern fehlgeschlagen: ') + (err?.message || err), { title: 'Editor' }) })
   }

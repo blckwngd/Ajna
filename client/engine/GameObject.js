@@ -666,7 +666,8 @@ export class GameObject {
     //     gelber Rahmen, damit man sie auch aus der Ferne findet. Der alte
     //     Einzel-Bildmarker (state.marker) läuft weiter über 0b.
     if (this._anchor && this._anchor.tags.some(t => t.kind === 'aruco') ) {
-      const heading = Number(this._anchor.legacy?.headingDeg ?? this._heading) || 0
+      // Der Root dreht sich mit `heading` (applyData); die Tafeln tragen nur
+      // ihre Pose im Objektrahmen (+x rechts, +y oben, +z aus der Fläche).
       const meshes = []
       this._anchor.tags.forEach((tag, i) => {
         const outer = tag.kind === 'aruco' ? tagOuterSize(tag.dict, tag.sizeM) : tag.sizeM
@@ -687,9 +688,9 @@ export class GameObject {
         mat.disableLighting = true
         mat.backFaceCulling = false
         plane.material = mat
-        const off = tagOffsetLocal(tag.pose, heading)
+        const off = tagOffsetLocal(tag.pose, 0)
         plane.position.set(off.x, off.y, off.z)
-        plane.rotation.set((tag.pose.rx || 0) * Math.PI / 180, -(heading + (tag.pose.ry || 0)) * Math.PI / 180, (tag.pose.rz || 0) * Math.PI / 180)
+        plane.rotation.set((tag.pose.rx || 0) * Math.PI / 180, -(tag.pose.ry || 0) * Math.PI / 180, (tag.pose.rz || 0) * Math.PI / 180)
         plane.parent = this.root
         meshes.push(plane)
         // Rahmen: 15 % größer als die Tafel, gelb wie das Overlay der Erkennung.
@@ -940,6 +941,14 @@ export class GameObject {
     // Beschriftung mit dem frischen Datensatz versorgen: Vorlage UND die
     // eingesetzten Werte (state.*) können sich per Realtime ändern.
     this.getComponent(LabelComponent)?.setRecord(data)
+
+    // Verankerte Objekte: `heading` (Grad ab Nord) ist die Lage des Tags und
+    // damit die Wahrheit für die Drehung — rotation.y folgt daraus (Konvention
+    // rotation.y = −heading wie bei den Bild-Targets). Editor-Feld „Ausrichtung"
+    // und Gizmo-Ring treffen sich so im selben Wert (der Gizmo schreibt heading).
+    this._anchor = anchorOf(data)
+    this._heading = Number(data.heading) || 0
+    if (this._anchor) data = { ...data, rotation: { x: 0, y: -this._heading * Math.PI / 180, z: 0 } }
 
     // Position und Rotation gehen via PositionSmoother — das tatsächliche
     // Schreiben auf root.position / root.rotation passiert pro Frame in

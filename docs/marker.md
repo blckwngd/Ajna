@@ -369,8 +369,15 @@ ist noch offen. Platzhalter verankerter Objekte ist seitdem der **Tag selbst
 in Originalgröße** mit gelbem Rahmen (`tagTexture.js`, GameObject), nicht mehr
 der rote Würfel, der aus der Nähe den Bildschirm füllte.
 
-**Offen am Gerät:** Vorzeichen der Tag-Normale im SLAM-Frame
-(`ajnaArucoCfg.headingSign`), Deckung mit Engine. **Noch nicht gebaut:**
+**Lage des Tags einstellen (18.11.):** Objekt-Felder `lat/lon/altitude/heading`
+und der Editor-Gizmo. Für verankerte Objekte ist `heading` die Drehung
+(`rotation.y = −heading`, GameObject.applyData), der Gizmo-Ring schreibt
+`heading` mit; die Tafeln tragen nur ihre Pose im Objektrahmen. Im
+Kompass-Pfad richtet der Tag seit 18.11. auch die Blickrichtung (`yawDelta`),
+weil der Kompass neben dem Rack um 90° daneben lag.
+
+**Offen am Gerät:** Vorzeichen der Tag-Normale (`ajnaArucoCfg.headingSign`),
+Deckung mit und ohne Engine nach der Gier-Korrektur. **Noch nicht gebaut:**
 Verfolgen im Ausschnitt (`VideoFrame.copyTo({rect})`) — erst, wenn die
 Reichweite im Feld nicht reicht.
 
