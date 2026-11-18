@@ -617,12 +617,27 @@ async function init() {
     const _markerYawHist = []   // letzte Residuen (rad) — der Median wirft POSIT-Rauschen und Planar-Flips raus
     let _markerYawSettled = false   // eingeschwungen → Korrektur steht, bis der Median 3° übersteigt
     // Zitter-Diagnose je Bild: Spielerposition (mm) und Blickrichtung (°) — window.ajnaJitter()
-    const _jit = { posMm: [], yawDeg: [], objMm: [], camMm: [], rootDeg: [], camLocalMm: [], last: null, lastObj: null, lastCam: null, lastRoot: null, lastCamLocal: null, lastOrigin: null, originShifts: 0 }
+    const _jit = { posMm: [], yawDeg: [], objMm: [], camMm: [], rootDeg: [], camLocalMm: [], last: null, lastObj: null, lastCam: null, lastRoot: null, lastCamLocal: null, lastOrigin: null, originShifts: 0,
+      renderRootMm: [], hookVsRenderMm: [], renderCamMm: [], lastRenderRoot: null, lastRenderCam: null, hookRoot: null }
+    // Render-Zeitpunkt: schreibt jemand den Root ZWISCHEN Kamera-Hook und Render,
+    // sieht man es hier (hookVsRender), und renderCam ist, was wirklich gezeichnet wird.
+    scene.onAfterRenderObservable.add(() => {
+      try {
+        const rp = player.root.position, cp = _playerCam?.globalPosition
+        if (_jit.hookRoot) { _jit.hookVsRenderMm.push(Math.hypot(rp.x - _jit.hookRoot.x, rp.y - _jit.hookRoot.y, rp.z - _jit.hookRoot.z) * 1000); if (_jit.hookVsRenderMm.length > 120) _jit.hookVsRenderMm.shift() }
+        if (_jit.lastRenderRoot) { _jit.renderRootMm.push(Math.hypot(rp.x - _jit.lastRenderRoot.x, rp.y - _jit.lastRenderRoot.y, rp.z - _jit.lastRenderRoot.z) * 1000); if (_jit.renderRootMm.length > 120) _jit.renderRootMm.shift() }
+        _jit.lastRenderRoot = { x: rp.x, y: rp.y, z: rp.z }
+        if (cp) { if (_jit.lastRenderCam) { _jit.renderCamMm.push(Math.hypot(cp.x - _jit.lastRenderCam.x, cp.y - _jit.lastRenderCam.y, cp.z - _jit.lastRenderCam.z) * 1000); if (_jit.renderCamMm.length > 120) _jit.renderCamMm.shift() } _jit.lastRenderCam = { x: cp.x, y: cp.y, z: cp.z } }
+      } catch {}
+    })
     window.ajnaJitter = () => {
       const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) }
       return { n: _jit.posMm.length, posMmP50: q(_jit.posMm, 0.5), posMmMax: q(_jit.posMm, 1), yawDegP50: q(_jit.yawDeg, 0.5), yawDegMax: q(_jit.yawDeg, 1),
         objMmP50: q(_jit.objMm, 0.5), objMmMax: q(_jit.objMm, 1), camMmP50: q(_jit.camMm, 0.5), camMmMax: q(_jit.camMm, 1), originShifts: _jit.originShifts,
         rootDegP50: q(_jit.rootDeg, 0.5), rootDegMax: q(_jit.rootDeg, 1), camLocalMmP50: q(_jit.camLocalMm, 0.5), camLocalMmMax: q(_jit.camLocalMm, 1),
+        renderRootMmP50: q(_jit.renderRootMm, 0.5), renderRootMmMax: q(_jit.renderRootMm, 1), hookVsRenderMmP50: q(_jit.hookVsRenderMm, 0.5), hookVsRenderMmMax: q(_jit.hookVsRenderMm, 1),
+        renderCamMmP50: q(_jit.renderCamMm, 0.5), renderCamMmMax: q(_jit.renderCamMm, 1),
+        rootParent: player?.root?.parent?.name || null, camParentIsRoot: _playerCam?.parent === player?.root, rootScaling: player?.root?.scaling ? [player.root.scaling.x, player.root.scaling.y, player.root.scaling.z] : null,
         camLocal: _playerCam ? { x: +_playerCam.position.x.toFixed(4), y: +_playerCam.position.y.toFixed(4), z: +_playerCam.position.z.toFixed(4) } : null,
         rootRotDeg: player?.root?.rotation ? { x: +(player.root.rotation.x * 180 / Math.PI).toFixed(3), y: +(player.root.rotation.y * 180 / Math.PI).toFixed(3), z: +(player.root.rotation.z * 180 / Math.PI).toFixed(3), quat: !!player.root.rotationQuaternion } : null,
         markerYawFixDeg: +(_markerYawFix * 180 / Math.PI).toFixed(2), settled: _markerYawSettled, still: !!arucoTracking?.still?.(), aruco: arucoTracking?.jitter?.() || null }
@@ -636,6 +651,7 @@ async function init() {
         if (_jit.posMm.length > 120) { _jit.posMm.shift(); _jit.yawDeg.shift() }
       }
       _jit.last = { x: rp.x, y: rp.y, z: rp.z, yaw: y }
+      _jit.hookRoot = { x: rp.x, y: rp.y, z: rp.z }
       // Weltposition des nächsten verankerten Objekts, der Kamera und der Geo-Ursprung:
       // springt die Tafel bei stehender Kamera, muss sich eines davon bewegen.
       try {
