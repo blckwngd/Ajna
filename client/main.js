@@ -617,11 +617,14 @@ async function init() {
     const _markerYawHist = []   // letzte Residuen (rad) — der Median wirft POSIT-Rauschen und Planar-Flips raus
     let _markerYawSettled = false   // eingeschwungen → Korrektur steht, bis der Median 3° übersteigt
     // Zitter-Diagnose je Bild: Spielerposition (mm) und Blickrichtung (°) — window.ajnaJitter()
-    const _jit = { posMm: [], yawDeg: [], objMm: [], camMm: [], last: null, lastObj: null, lastCam: null, lastOrigin: null, originShifts: 0 }
+    const _jit = { posMm: [], yawDeg: [], objMm: [], camMm: [], rootDeg: [], camLocalMm: [], last: null, lastObj: null, lastCam: null, lastRoot: null, lastCamLocal: null, lastOrigin: null, originShifts: 0 }
     window.ajnaJitter = () => {
       const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) }
       return { n: _jit.posMm.length, posMmP50: q(_jit.posMm, 0.5), posMmMax: q(_jit.posMm, 1), yawDegP50: q(_jit.yawDeg, 0.5), yawDegMax: q(_jit.yawDeg, 1),
         objMmP50: q(_jit.objMm, 0.5), objMmMax: q(_jit.objMm, 1), camMmP50: q(_jit.camMm, 0.5), camMmMax: q(_jit.camMm, 1), originShifts: _jit.originShifts,
+        rootDegP50: q(_jit.rootDeg, 0.5), rootDegMax: q(_jit.rootDeg, 1), camLocalMmP50: q(_jit.camLocalMm, 0.5), camLocalMmMax: q(_jit.camLocalMm, 1),
+        camLocal: _playerCam ? { x: +_playerCam.position.x.toFixed(4), y: +_playerCam.position.y.toFixed(4), z: +_playerCam.position.z.toFixed(4) } : null,
+        rootRotDeg: player?.root?.rotation ? { x: +(player.root.rotation.x * 180 / Math.PI).toFixed(3), y: +(player.root.rotation.y * 180 / Math.PI).toFixed(3), z: +(player.root.rotation.z * 180 / Math.PI).toFixed(3), quat: !!player.root.rotationQuaternion } : null,
         markerYawFixDeg: +(_markerYawFix * 180 / Math.PI).toFixed(2), settled: _markerYawSettled, still: !!arucoTracking?.still?.(), aruco: arucoTracking?.jitter?.() || null }
     }
     const _jitSample = (q) => {
@@ -644,6 +647,12 @@ async function init() {
         if (cp) { if (_jit.lastCam) { _jit.camMm.push(Math.hypot(cp.x - _jit.lastCam.x, cp.y - _jit.lastCam.y, cp.z - _jit.lastCam.z) * 1000); if (_jit.camMm.length > 120) _jit.camMm.shift() } _jit.lastCam = { x: cp.x, y: cp.y, z: cp.z } }
         const o = geo?.origin
         if (o) { const key = `${o.lat},${o.lon},${o.altitude}`; if (_jit.lastOrigin && key !== _jit.lastOrigin) _jit.originShifts++; _jit.lastOrigin = key }
+        // Root-Rotation (Euler oder Quaternion) und lokale Kameraposition: eines von
+        // beiden muss sich bewegen, wenn die Kamera-Weltposition bei stehendem Root wandert.
+        const rr = player.root.rotationQuaternion ? player.root.rotationQuaternion.toEulerAngles() : player.root.rotation
+        if (rr) { if (_jit.lastRoot) { const d = Math.max(Math.abs(rr.x - _jit.lastRoot.x), Math.abs(rr.y - _jit.lastRoot.y), Math.abs(rr.z - _jit.lastRoot.z)) * 180 / Math.PI; _jit.rootDeg.push(Math.min(d, 360 - d)); if (_jit.rootDeg.length > 120) _jit.rootDeg.shift() } _jit.lastRoot = { x: rr.x, y: rr.y, z: rr.z } }
+        const cl = _playerCam?.position
+        if (cl) { if (_jit.lastCamLocal) { _jit.camLocalMm.push(Math.hypot(cl.x - _jit.lastCamLocal.x, cl.y - _jit.lastCamLocal.y, cl.z - _jit.lastCamLocal.z) * 1000); if (_jit.camLocalMm.length > 120) _jit.camLocalMm.shift() } _jit.lastCamLocal = { x: cl.x, y: cl.y, z: cl.z } }
       } catch {}
     }
     const _qTarget = new BABYLON.Quaternion()   // Kamera-Ziel VOR der Glättung — dagegen misst der Tag
