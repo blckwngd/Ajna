@@ -4822,7 +4822,7 @@ console.log('\n── ArUco-Marker im Client')
     /getCanvas/.test(frames) && /this\.longEdge \/ Math\.max\(s\.w, s\.h\)/.test(frames) && /willReadFrequently: true/.test(frames))
   const worker = src('../client/core/aruco.worker.js')
   check('der Detektor begrenzt Hamming-Distanz und Mindestgröße',
-    /maxHammingDistance: cfg\.maxHamming/.test(worker) && /side < this\.cfg\.minSide/.test(aruco))
+    /maxHammingDistance: cfg\.maxHamming/.test(worker) && /side \* \(m\.pxScale \|\| 1\) < this\.cfg\.minSide/.test(aruco))
   check('Kamerabild und Erkennung laufen im Worker, Bildquelle als Track-Prozessor oder captureStream',
     /new Worker\(new URL\('\.\/aruco\.worker\.js', import\.meta\.url\)/.test(aruco) && /new MediaStreamTrackProcessor\(\{ track: src\.track \}\)/.test(aruco)
     && /captureStream\(30\)/.test(aruco) && /createImageBitmap\(frame, \{ resizeWidth: w, resizeHeight: h/.test(worker))
