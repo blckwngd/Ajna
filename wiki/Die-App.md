@@ -112,6 +112,8 @@ Ein Metermaß ist nicht nötig, und ob der Drucker das Blatt exakt in Originalgr
 druckt, spielt dafür keine Rolle. Ohne Kalibrierung rechnet die App mit einem
 Schätzwert, die Abstände sind dann einige Prozent ungenau.
 
+Wie man Tags druckt und Objekte daran verankert, steht in [Marker](Marker.md).
+
 ### Mehrere Server gleichzeitig
 
 Unter *Zugang → Server* lassen sich weitere Instanzen hinzufügen. Der Client verbindet sich zu allen und zeigt deren Objekte nebeneinander; Anmeldung, Gruppen und Inventar bleiben **je Server getrennt**. Auch die Standort-Freigabe wird pro Server eingestellt — ein Server, dem du nicht traust, bekommt „Verborgen", während ein anderer „Genau" bekommt.

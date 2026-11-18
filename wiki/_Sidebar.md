@@ -5,6 +5,7 @@
 **Benutzen**
 - [Erste Schritte](Erste-Schritte.md)
 - [Die App](Die-App.md)
+- [Marker](Marker.md)
 - [Privatsphäre](Privatsphaere.md)
 
 **Betreiben**

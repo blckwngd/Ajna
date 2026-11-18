@@ -5,7 +5,7 @@
 > „Stand Schritt 2" unten. Der Bild-Marker-Pfad ist in
 > `client/core/MarkerTracking.js` und
 > [realworld-remote.md](./realworld-remote.md#marker-zum-ausdrucken-8th-wall-bild-targets)
-> beschrieben.
+> beschrieben. **Anwender-Anleitung:** [wiki/Marker.md](../wiki/Marker.md).
 
 ## Ausgangslage
 

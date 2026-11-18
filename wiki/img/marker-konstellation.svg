@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" width="760" height="340" font-family="system-ui, sans-serif" font-size="14">
+  <rect width="760" height="340" fill="#fbfbf8"/>
+  <!-- Rack-Front von vorn -->
+  <rect x="80" y="40" width="200" height="270" fill="#dfe3e8" stroke="#5c6670" stroke-width="2"/>
+  <text x="180" y="328" text-anchor="middle" font-size="12" fill="#6b6256">Rack von vorn</text>
+  <!-- Objektursprung = Tag A (Identität) -->
+  <g transform="translate(160 60)"><rect width="40" height="40" fill="#fff" stroke="#222"/><rect x="4" y="4" width="32" height="32" fill="#111"/><g fill="#fff"><rect x="8" y="8" width="4" height="4"/><rect x="20" y="8" width="8" height="4"/><rect x="12" y="16" width="4" height="4"/><rect x="24" y="16" width="4" height="4"/><rect x="8" y="24" width="8" height="4"/></g></g>
+  <text x="235" y="85" font-size="12">A · pose 0,0,0</text>
+  <g transform="translate(160 160)"><rect width="40" height="40" fill="#fff" stroke="#222"/><rect x="4" y="4" width="32" height="32" fill="#111"/><g fill="#fff"><rect x="8" y="8" width="8" height="4"/><rect x="24" y="8" width="4" height="4"/><rect x="8" y="16" width="4" height="4"/><rect x="20" y="16" width="8" height="4"/><rect x="12" y="24" width="4" height="4"/></g></g>
+  <text x="235" y="185" font-size="12">B · y = −1,0 m</text>
+  <g transform="translate(160 255)"><rect width="40" height="40" fill="#fff" stroke="#222"/><rect x="4" y="4" width="32" height="32" fill="#111"/><g fill="#fff"><rect x="8" y="8" width="4" height="4"/><rect x="16" y="8" width="4" height="4"/><rect x="24" y="16" width="4" height="4"/><rect x="8" y="24" width="12" height="4"/></g></g>
+  <text x="235" y="280" font-size="12">C · y = −1,95 m</text>
+  <!-- Achsen -->
+  <g transform="translate(430 150)" font-size="12">
+    <line x1="0" y1="0" x2="100" y2="0" stroke="#c0392b" stroke-width="2" marker-end="url(#ar)"/>
+    <text x="106" y="4" fill="#c0392b">+x rechts</text>
+    <line x1="0" y1="0" x2="0" y2="-90" stroke="#27ae60" stroke-width="2" marker-end="url(#ag)"/>
+    <text x="6" y="-92" fill="#27ae60">+y oben</text>
+    <line x1="0" y1="0" x2="-55" y2="55" stroke="#2c5a86" stroke-width="2" marker-end="url(#ab)"/>
+    <text x="-130" y="72" fill="#2c5a86">+z aus der Fläche, zum Betrachter</text>
+    <circle r="4" fill="#222"/>
+    <text x="8" y="18" fill="#222">Ursprung = Objektlage</text>
+  </g>
+  <g font-size="12" fill="#222">
+    <text x="400" y="250">Jeder Tag trägt seine Pose relativ zum Objekt,</text>
+    <text x="400" y="268">keiner ist ausgezeichnet. Entfernen = Eintrag löschen,</text>
+    <text x="400" y="286">die anderen bleiben richtig.</text>
+    <text x="400" y="310">Sichtbar ist irgendeiner → die Lage des Objekts steht.</text>
+  </g>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c0392b"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#27ae60"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2c5a86"/></marker>
+  </defs>
+</svg>

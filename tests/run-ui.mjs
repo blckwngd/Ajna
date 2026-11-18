@@ -4834,4 +4834,9 @@ console.log('\n── ArUco-Marker im Client')
     /require\('\.\/cv\.cjs'\)/.test(src('../client/core/vendor/js-aruco2/aruco.cjs')) && /js-aruco2 2\.0\.0/.test(src('../client/core/vendor/js-aruco2/HERKUNFT.txt')))
   check('die Doku beschreibt Schritt 2',
     /## Stand Schritt 2/.test(src('../docs/marker.md')) && /Kamera-Kalibrierung/.test(src('../wiki/Die-App.md')))
+  const guide = src('../wiki/Marker.md')
+  check('das Wiki hat die Anwender-Anleitung mit den vier Fällen und den Fallen',
+    ['Fall 1 · Fester Weltanker', 'Fall 2 · Objekte, die am Marker sitzen', 'Fall 3 · Mobile Objekte', 'Fall 4 · Konstellationen', 'Dieselbe ID an mehreren Objekten'].every(h => guide.includes(h))
+    && ['marker-weltanker.svg', 'marker-objekte.svg', 'marker-mobil.svg', 'marker-konstellation.svg'].every(f => guide.includes(`img/${f}`)))
+  check('die Anleitung ist verlinkt', /\[Marker\]\(Marker\.md\)/.test(src('../wiki/_Sidebar.md')) && /\[Marker\]\(Marker\.md\)/.test(src('../wiki/Home.md')) && /\[Marker\]\(Marker\.md\)/.test(src('../wiki/Die-App.md')))
 }

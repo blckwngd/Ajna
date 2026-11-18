@@ -64,6 +64,7 @@ Du willst Ajna auf einem Server nutzen, den jemand anders betreibt.
 |---|---|
 | **[Erste Schritte](Erste-Schritte.md)** | Voraussetzungen, Anmeldung, Standort-Stufe, erste Fehlerbilder |
 | **[Die App](Die-App.md)** | Die vier Reiter, Einstellungen, Sichtweite, mehrere Server |
+| **[Marker](Marker.md)** | Tags drucken, Kamera kalibrieren, Objekte an die reale Welt heften: Weltanker, Objekte am Tag, mobile Objekte, Konstellationen |
 | **[Privatsphäre](Privatsphaere.md)** | Die vier Stufen, was übertragen wird, wo die Grenzen liegen |
 
 ### 🖥 Betreiben

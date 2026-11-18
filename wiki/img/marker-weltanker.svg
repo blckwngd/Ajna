@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="system-ui, sans-serif" font-size="14">
+  <rect width="720" height="300" fill="#fbfbf8"/>
+  <!-- Wand -->
+  <rect x="40" y="40" width="200" height="220" fill="#e9e4d8" stroke="#8a7f6b"/>
+  <text x="140" y="275" text-anchor="middle" fill="#6b6256" font-size="12">Wand</text>
+  <!-- Tag an der Wand -->
+  <g transform="translate(110 100)">
+    <rect width="60" height="60" fill="#fff" stroke="#222"/>
+    <rect x="6" y="6" width="48" height="48" fill="#111"/>
+    <g fill="#fff">
+      <rect x="12" y="12" width="6" height="6"/><rect x="24" y="12" width="6" height="6"/><rect x="42" y="12" width="6" height="6"/>
+      <rect x="18" y="18" width="6" height="6"/><rect x="36" y="18" width="6" height="6"/>
+      <rect x="12" y="24" width="6" height="6"/><rect x="30" y="24" width="12" height="6"/>
+      <rect x="24" y="30" width="6" height="6"/><rect x="42" y="30" width="6" height="6"/>
+      <rect x="12" y="36" width="12" height="6"/><rect x="36" y="36" width="6" height="6"/>
+      <rect x="18" y="42" width="6" height="6"/><rect x="30" y="42" width="6" height="6"/><rect x="42" y="42" width="6" height="6"/>
+    </g>
+  </g>
+  <text x="140" y="180" text-anchor="middle" font-size="12" fill="#222">Tag ID 17 · 6 cm</text>
+  <text x="140" y="196" text-anchor="middle" font-size="12" fill="#555">Objekt „Anker Flur", mode fixed</text>
+  <!-- Blickrichtung des Tags / Heading -->
+  <line x1="240" y1="98" x2="330" y2="98" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="285" y="88" text-anchor="middle" font-size="12" fill="#c0392b">Ausrichtung (heading)</text>
+  <!-- Spieler mit Telefon -->
+  <g transform="translate(470 90)">
+    <circle cx="40" cy="20" r="16" fill="#d9e8f5" stroke="#2c5a86"/>
+    <rect x="22" y="40" width="36" height="70" rx="6" fill="#d9e8f5" stroke="#2c5a86"/>
+    <rect x="-6" y="52" width="36" height="22" rx="3" fill="#2c5a86"/>
+    <text x="40" y="135" text-anchor="middle" font-size="12" fill="#2c5a86">Spieler</text>
+  </g>
+  <!-- Sichtlinie Kamera → Tag -->
+  <line x1="464" y1="153" x2="172" y2="130" stroke="#2c5a86" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="330" y="172" text-anchor="middle" font-size="12" fill="#2c5a86">Kamera sieht den Tag: Abstand + Richtung</text>
+  <!-- GPS-Unschärfe vs. Snap -->
+  <circle cx="420" cy="252" r="22" fill="none" stroke="#999" stroke-dasharray="4 4"/>
+  <text x="420" y="290" text-anchor="middle" font-size="12" fill="#777">vorher: GPS ± einige Meter</text>
+  <circle cx="640" cy="252" r="4" fill="#2c5a86"/>
+  <text x="640" y="290" text-anchor="middle" font-size="12" fill="#2c5a86">mit Tag: auf Zentimeter</text>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c0392b"/>
+    </marker>
+  </defs>
+</svg>
