@@ -606,6 +606,8 @@ async function init() {
     }
     let _compassSnapAt = 0   // letzter Marker-Snap im Kompass-Pfad (GPS-Resume)
     let _snapHoldAt = 0      // letzter ArUco-Snap im SLAM-Pfad ohne gemessene Skala: 2 s halten, dann GPS
+    let _slamThetaAt = 0     // zuletzt eingerechnete ArUco-Erkennung im SLAM-Pfad
+    const _slamThetaHist = []   // Residuen der Nord-Ausrichtung aus dem Tag (rad), Median gegen das Rauschen
     let _markerYawFix = 0    // Kompass-Pfad: Gier-Korrektur aus dem Tag (bleibt nach dem Verlust stehen — der Tag kalibriert den Kompass)
     let _markerYawAt = 0     // Zeitstempel der zuletzt eingerechneten Erkennung (je Erkennung EINMAL, sonst schwingt es)
     const _markerYawHist = []   // letzte Residuen (rad) — der Median wirft POSIT-Rauschen und Planar-Flips raus
@@ -632,7 +634,23 @@ async function init() {
       //     Position cm-genau (GPS pausiert währenddessen). ---
       // Bild-Target (Engine) oder ArUco-Tag (eigener Detektor) — dieselbe Snap-Form.
       const snap = (markerTracking && markerTracking.computeSnap(r)) || (arucoTracking && arucoTracking.snap())
-      if (snap && snap.theta != null) _slamTheta = _lerpAngle(_slamTheta, snap.theta, 0.15)
+      if (snap && snap.theta != null) {
+        if (snap.kind === 'aruco') {
+          // Tag-Normale aus POSIT rauscht um Grade: je Erkennung einmal, Median
+          // der letzten neun, Totband — sonst driftet die Welt mit SLAM hin und her.
+          const at = arucoTracking._last?.at || 0
+          if (at !== _slamThetaAt) {
+            _slamThetaAt = at
+            let d = snap.theta - _slamTheta; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI
+            _slamThetaHist.push(d); if (_slamThetaHist.length > 9) _slamThetaHist.shift()
+            const sorted = [..._slamThetaHist].sort((a, b) => a - b)
+            const med = sorted[Math.floor(sorted.length / 2)]
+            if (_slamThetaHist.length >= 3 && Math.abs(med) > 0.5 * Math.PI / 180) _slamTheta = _lerpAngle(_slamTheta, _slamTheta + med, 0.15)
+          }
+        } else {
+          _slamTheta = _lerpAngle(_slamTheta, snap.theta, 0.15)
+        }
+      }
       BABYLON.Quaternion.RotationYawPitchRollToRef(_eul.y + _slamTheta, _eul.x, _eul.z * slamCfg.rollScale, q)
       if (snap) {
         const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = true

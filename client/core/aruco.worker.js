@@ -26,6 +26,7 @@ let canvas = null, ctx = null
 let reader = null, loopGen = 0
 let lastAt = 0
 let roi = null, lastFull = 0   // follow window in source pixels
+let roiMisses = 0              // consecutive empty searches INSIDE the window
 
 function detector(dict) {
   const key = `${dict}|${cfg.maxHamming}`
@@ -108,7 +109,13 @@ async function loop(gen, dicts) {
         m.src = m.corners.map(c => ({ x: ox + c.x / rs, y: oy + c.y / rs }))
         m.corners = m.src.map(c => ({ x: c.x * scale, y: c.y * scale }))
       }
-      roi = nextRoi(found, srcW, srcH)
+      // The window outlives a failed full-frame search: a small tag far away
+      // is invisible in the 640-px full frame but still readable in the native
+      // window (measured: the periodic search cut the range to 0.72 m). Only
+      // three empty searches inside the window drop it.
+      if (found.length) { roi = nextRoi(found, srcW, srcH); roiMisses = 0 }
+      else if (useRoi && ox === roi?.x) { if (++roiMisses >= 3) { roi = null; roiMisses = 0 } }
+      else if (!roi) { roiMisses = 0 }
       const markers = found.map(m => ({ dict: m.dict, id: m.id, corners: m.corners, hamming: m.hamming }))
       self.postMessage({ type: 'result', markers, width: w, height: h, srcW, srcH, roi: ox !== 0 || oy !== 0 || pw !== w, pxScale: rs / scale,
         grabMs: t1 - t0, detMs: t2 - t1, procPx: pw * ph })
@@ -129,7 +136,7 @@ self.onmessage = (e) => {
     loopGen++
     try { reader && reader.cancel() } catch {}
     reader = m.readable.getReader()
-    roi = null; lastFull = 0
+    roi = null; lastFull = 0; roiMisses = 0
     loop(loopGen, m.dicts || [cfg.dict])
   } else if (m.type === 'dicts') {
     if (reader) { loopGen++; loop(loopGen, m.dicts || [cfg.dict]) }
