@@ -4843,7 +4843,7 @@ console.log('\n── ArUco-Marker im Client')
   const pass = src('../client/core/ArPassthrough.js')
   check('die Kamera wird mit 1920×1080 angefordert, damit der Ausschnitt weiter sieht', /width: \{ ideal: 1920 \}, height: \{ ideal: 1080 \}/.test(pass))
   check('die Gier-Korrektur friert nach dem Einschwingen ein (Hysterese 2°/3°)', /if \(medDeg < 2\) _markerYawSettled = true/.test(main) && /medDeg > 3/.test(main))
-  check('steht das Telefon laut Tag still, werden Blickrichtung und Position hart geglättet', /still\(\) \{/.test(aruco) && /arucoStill \? Math\.min\(_headingStab\.factor\(\), 0\.03\)/.test(main) && /const k = arucoStill \? 0\.05 : 0\.2/.test(main))
+  check('steht das Telefon laut Tag still, werden Blickrichtung und Position hart geglättet', /still\(\) \{/.test(aruco) && /this\._jit\.rawPx\.slice\(-3\)/.test(aruco) && /arucoStill \? Math\.min\(_headingStab\.factor\(\), 0\.03\)/.test(main) && /const k = arucoStill \? 0\.05 : 0\.2/.test(main))
   check('Zitter-Diagnose: window.ajnaJitter() und arucoTracking.jitter()', /window\.ajnaJitter = \(\) =>/.test(main) && /jitter\(\) \{/.test(aruco))
   check('Ecken und Relativvektor sind bewegungsabhängig geglättet', /_smoothCorners\(key, m\.corners\)/.test(aruco) && /_smoothRel\(best\.key/.test(aruco) && /cornerNoisePx: 2\.5, relNoiseM: 0\.012/.test(aruco))
   check('die Rückkamera ist wählbar: Einstellung, Stream-Wechsel, Rückfall auf die Vorgabe',

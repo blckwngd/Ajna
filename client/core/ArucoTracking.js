@@ -45,7 +45,7 @@ export class ArucoTracking {
     this.cfg = { radiusM: RADIUS_M, longEdge: 640, minSide: 20, maxHamming: 4, maxHz: 15, budgetMs: 8,
       snap: true, headingSign: 1, thetaOffsetDeg: 0, overlay: true, dict: 'ARUCO_MIP_36h12', worker: true,
       cornerNoisePx: 2.5, relNoiseM: 0.012,    // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort)
-      stillPx: 0.6, stillMm: 1.0 }              // still(): Ecken/Vektor ruhiger als das → Telefon steht
+      stillPx: 1.5, stillMm: 1.0 }              // still(): ROHE Ecken/Vektor ruhiger als das → Telefon steht
     try { window.ajnaArucoCfg = this.cfg } catch {}
     this.enabled = false
     this.frames = new FrameSource({
@@ -404,7 +404,9 @@ export class ArucoTracking {
   still() {
     const l = this._last
     if (!l || !l.detections?.length || performance.now() - l.at > SNAP_MAX_AGE_MS) return false
-    const px = this._jit.smoothPx.slice(-5), mm = this._jit.relMm.slice(-5)
+    // RAW corner moves: the smoothed ones hide a slow pan (0.25 × raw) and kept
+    // the heavy smoothing on while panning — "die Inhalte ziehen nach".
+    const px = this._jit.rawPx.slice(-3), mm = this._jit.relMm.slice(-3)
     if (px.length < 3) return false
     return Math.max(...px) < this.cfg.stillPx && Math.max(...mm) < this.cfg.stillMm
   }

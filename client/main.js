@@ -617,10 +617,11 @@ async function init() {
     const _markerYawHist = []   // letzte Residuen (rad) — der Median wirft POSIT-Rauschen und Planar-Flips raus
     let _markerYawSettled = false   // eingeschwungen → Korrektur steht, bis der Median 3° übersteigt
     // Zitter-Diagnose je Bild: Spielerposition (mm) und Blickrichtung (°) — window.ajnaJitter()
-    const _jit = { posMm: [], yawDeg: [], last: null }
+    const _jit = { posMm: [], yawDeg: [], objMm: [], camMm: [], last: null, lastObj: null, lastCam: null, lastOrigin: null, originShifts: 0 }
     window.ajnaJitter = () => {
       const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) }
       return { n: _jit.posMm.length, posMmP50: q(_jit.posMm, 0.5), posMmMax: q(_jit.posMm, 1), yawDegP50: q(_jit.yawDeg, 0.5), yawDegMax: q(_jit.yawDeg, 1),
+        objMmP50: q(_jit.objMm, 0.5), objMmMax: q(_jit.objMm, 1), camMmP50: q(_jit.camMm, 0.5), camMmMax: q(_jit.camMm, 1), originShifts: _jit.originShifts,
         markerYawFixDeg: +(_markerYawFix * 180 / Math.PI).toFixed(2), settled: _markerYawSettled, still: !!arucoTracking?.still?.(), aruco: arucoTracking?.jitter?.() || null }
     }
     const _jitSample = (q) => {
@@ -632,6 +633,18 @@ async function init() {
         if (_jit.posMm.length > 120) { _jit.posMm.shift(); _jit.yawDeg.shift() }
       }
       _jit.last = { x: rp.x, y: rp.y, z: rp.z, yaw: y }
+      // Weltposition des nächsten verankerten Objekts, der Kamera und der Geo-Ursprung:
+      // springt die Tafel bei stehender Kamera, muss sich eines davon bewegen.
+      try {
+        const id = arucoTracking?._anchored?.nearestId
+        const go = id ? objectMap.get(id) : null
+        const op = go?.root?.getAbsolutePosition?.()
+        if (op) { if (_jit.lastObj) { _jit.objMm.push(Math.hypot(op.x - _jit.lastObj.x, op.y - _jit.lastObj.y, op.z - _jit.lastObj.z) * 1000); if (_jit.objMm.length > 120) _jit.objMm.shift() } _jit.lastObj = { x: op.x, y: op.y, z: op.z } }
+        const cp = _playerCam?.globalPosition
+        if (cp) { if (_jit.lastCam) { _jit.camMm.push(Math.hypot(cp.x - _jit.lastCam.x, cp.y - _jit.lastCam.y, cp.z - _jit.lastCam.z) * 1000); if (_jit.camMm.length > 120) _jit.camMm.shift() } _jit.lastCam = { x: cp.x, y: cp.y, z: cp.z } }
+        const o = geo?.origin
+        if (o) { const key = `${o.lat},${o.lon},${o.altitude}`; if (_jit.lastOrigin && key !== _jit.lastOrigin) _jit.originShifts++; _jit.lastOrigin = key }
+      } catch {}
     }
     const _qTarget = new BABYLON.Quaternion()   // Kamera-Ziel VOR der Glättung — dagegen misst der Tag
     _markerYawFixRef = () => _markerYawFix * 180 / Math.PI
