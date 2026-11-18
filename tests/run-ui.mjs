@@ -4840,7 +4840,11 @@ console.log('\n── ArUco-Marker im Client')
     /const longFov = 2 \* Math\.atan\(0\.5 \/ cal\.fn\)/.test(src('../client/core/ArFovCalibration.js')) && /if \(saved\) \{ try \{ arFov\?\.apply\(\) \} catch \{\} \}/.test(main))
   check('die Kameras schneiden erst bei 0,1 m ab — ein Tag in Armlänge bleibt sichtbar',
     /this\.camera\.minZ = 0\.1/.test(src('../client/engine/components/CameraComponent.js')) && /this\.freeCamera\.minZ = 0\.1/.test(src('../client/engine/components/DebugCameraComponent.js')))
-  check('die Kamera wird mit 1280×720 angefordert, damit der Ausschnitt weiter sieht', /width: \{ ideal: 1280 \}, height: \{ ideal: 720 \}/.test(src('../client/core/ArPassthrough.js')))
+  const pass = src('../client/core/ArPassthrough.js')
+  check('die Kamera wird mit 1280×720 angefordert, damit der Ausschnitt weiter sieht', /width: \{ ideal: 1280 \}, height: \{ ideal: 720 \}/.test(pass))
+  check('die Rückkamera ist wählbar: Einstellung, Stream-Wechsel, Rückfall auf die Vorgabe',
+    /deviceId: \{ exact: id \}/.test(pass) && /async switchCamera\(\)/.test(pass) && /data-field="ar-camera"/.test(shell) && /ajna:ar-camera/.test(main))
+  check('die SLAM-Projektion nimmt die Engine-Intrinsics unverändert (fovScale 1)', /_cfg\('slam\.fovscale', '1'\)/.test(main))
   const go = src('../client/engine/GameObject.js')
   check('bei verankerten Objekten ist heading die Drehung, der Gizmo schreibt es mit',
     /if \(this\._anchor\) data = \{ \.\.\.data, rotation: \{ x: 0, y: -this\._heading \* Math\.PI \/ 180, z: 0 \} \}/.test(go)

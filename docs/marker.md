@@ -389,8 +389,16 @@ vertikal; die Tafel saß zu nah an der Bildmitte und zu klein. Jetzt nimmt sie
 das kalibrierte f/Kante (`focalNorm`), sobald eine Kalibrierung vorliegt, und
 übernimmt es direkt nach „Übernehmen". Der Regler-Faktor bleibt als Feintrimm.
 
-**Offen am Gerät:** Deckung der Tafel ohne Engine mit kalibriertem Sichtfeld,
-Reichweite mit 1280×720. **Noch nicht gebaut:**
+**Ohne Engine abgenommen (18.11.):** Deckung, Ruhe, Richtung, Rückfall. Zwei
+Befunde danach: (1) Reichweite 0,73 m für 38 mm trotz 1280×720 — Chrome wählt
+am Fairphone 5 die **Ultraweitwinkel** (f/Kante 0,38 ≙ 105°), ein Tag hat dort
+halb so viele Pixel wie mit der Hauptkamera → Kameraauswahl in den Einstellungen
+(`ajna.ar.camera_id`, `ArPassthrough.cameraConstraints`). (2) Versatz mit SLAM
+je nach Blickrichtung: `slamCfg.fovScale` teilte die Engine-Intrinsics durch
+2,5 (Altlast eines anderen Geräts) → Vorgabe 1.
+
+**Offen am Gerät:** Deckung mit Engine bei fovScale 1; Reichweite mit der
+Hauptkamera (neu kalibrieren!). **Noch nicht gebaut:**
 Verfolgen im Ausschnitt (`VideoFrame.copyTo({rect})`) — erst, wenn die
 Reichweite im Feld nicht reicht.
 

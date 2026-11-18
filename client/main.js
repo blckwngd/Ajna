@@ -371,7 +371,11 @@ async function init() {
     scale: parseFloat(_cfg('slam.scale', '1')) || 1,    // Translations-Skala (metrische Kalibrierung, per Gerät)
     maxOffsetM: parseFloat(_cfg('slam.max', '15')) || 0,// Reichweite: SLAM-Versatz auf N m begrenzen (0=unbegrenzt)
     strength: Math.min(1, Math.max(0, parseFloat(_cfg('slam.strength', '1')) || 1)), // 0..1 Mischung SLAM↔GPS
-    fovScale: parseFloat(_cfg('slam.fovscale', '2.5')) || 2.5, // FOV-Feinabgleich aufs Kamerabild (Gerät-kalibriert)
+    // Die Intrinsics der Engine SIND das Sichtfeld des Kamerabilds — Vorgabe 1.
+    // (2,5 war der Abgleich eines früheren Geräts; am Fairphone 5 verschob er
+    // virtuelle Tags je nach Blickrichtung um Dezimeter.) Knopf bleibt für Geräte,
+    // deren Engine-Intrinsics nachweislich daneben liegen.
+    fovScale: parseFloat(_cfg('slam.fovscale', '1')) || 1,
     rollScale: parseFloat(_cfg('slam.rollscale', '0.8')) || 0.8, // Roll-Trim (Gerät-kalibriert)
     range: parseFloat(_cfg('slam.range', '40')) || 0,       // Nah-Gating: SLAM nur < N m vom nächsten Objekt (0=immer an)
     dpr: parseFloat(_cfg('slam.dpr', '1.5')) || 1.5,        // Kamera-Canvas-Auflösung (GPU-Last; 1.0 = Perf-Test)
@@ -814,6 +818,9 @@ async function init() {
   window.arFovCalibration = arFov   // für den Regler im Einstellungs-Menü (MobileShell)
   // Einstellungs-Toggle „Live-Regler in AR anzeigen": schaltet den Slider live an/aus.
   window.addEventListener('ajna:ar-fov-slider', ev => arFov?.setSliderVisible(!!ev.detail))
+  // Kamera gewechselt (Einstellungen): Passthrough neu holen; der ArUco-Worker
+  // folgt dem neuen Track von selbst (Quelle wird je Bild geprüft).
+  window.addEventListener('ajna:ar-camera', () => { arPassthrough.switchCamera().then(() => arFov?.apply()).catch(() => {}) })
 
   // Kompass-Kalibrier-/Drift-Indikator (liest Geräte-Kompass mit, bewertet Güte).
   const compass = new CompassCalibration({ parent: arRoot })

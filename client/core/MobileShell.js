@@ -1199,6 +1199,7 @@ export class MobileShell {
     const mapNorth = (() => { try { return parseFloat(localStorage.getItem('ajna.map.north_offset')) || 0 } catch { return 0 } })()
     const arAbsYaw = (() => { try { return localStorage.getItem('ajna.ar.abs_yaw') !== '0' } catch { return true } })()
     const trackSlam = (() => { try { return localStorage.getItem('ajna.track.slam') || 'off' } catch { return 'off' } })()
+    const arCameraId = (() => { try { return localStorage.getItem('ajna.ar.camera_id') || '' } catch { return '' } })()
     const trackMarker = (() => { try { const v = localStorage.getItem('ajna.track.marker'); return v === '1' || v === 'aruco' ? v : '0' } catch { return '0' } })()
     const arucoFn = (() => { try { const v = parseFloat(localStorage.getItem('ajna.aruco.fn')); return v > 0.2 && v < 5 ? v : null } catch { return null } })()
     const uwbTagName = (() => { try { return localStorage.getItem('ajna.uwb.tag_name') || '' } catch { return '' } })()
@@ -1344,6 +1345,15 @@ export class MobileShell {
         </label>
         <div class="meta" style="margin-top:6px">
           Falls Objekte im AR spiegelverkehrt liegen (Süd erscheint als Nord): auf 180 setzen (oder Button). Pro Gerät gespeichert.
+        </div>
+        <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:12px">
+          <span style="white-space:nowrap">Kamera</span>
+          <select data-field="ar-camera" class="settings-input" style="width:auto;margin:0;padding:6px 10px;max-width:60%">
+            <option value="" ${arCameraId ? '' : 'selected'}>Automatisch (Rückkamera)</option>
+          </select>
+        </label>
+        <div class="meta" style="margin-top:6px">
+          Welche Rückkamera die AR-Ansicht nutzt. Die Hauptkamera sieht Tags weiter als die Weitwinkel. Nach dem Wechsel neu kalibrieren.
         </div>
         <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:12px">
           <span style="white-space:nowrap">Tracking: SLAM</span>
@@ -2053,6 +2063,24 @@ export class MobileShell {
         }
       } catch {}
     })
+
+    // Kamera-Auswahl: Liste nachladen (Labels gibt es erst nach einer Freigabe),
+    // Wahl speichern, laufende AR-Ansicht wechselt sofort.
+    const camSel = root.querySelector('[data-field="ar-camera"]')
+    if (camSel) {
+      import('./ArPassthrough.js').then(async ({ listCameras }) => {
+        const cams = await listCameras()
+        for (const c of cams) {
+          const o = document.createElement('option'); o.value = c.id; o.textContent = c.label
+          if (c.id === arCameraId) o.selected = true
+          camSel.appendChild(o)
+        }
+      }).catch(() => {})
+      camSel.addEventListener('change', () => {
+        try { camSel.value ? localStorage.setItem('ajna.ar.camera_id', camSel.value) : localStorage.removeItem('ajna.ar.camera_id') } catch {}
+        window.dispatchEvent(new CustomEvent('ajna:ar-camera', { detail: camSel.value || null }))
+      })
+    }
 
     // Tracking-Modi (SLAM/Marker) — persistieren + live an die AR-Ansicht.
     const trackSlamSel = root.querySelector('[data-field="track-slam"]')

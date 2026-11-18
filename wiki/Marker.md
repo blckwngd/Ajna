@@ -19,10 +19,13 @@ erscheinen, wo der Marker klebt.
    für die Kalibrierung. Drucken mit 100 %, matt (Glanz spiegelt), flach
    aufkleben. Der weiße Rand gehört zum Tag — nicht abschneiden. Unter jedem
    Tag steht ID und Größe, die Größe braucht man später.
-2. **Einstellungen → AR-Ansicht → Tracking: Marker** auf *ArUco-Tags* (ohne
+2. **Einstellungen → AR-Ansicht → Kamera:** die Hauptkamera wählen, falls
+   mehrere Rückkameras gelistet sind. Die Weitwinkel sieht Tags nur halb so
+   weit. Nach einem Kamerawechsel neu kalibrieren.
+3. **Einstellungen → AR-Ansicht → Tracking: Marker** auf *ArUco-Tags* (ohne
    Tracking-Engine, läuft in jedem Browser) oder *Bild-Marker + ArUco-Tags*
    (Bild-Marker brauchen die Engine und Bewegungssensoren).
-3. **Kamera kalibrieren**, einmal pro Gerät: *Kalibrieren…* neben
+4. **Kamera kalibrieren**, einmal pro Gerät und Kamera: *Kalibrieren…* neben
    „Kamera-Kalibrierung", das Zwölf-Tag-Blatt aus 30–60 cm **schräg** aus
    mehreren Richtungen zeigen, *Übernehmen*, wenn der Knopf grün wird. Ohne
    Kalibrierung rechnet die App mit einem Schätzwert, Abstände sind dann einige

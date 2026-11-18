@@ -17,6 +17,24 @@ const STORAGE_KEY = 'ajna_ar_passthrough'
 // Kamerabilds — mit 480×640 (Chrome-Vorgabe) reichte ein 38-mm-Tag 0,9 m, mit
 // 1280 etwa das Doppelte. Das Vollbild wird für die Suche ohnehin auf 640 skaliert.
 const CAMERA_CONSTRAINTS = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }
+// Gewählte Kamera (Einstellungen → AR-Ansicht → Kamera). Ohne Wahl nimmt der
+// Browser irgendeine Rückkamera — auf dem Fairphone 5 war das die Ultraweitwinkel
+// (105° über die lange Kante), die einem 38-mm-Tag schon bei 0,7 m die Pixel nimmt.
+export const CAMERA_ID_KEY = 'ajna.ar.camera_id'
+export function cameraConstraints() {
+  let id = null
+  try { id = localStorage.getItem(CAMERA_ID_KEY) || null } catch {}
+  if (!id) return CAMERA_CONSTRAINTS
+  return { video: { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }
+}
+/** Rückkameras mit Beschriftung (Labels gibt es erst nach einer Kamerafreigabe). */
+export async function listCameras() {
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices()
+    return devs.filter(d => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, label: d.label || `Kamera ${i + 1}` }))
+      .filter(d => !/front|user|vorder/i.test(d.label))
+  } catch { return [] }
+}
 
 export class ArPassthrough {
   /** @param {{scene:object, skybox?:object, canvas?:HTMLCanvasElement}} opts */
@@ -87,11 +105,16 @@ export class ArPassthrough {
     if (this._enabled) return
     const video = this._ensureVideo()
     try {
-      this._stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS)
+      this._stream = await navigator.mediaDevices.getUserMedia(cameraConstraints())
     } catch (err) {
-      console.warn('[ar] Kamera-Zugriff fehlgeschlagen:', err?.message || err)
-      throw new Error('Kamera nicht verfügbar (Berechtigung erteilt?)')
+      // Gewählte Kamera weg (anderes Gerät, Browserwechsel)? Dann die Vorgabe.
+      try { this._stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS) }
+      catch (err2) {
+        console.warn('[ar] Kamera-Zugriff fehlgeschlagen:', err2?.message || err2)
+        throw new Error('Kamera nicht verfügbar (Berechtigung erteilt?)')
+      }
     }
+    try { const t = this._stream.getVideoTracks()[0]; console.log('[ar] Kamera:', t?.label, t?.getSettings?.()) } catch {}
     video.srcObject = this._stream
     video.style.display = 'block'
     try { await video.play() } catch {}
@@ -125,6 +148,13 @@ export class ArPassthrough {
    * No-op, wenn AR-Passthrough nicht aktiv ist. Reentrancy-geschützt, damit ein
    * gleichzeitiges arResume + visibilitychange nicht zwei getUserMedia auslöst.
    */
+  /** Kamera wechseln (Einstellungen): Stream neu holen, wenn gerade aktiv. */
+  async switchCamera() {
+    if (!this._enabled) return
+    this.disable()
+    await this.enable()
+  }
+
   async resume() {
     if (!this._enabled || !this._video || this._resuming) return
     this._resuming = true
@@ -135,7 +165,7 @@ export class ArPassthrough {
         try { this._stream?.getTracks().forEach(t => { try { t.stop() } catch {} }) } catch {}
         this._stream = null
         try {
-          this._stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS)
+          this._stream = await navigator.mediaDevices.getUserMedia(cameraConstraints())
           this._video.srcObject = this._stream
         } catch (err) {
           console.warn('[ar] Kamera-Reaktivierung fehlgeschlagen:', err?.message || err)
