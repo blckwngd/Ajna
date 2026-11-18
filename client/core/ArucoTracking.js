@@ -326,7 +326,9 @@ export class ArucoTracking {
    * Yaw correction (rad) for a camera rotation q (Babylon quaternion): how far
    * the tag's facing normal, rotated by q, misses the object's heading. Adding
    * it to the camera yaw makes virtual and real tag face the same way — the
-   * marker becomes the compass. Null without a fresh detection.
+   * marker becomes the compass. Null without a fresh detection; `at` is the
+   * detection's timestamp so callers apply each detection once.
+   * @returns {{delta:number, at:number}|null}
    */
   yawDelta(q) {
     const l = this._last
@@ -341,7 +343,8 @@ export class ArucoTracking {
     let d = geoYaw(c.headingDeg + (c.tag.pose.ry || 0), this.cfg.headingSign, this.cfg.thetaOffsetDeg) - yawOf(nw)
     while (d > Math.PI) d -= 2 * Math.PI
     while (d < -Math.PI) d += 2 * Math.PI
-    return d
+    this._lastYaw = { deltaDeg: d * 180 / Math.PI, normalWorldYawDeg: yawOf(nw) * 180 / Math.PI, headingDeg: c.headingDeg, at: l.at }
+    return { delta: d, at: l.at }
   }
 
   /** Fresh detections of the last processed frame (for other consumers). */
@@ -359,7 +362,8 @@ export class ArucoTracking {
       candidates: this._cands.size, anchoredObjects: this._anchored?.count ?? 0, nearestAnchoredM: this._anchored?.nearestM ?? null,
       nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this.cfg.radiusM,
       fn, calibrated, fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
-      calibrating: !!this._calib }
+      calibrating: !!this._calib, headingSign: this.cfg.headingSign, thetaOffsetDeg: this.cfg.thetaOffsetDeg,
+      yaw: this._lastYaw || null, yawFixDeg: typeof this.getYawFix === 'function' ? this.getYawFix() : null }
   }
 
   // ── calibration with the printed sheet ───────────────────────────────────

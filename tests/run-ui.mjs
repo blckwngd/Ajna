@@ -4832,7 +4832,9 @@ console.log('\n── ArUco-Marker im Client')
   check('der Worker sucht im Vollbild und verfolgt im Ausschnitt, Ecken immer im Vollbild-Maß',
     /createImageBitmap\(frame, roi\.x, roi\.y, roi\.w, roi\.h/.test(worker) && /m\.corners = m\.src\.map\(c => \(\{ x: c\.x \* scale, y: c\.y \* scale \}\)\)/.test(worker)
     && /side \* \(m\.pxScale \|\| 1\) < this\.cfg\.minSide/.test(aruco))
-  check('im Kompass-Pfad richtet der Tag auch die Blickrichtung', /yawDelta\(q\)/.test(aruco) && /_markerYawFix = _lerpAngle\(_markerYawFix, _markerYawFix \+ dYaw, 0\.2\)/.test(main) && /\+ _arNorthRad \+ _markerYawFix, -e\.x, -e\.z, q\)/.test(main))
+  check('im Kompass-Pfad richtet der Tag auch die Blickrichtung — je Erkennung einmal, gegen das ungeglättete Ziel',
+    /yawDelta\(_qTarget\)/.test(main) && /yd\.at !== _markerYawAt/.test(main) && /_qTarget\.copyFrom\(q\)/.test(main) && /\+ _arNorthRad \+ _markerYawFix, -e\.x, -e\.z, q\)/.test(main))
+  check('die Kamera wird mit 1280×720 angefordert, damit der Ausschnitt weiter sieht', /width: \{ ideal: 1280 \}, height: \{ ideal: 720 \}/.test(src('../client/core/ArPassthrough.js')))
   const go = src('../client/engine/GameObject.js')
   check('bei verankerten Objekten ist heading die Drehung, der Gizmo schreibt es mit',
     /if \(this\._anchor\) data = \{ \.\.\.data, rotation: \{ x: 0, y: -this\._heading \* Math\.PI \/ 180, z: 0 \} \}/.test(go)

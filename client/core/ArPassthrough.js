@@ -13,7 +13,10 @@ const STORAGE_KEY = 'ajna_ar_passthrough'
 
 // Rückkamera bevorzugt (ideal, damit ein Gerät ohne Rückkamera trotzdem die
 // Frontkamera liefert statt zu scheitern). Geteilt von enable() und resume().
-const CAMERA_CONSTRAINTS = { video: { facingMode: { ideal: 'environment' } }, audio: false }
+// 1280×720 gewünscht: der ArUco-Worker verfolgt Tags im Ausschnitt des vollen
+// Kamerabilds — mit 480×640 (Chrome-Vorgabe) reichte ein 38-mm-Tag 0,9 m, mit
+// 1280 etwa das Doppelte. Das Vollbild wird für die Suche ohnehin auf 640 skaliert.
+const CAMERA_CONSTRAINTS = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }
 
 export class ArPassthrough {
   /** @param {{scene:object, skybox?:object, canvas?:HTMLCanvasElement}} opts */

@@ -414,6 +414,7 @@ async function init() {
   let _slamTheta = null, _slamOrigin = null, _slamIntrLogged = false   // Nord-Alignment + Ursprung + Diag
   let markerTracking = null   // wird nach player/geo-Setup instanziiert (braucht Spieler-Position)
   let arucoTracking = null, arucoCalib = null   // ArUco-Detektor + Kalibrier-Panel, ebenfalls nach dem Setup
+  let _markerYawFixRef = null                    // Diagnose: Gier-Korrektur aus dem Tag in Grad (gesetzt im Kamera-Hook)
   // Anker der marker-verankerten Koppelnavigation: letzter Snap (Geo-Position der
   // Kamera, SLAM-Position, gemessene Skala u/m, Zeitstempel). SLAM trägt die
   // Bewegung davon weiter, bis Zeit-/Distanz-Budget erschöpft ist.
@@ -606,6 +607,9 @@ async function init() {
     let _compassSnapAt = 0   // letzter Marker-Snap im Kompass-Pfad (GPS-Resume)
     let _snapHoldAt = 0      // letzter ArUco-Snap im SLAM-Pfad ohne gemessene Skala: 2 s halten, dann GPS
     let _markerYawFix = 0    // Kompass-Pfad: Gier-Korrektur aus dem Tag (bleibt nach dem Verlust stehen — der Tag kalibriert den Kompass)
+    let _markerYawAt = 0     // Zeitstempel der zuletzt eingerechneten Erkennung (je Erkennung EINMAL, sonst schwingt es)
+    const _qTarget = new BABYLON.Quaternion()   // Kamera-Ziel VOR der Glättung — dagegen misst der Tag
+    _markerYawFixRef = () => _markerYawFix * 180 / Math.PI
     // Bildet die rohe SLAM-Pose auf die rechtshändige App-Kamera ab: Rotation +
     // (optional) Translation, einmaliges Nord-Alignment (θ) am Kompass, Intrinsics-FOV.
     const _applySlamPose = (q, r) => {
@@ -731,6 +735,7 @@ async function init() {
       // Gyro-adaptive Glättung (headingStabilizer): bei Ruhe stark (Objekte
       // schwimmen nicht mehr), bei echter Drehung ohne spürbaren Lag. q ist das
       // Ziel; wir slerpen den gehaltenen Zustand darauf zu und schreiben zurück.
+      _qTarget.copyFrom(q)
       const anteil = _headingStab.factor()
       if (!_smoothedHeadingQ) _smoothedHeadingQ = q.clone()
       else { BABYLON.Quaternion.SlerpToRef(_smoothedHeadingQ, q, anteil, _smoothedHeadingQ); q.copyFrom(_smoothedHeadingQ) }
@@ -748,9 +753,13 @@ async function init() {
           // Der Tag richtet auch die Blickrichtung: die Normale des Tags muss nach
           // Drehung mit q dem Heading des Objekts entsprechen. Am Gerät lag der
           // Kompass neben dem Rack um 90° daneben — die Tafel stand auf der Kante.
+          // Gemessen wird gegen das ungeglättete Ziel (die geglättete Kamera läuft
+          // hinterher — dagegen integriert, schwingt die Szene um ein paar Grad),
+          // und jede Erkennung zählt genau einmal, halbe Schrittweite gegen das
+          // Rauschen der POSIT-Normale.
           if (msnap.kind === 'aruco' && arucoTracking) {
-            const dYaw = arucoTracking.yawDelta(q)
-            if (dYaw != null) _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + dYaw, 0.2)
+            const yd = arucoTracking.yawDelta(_qTarget)
+            if (yd && yd.at !== _markerYawAt) { _markerYawAt = yd.at; _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + yd.delta, 0.5) }
           }
           const target = _markerSnapTarget(q, msnap)
           const rp = player.root.position
@@ -1958,6 +1967,7 @@ async function init() {
   })
   // Aus den Einstellungen: Blatt zeigen, Brennweite übernehmen (nur in der AR-Ansicht).
   window.addEventListener('ajna:aruco-calibrate', () => { if (_debugCam?.activeMode === 'player' && !arucoCalib.active) arucoCalib.start() })
+  arucoTracking.getYawFix = () => (typeof _markerYawFixRef === 'function' ? _markerYawFixRef() : null)   // Diagnose in stats()
 
   // ── Distanz-basierter Perf-Pass („LOD light") ────────────────────────────
   // Alle 2 s: Schattenwurf und Skelett-Animationen nur für NAHE Objekte —
