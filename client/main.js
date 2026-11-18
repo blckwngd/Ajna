@@ -615,6 +615,24 @@ async function init() {
     let _markerYawFix = 0    // Kompass-Pfad: Gier-Korrektur aus dem Tag (bleibt nach dem Verlust stehen — der Tag kalibriert den Kompass)
     let _markerYawAt = 0     // Zeitstempel der zuletzt eingerechneten Erkennung (je Erkennung EINMAL, sonst schwingt es)
     const _markerYawHist = []   // letzte Residuen (rad) — der Median wirft POSIT-Rauschen und Planar-Flips raus
+    let _markerYawSettled = false   // eingeschwungen → Korrektur steht, bis der Median 3° übersteigt
+    // Zitter-Diagnose je Bild: Spielerposition (mm) und Blickrichtung (°) — window.ajnaJitter()
+    const _jit = { posMm: [], yawDeg: [], last: null }
+    window.ajnaJitter = () => {
+      const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) }
+      return { n: _jit.posMm.length, posMmP50: q(_jit.posMm, 0.5), posMmMax: q(_jit.posMm, 1), yawDegP50: q(_jit.yawDeg, 0.5), yawDegMax: q(_jit.yawDeg, 1),
+        markerYawFixDeg: +(_markerYawFix * 180 / Math.PI).toFixed(2), settled: _markerYawSettled, aruco: arucoTracking?.jitter?.() || null }
+    }
+    const _jitSample = (q) => {
+      const rp = player.root.position, y = q.toEulerAngles().y
+      if (_jit.last) {
+        _jit.posMm.push(Math.hypot(rp.x - _jit.last.x, rp.y - _jit.last.y, rp.z - _jit.last.z) * 1000)
+        let dy = (y - _jit.last.yaw) * 180 / Math.PI; while (dy > 180) dy -= 360; while (dy < -180) dy += 360
+        _jit.yawDeg.push(Math.abs(dy))
+        if (_jit.posMm.length > 120) { _jit.posMm.shift(); _jit.yawDeg.shift() }
+      }
+      _jit.last = { x: rp.x, y: rp.y, z: rp.z, yaw: y }
+    }
     const _qTarget = new BABYLON.Quaternion()   // Kamera-Ziel VOR der Glättung — dagegen misst der Tag
     _markerYawFixRef = () => _markerYawFix * 180 / Math.PI
     // Bildet die rohe SLAM-Pose auf die rechtshändige App-Kamera ab: Rotation +
@@ -747,7 +765,7 @@ async function init() {
       if (SLAM_ENABLED && worldTracker.active) {
         const r = worldTracker.reality
         const ts = r && r.trackingStatus
-        if (r && r.rotation && (ts === 'NORMAL' || ts == null)) { _applySlamPose(q, r); return }
+        if (r && r.rotation && (ts === 'NORMAL' || ts == null)) { _applySlamPose(q, r); _jitSample(q); return }
       }
       const e = q.toEulerAngles()
       // Yaw = roher (relativer) Sensor + langsam nachgeführte Absolut-Korrektur
@@ -790,7 +808,13 @@ async function init() {
               _markerYawHist.push(yd.delta); if (_markerYawHist.length > 9) _markerYawHist.shift()
               const sorted = [..._markerYawHist].sort((a, b) => a - b)
               const med = sorted[Math.floor(sorted.length / 2)]
-              if (_markerYawHist.length >= 3 && Math.abs(med) > 0.5 * Math.PI / 180) _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + med, 0.15)
+              // Einschwingen, dann einfrieren: unter 1° gilt als angekommen, erst ab
+              // 3° Median wird wieder nachgeführt — sonst zupft das Rauschen dauernd.
+              const medDeg = Math.abs(med) * 180 / Math.PI
+              if (_markerYawHist.length >= 3) {
+                if (medDeg < 1) _markerYawSettled = true
+                if (!_markerYawSettled ? medDeg > 0.5 : medDeg > 3) { _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + med, 0.15); if (medDeg > 3) _markerYawSettled = false }
+              }
             }
           }
           const target = _markerSnapTarget(q, msnap)
@@ -803,6 +827,7 @@ async function init() {
           const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = false
         }
       }
+      _jitSample(q)
     })
   }
   // FOV-Kalibrierung der AR-Kamera an das reale Kamerabild (Pitch-Mismatch):

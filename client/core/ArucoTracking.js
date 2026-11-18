@@ -54,6 +54,7 @@ export class ArucoTracking {
     })
     this._posits = new Map()      // `${mm}|${f}` → POS.Posit
     this._smooth = new Map()      // tag key → { corners, rel } — geglättete Werte gegen das Eckenrauschen
+    this._jit = { rawPx: [], smoothPx: [], relMm: [] }   // Zitter-Diagnose je Erkennung (letzte 45)
     this._objects = []
     this._cands = new Map()       // "dict:id" → [{objId, lat, lon, alt, headingDeg, tag, d}] nearest first
     this._anchored = null
@@ -284,6 +285,10 @@ export class ArucoTracking {
       for (let i = 0; i < 4; i++) maxD = Math.max(maxD, Math.hypot(corners[i].x - prev[i].x, corners[i].y - prev[i].y))
       const a = maxD < this.cfg.cornerNoisePx ? 0.25 : 0.85
       out = corners.map((c, i) => ({ x: prev[i].x + (c.x - prev[i].x) * a, y: prev[i].y + (c.y - prev[i].y) * a }))
+      let maxS = 0
+      for (let i = 0; i < 4; i++) maxS = Math.max(maxS, Math.hypot(out[i].x - prev[i].x, out[i].y - prev[i].y))
+      this._jit.rawPx.push(maxD); this._jit.smoothPx.push(maxS)
+      if (this._jit.rawPx.length > 45) { this._jit.rawPx.shift(); this._jit.smoothPx.shift() }
     }
     s.corners = out; this._smooth.set(key, s)
     return out
@@ -296,6 +301,8 @@ export class ArucoTracking {
       const d = Math.hypot(rel.x - prev.x, rel.y - prev.y, rel.z - prev.z)
       const a = d < this.cfg.relNoiseM ? 0.2 : 0.8
       out = { x: prev.x + (rel.x - prev.x) * a, y: prev.y + (rel.y - prev.y) * a, z: prev.z + (rel.z - prev.z) * a }
+      this._jit.relMm.push(Math.hypot(out.x - prev.x, out.y - prev.y, out.z - prev.z) * 1000)
+      if (this._jit.relMm.length > 45) this._jit.relMm.shift()
     }
     s.rel = out; this._smooth.set(key, s)
     return out
@@ -389,6 +396,15 @@ export class ArucoTracking {
     return l && performance.now() - l.at <= SNAP_MAX_AGE_MS ? l.detections : []
   }
 
+  /** Jitter per detection over the last ~3 s: corner moves raw/smoothed (px of
+   *  the processing frame), smoothed relative vector moves (mm). p50 and max. */
+  jitter() {
+    const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) }
+    const j = this._jit
+    return { n: j.rawPx.length, rawPxP50: q(j.rawPx, 0.5), rawPxMax: q(j.rawPx, 1), smoothPxP50: q(j.smoothPx, 0.5), smoothPxMax: q(j.smoothPx, 1),
+      relMmP50: q(j.relMm, 0.5), relMmMax: q(j.relMm, 1) }
+  }
+
   stats() {
     const { fn, calibrated } = focalNorm()
     const src = this.frames.source()
@@ -399,7 +415,8 @@ export class ArucoTracking {
       nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this.cfg.radiusM,
       fn, calibrated, fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
       calibrating: !!this._calib, headingSign: this.cfg.headingSign, thetaOffsetDeg: this.cfg.thetaOffsetDeg,
-      yaw: this._lastYaw || null, yawFixDeg: typeof this.getYawFix === 'function' ? this.getYawFix() : null }
+      yaw: this._lastYaw || null, yawFixDeg: typeof this.getYawFix === 'function' ? this.getYawFix() : null,
+      jitter: this.jitter() }
   }
 
   // ── calibration with the printed sheet ───────────────────────────────────

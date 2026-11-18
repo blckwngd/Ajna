@@ -4842,6 +4842,8 @@ console.log('\n── ArUco-Marker im Client')
     /this\.camera\.minZ = 0\.1/.test(src('../client/engine/components/CameraComponent.js')) && /this\.freeCamera\.minZ = 0\.1/.test(src('../client/engine/components/DebugCameraComponent.js')))
   const pass = src('../client/core/ArPassthrough.js')
   check('die Kamera wird mit 1920×1080 angefordert, damit der Ausschnitt weiter sieht', /width: \{ ideal: 1920 \}, height: \{ ideal: 1080 \}/.test(pass))
+  check('die Gier-Korrektur friert nach dem Einschwingen ein (Hysterese 1°/3°)', /_markerYawSettled = true/.test(main) && /medDeg > 3/.test(main))
+  check('Zitter-Diagnose: window.ajnaJitter() und arucoTracking.jitter()', /window\.ajnaJitter = \(\) =>/.test(main) && /jitter\(\) \{/.test(aruco))
   check('Ecken und Relativvektor sind bewegungsabhängig geglättet', /_smoothCorners\(key, m\.corners\)/.test(aruco) && /_smoothRel\(best\.key/.test(aruco) && /cornerNoisePx: 2\.5, relNoiseM: 0\.012/.test(aruco))
   check('die Rückkamera ist wählbar: Einstellung, Stream-Wechsel, Rückfall auf die Vorgabe',
     /deviceId: \{ exact: id \}/.test(pass) && /async switchCamera\(\)/.test(pass) && /data-field="ar-camera"/.test(shell) && /ajna:ar-camera/.test(main))
