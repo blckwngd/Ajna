@@ -383,7 +383,13 @@ Heading 290° liegen die übrigen Objekte richtig → `headingSign = 1` bestäti
 Die Tafel blieb trotzdem unsichtbar: Babylons Nah-Clip von 1 m schnitt sie ab
 (mit Engine gilt deren Projektion mit 1 cm) — jetzt `minZ = 0.1`.
 
-**Offen am Gerät:** Deckung der Tafel ohne Engine nach dem Nah-Clip-Fix,
+**Sichtfeld der virtuellen Kamera (18.11.):** ohne Engine schätzte
+`ArFovCalibration` das Sichtfeld aus 67° Lens-Annahme — im Hochformat 99°
+vertikal; die Tafel saß zu nah an der Bildmitte und zu klein. Jetzt nimmt sie
+das kalibrierte f/Kante (`focalNorm`), sobald eine Kalibrierung vorliegt, und
+übernimmt es direkt nach „Übernehmen". Der Regler-Faktor bleibt als Feintrimm.
+
+**Offen am Gerät:** Deckung der Tafel ohne Engine mit kalibriertem Sichtfeld,
 Reichweite mit 1280×720. **Noch nicht gebaut:**
 Verfolgen im Ausschnitt (`VideoFrame.copyTo({rect})`) — erst, wenn die
 Reichweite im Feld nicht reicht.

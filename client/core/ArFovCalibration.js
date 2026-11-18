@@ -12,8 +12,14 @@
 // horizontal folgt aus dem Canvas-Aspekt. Da Video (cover) und Canvas beide den
 // Screen-Aspekt füllen, genügt es, das vertikale FOV anzugleichen.
 
+import { focalNorm } from './MarkerCalibration.js'
+
 const FACTOR_KEY  = 'ajna.ar.fov_factor'
 const SENSOR_HFOV = 67 * Math.PI / 180   // Annahme typische Handy-Rückkamera (horizontal); Faktor korrigiert Abweichung
+// Liegt eine Kalibrierung mit dem Tag-Blatt vor (Brennweite je LANGE Bildkante,
+// MarkerCalibration), ist das Sichtfeld gemessen statt geschätzt: am Gerät lag
+// die Schätzung im Hochformat bei 99° vertikal, gemessen waren es deutlich
+// weniger — virtuelle Tags erschienen kleiner und zu nah an der Bildmitte.
 
 export class ArFovCalibration {
   /**
@@ -46,7 +52,16 @@ export class ArFovCalibration {
     if (!v?.videoWidth || !v?.videoHeight || !cw || !ch) return null
     const videoAspect = v.videoWidth / v.videoHeight
     const screenAspect = cw / ch
-    const sensorVFov = 2 * Math.atan(Math.tan(SENSOR_HFOV / 2) / videoAspect)
+    const cal = focalNorm()
+    let sensorVFov
+    if (cal.calibrated) {
+      // f/longEdge → Winkel über die lange Kante; im Hochformat IST das die Höhe,
+      // im Querformat folgt die Höhe aus dem Video-Aspekt.
+      const longFov = 2 * Math.atan(0.5 / cal.fn)
+      sensorVFov = v.videoHeight >= v.videoWidth ? longFov : 2 * Math.atan(Math.tan(longFov / 2) / videoAspect)
+    } else {
+      sensorVFov = 2 * Math.atan(Math.tan(SENSOR_HFOV / 2) / videoAspect)
+    }
     // object-fit: cover — vertikal wird nur beschnitten, wenn das Video SCHMALER
     // (höher) als der Screen ist; sonst füllt es die Höhe voll aus.
     if (videoAspect >= screenAspect) return sensorVFov

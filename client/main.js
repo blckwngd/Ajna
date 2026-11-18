@@ -1973,7 +1973,10 @@ async function init() {
   if (ARUCO_ENABLED && _debugCam?.activeMode === 'player') arucoTracking.start()
   arucoCalib = new ArucoCalibrationHud({
     tracking: arucoTracking, parent: arRoot,
-    onDone: (res, saved) => { try { if (!_toast) _toast = new Toast(); _toast.show(saved ? t('Kamera kalibriert') : t('Kalibrierung verworfen'), { title: 'ArUco' }) } catch {} },
+    onDone: (res, saved) => {
+      if (saved) { try { arFov?.apply() } catch {} }   // die virtuelle Kamera übernimmt das gemessene Sichtfeld sofort
+      try { if (!_toast) _toast = new Toast(); _toast.show(saved ? t('Kamera kalibriert') : t('Kalibrierung verworfen'), { title: 'ArUco' }) } catch {}
+    },
   })
   // Aus den Einstellungen: Blatt zeigen, Brennweite übernehmen (nur in der AR-Ansicht).
   window.addEventListener('ajna:aruco-calibrate', () => { if (_debugCam?.activeMode === 'player' && !arucoCalib.active) arucoCalib.start() })
