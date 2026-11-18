@@ -9,6 +9,9 @@ import { appearanceOf, arViewOf, gltfUrlOf } from "../core/Appearance.js"
 import { gangartFuer, tempoAusSpruengen } from "../core/gangart.js"
 import { ANIM_ALIASES } from "../core/animAliases.js"
 import { MODEL_TARGET_HEIGHT, zielHoeheFuerPfad } from "../core/modelSizes.js"
+import { anchorOf } from "../core/anchors.js"
+import { drawTag, tagOuterSize } from "../core/tagTexture.js"
+import { tagOffsetLocal } from "../core/ArucoPose.js"
 
 // Ziel-Welthöhe (Meter) pro Modell-Datei: core/modelSizes.js — eine Quelle
 // für Client und Agents (die Persona rechnet damit ihr Blickfeld).
@@ -210,6 +213,11 @@ export class GameObject {
     // Bild-Marker (state.marker = {image, widthM, heightM?, headingDeg?}) → der
     // Platzhalter wird ein flacher texturierter Quader statt des Standard-Würfels.
     this._marker = (data.state && data.state.marker) || data.marker || null
+    // Verankerung (state.anchor.tags, docs/marker.md): der Platzhalter zeigt die
+    // Tags selbst in Originalgröße — deckungsgleich mit dem gedruckten Tag,
+    // statt eines Würfels, der aus der Nähe den ganzen Bildschirm füllt.
+    this._anchor = anchorOf(data)
+    this._heading = Number(data.heading) || 0   // Ausrichtung des Objekts (Grad, im Uhrzeigersinn ab Nord)
     // Kosmetischer Spin (appearance.spin = Grad/s um die Y-Achse) — rein lokal,
     // nicht synchronisiert.
     this._spinRad = (Number(this._appearance?.spin) || 0) * Math.PI / 180
@@ -653,7 +661,52 @@ export class GameObject {
     //   hint    → gelbes leuchtendes Oktaeder, höher schwebend
     const phName = `placeholder_${this.id}`
 
-    // 0) Bild-Marker: flacher texturierter Quader mit dem Marker-Bild statt des
+    // 0a) Verankerung mit ArUco-Tags (oder Liste von Bild-Tags): je Tag eine
+    //     Tafel in Originalgröße an ihrer Pose im Objektrahmen, dazu ein dünner
+    //     gelber Rahmen, damit man sie auch aus der Ferne findet. Der alte
+    //     Einzel-Bildmarker (state.marker) läuft weiter über 0b.
+    if (this._anchor && this._anchor.tags.some(t => t.kind === 'aruco') ) {
+      const heading = Number(this._anchor.legacy?.headingDeg ?? this._heading) || 0
+      const meshes = []
+      this._anchor.tags.forEach((tag, i) => {
+        const outer = tag.kind === 'aruco' ? tagOuterSize(tag.dict, tag.sizeM) : tag.sizeM
+        const h = tag.kind === 'aruco' ? outer : (tag.heightM || tag.sizeM)
+        const plane = BABYLON.MeshBuilder.CreatePlane(`${phName}_tag${i}`, { width: outer, height: h, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, this.scene)
+        const mat = new BABYLON.StandardMaterial(`mat_${this.id}_tag${i}`, this.scene)
+        this._ownMaterials.push(mat)
+        if (tag.kind === 'aruco') {
+          const tex = new BABYLON.DynamicTexture(`tex_${this.id}_tag${i}`, 256, this.scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE)
+          const ok = drawTag(tex.getContext(), tag.dict, tag.id, 256)
+          tex.update()
+          mat.diffuseTexture = tex; mat.emissiveTexture = tex
+          if (!ok) mat.emissiveColor = new BABYLON.Color3(0.6, 0.1, 0.1)
+        } else {
+          const tex = new BABYLON.Texture(tag.image, this.scene)
+          mat.diffuseTexture = tex; mat.emissiveTexture = tex
+        }
+        mat.disableLighting = true
+        mat.backFaceCulling = false
+        plane.material = mat
+        const off = tagOffsetLocal(tag.pose, heading)
+        plane.position.set(off.x, off.y, off.z)
+        plane.rotation.set((tag.pose.rx || 0) * Math.PI / 180, -(heading + (tag.pose.ry || 0)) * Math.PI / 180, (tag.pose.rz || 0) * Math.PI / 180)
+        plane.parent = this.root
+        meshes.push(plane)
+        // Rahmen: 15 % größer als die Tafel, gelb wie das Overlay der Erkennung.
+        const r = outer * 0.575, rh = h * 0.575
+        const frame = BABYLON.MeshBuilder.CreateLines(`${phName}_frame${i}`, { points: [
+          new BABYLON.Vector3(-r, rh, 0), new BABYLON.Vector3(r, rh, 0), new BABYLON.Vector3(r, -rh, 0), new BABYLON.Vector3(-r, -rh, 0), new BABYLON.Vector3(-r, rh, 0),
+        ] }, this.scene)
+        frame.color = new BABYLON.Color3(1, 0.81, 0.44)
+        frame.isPickable = false
+        frame.parent = plane
+        meshes.push(frame)
+      })
+      this.meshes = meshes
+      return
+    }
+
+    // 0b) Bild-Marker: flacher texturierter Quader mit dem Marker-Bild statt des
     //    Standard-Würfels. Reale Breite/Höhe (m) + Ausrichtung aus state.marker;
     //    Position/Höhe des Objekts kommen aus lat/lon/altitude (root).
     if (this._marker && this._marker.image) {

@@ -60,9 +60,11 @@ steht dann relativ dazu richtig.
    { "anchor": { "mode": "fixed", "tags": [ { "kind": "aruco", "id": 17, "sizeM": 0.06 } ] } }
    ```
 
-4. Speichern. In der AR-Ansicht erscheint der Tag mit Name und Abstand im
-   Bild, sobald er erkannt ist, und die eigene Position springt auf den
-   zentimetergenauen Wert. Verschwindet der Tag aus dem Bild, übernimmt nach
+4. Speichern. Das Objekt zeigt sich in der 3D-Ansicht als der Tag selbst in
+   Originalgröße mit gelbem Rahmen — so sieht man beim Platzieren, ob die
+   virtuelle Tafel auf der echten liegt. In der AR-Ansicht erscheint der Tag
+   mit Name und Abstand im Bild, sobald er erkannt ist, und die eigene
+   Position springt auf den zentimetergenauen Wert. Verschwindet der Tag aus dem Bild, übernimmt nach
    zwei Sekunden wieder GPS.
 
 Ein Bild-Marker geht genauso, mit `"kind": "image"`, der Bild-URL und der

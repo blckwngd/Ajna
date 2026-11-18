@@ -4829,6 +4829,9 @@ console.log('\n── ArUco-Marker im Client')
   check('ohne Track-Prozessor greift der Hauptthread und der Worker erkennt',
     /this\._mode = 'grab'/.test(aruco) && /type: 'detect', seq: this\._frameNo, buffer/.test(aruco) && /m\.type === 'detect'/.test(worker))
   check('das Overlay rechnet mit der eigenen Fläche, nicht mit dem Fenster', /c\.clientWidth \|\| window\.innerWidth/.test(aruco))
+  const go = src('../client/engine/GameObject.js')
+  check('der Platzhalter eines verankerten Objekts ist der Tag in Originalgröße mit Rahmen, kein Würfel',
+    /this\._anchor = anchorOf\(data\)/.test(go) && /drawTag\(tex\.getContext\(\), tag\.dict, tag\.id, 256\)/.test(go) && /tagOuterSize\(tag\.dict, tag\.sizeM\)/.test(go) && /CreateLines\(`\$\{phName\}_frame/.test(go))
   check('Brennweite aus den Engine-Intrinsics, sonst aus der Blatt-Kalibrierung',
     /focalFromIntrinsics\(intr/.test(aruco) && /focalNorm\(\)/.test(aruco))
   check('im Rückfall hält die Schrittweite das Zeitbudget, im Worker die Taktgrenze',

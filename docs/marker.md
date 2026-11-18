@@ -360,9 +360,17 @@ Befunde führten zu Umbauten:
 * **Overlay zu breit:** die AR-Fläche ist um die Tab-Leiste kleiner als das
   Fenster; das Overlay rechnet jetzt mit seiner eigenen Fläche.
 
-**Offen am Gerät:** Worker-Modus nachmessen (`stats().mode` = stream),
-SLAM-Canvas über `captureStream` (liefert WebGL Frames?), Vorzeichen der
-Tag-Normale im SLAM-Frame (`ajnaArucoCfg.headingSign`). **Noch nicht gebaut:**
+**Nachgemessen (18.11., in der App/WebView):** Worker-Modus läuft
+(`mode: stream`, 480×640), und die SLAM-Canvas liefert über `captureStream`
+Bilder (612×1350 → 290×640, Erkennung mit Engine-Intrinsics). Der Detektor
+braucht auf diesem Telefon in der App 80–110 ms je Bild — im Worker, also ohne
+Ruckler, aber nur ~10 Hz; die Ursache (WebView, Kerne durch Babylon belegt)
+ist noch offen. Platzhalter verankerter Objekte ist seitdem der **Tag selbst
+in Originalgröße** mit gelbem Rahmen (`tagTexture.js`, GameObject), nicht mehr
+der rote Würfel, der aus der Nähe den Bildschirm füllte.
+
+**Offen am Gerät:** Vorzeichen der Tag-Normale im SLAM-Frame
+(`ajnaArucoCfg.headingSign`), Deckung mit Engine. **Noch nicht gebaut:**
 Verfolgen im Ausschnitt (`VideoFrame.copyTo({rect})`) — erst, wenn die
 Reichweite im Feld nicht reicht.
 
