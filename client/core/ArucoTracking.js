@@ -236,7 +236,9 @@ export class ArucoTracking {
     if (m.type !== 'result') return
     if (m.seq != null) this._pending = Math.max(0, this._pending - 1)
     const frame = { width: m.width, height: m.height, srcW: m.srcW, srcH: m.srcH, kind: m.kind || this._streamKind || this._grabKind || 'video' }
-    this._cost = { grabMs: m.grabMs || 0, detMs: m.detMs || 0 }
+    this._cost = { grabMs: m.grabMs || 0, detMs: m.detMs || 0, roi: !!m.roi, procPx: m.procPx || 0 }
+    const pxScale = m.pxScale || 1
+    for (const mk of (m.markers || [])) mk.pxScale = pxScale
     if (this._mode === 'grab') this._stride = strideFor((m.grabMs || 0), this.cfg.budgetMs)   // only the grab costs the main thread now
     const markers = m.markers || []
     if (this._calib) {
@@ -274,7 +276,7 @@ export class ArucoTracking {
     const { f, source } = this._focal(frame)
     for (const m of markers) {
       const side = sideOf(m.corners)
-      if (side < this.cfg.minSide) continue
+      if (side * (m.pxScale || 1) < this.cfg.minSide) continue   // minimum in PROCESSED pixels (follow window is sharper)
       const list = this._cands.get(`${m.dict}:${m.id}`)
       if (!list || !list.length) continue
       const cand = list[0]
@@ -320,6 +322,28 @@ export class ArucoTracking {
     return l.snap
   }
 
+  /**
+   * Yaw correction (rad) for a camera rotation q (Babylon quaternion): how far
+   * the tag's facing normal, rotated by q, misses the object's heading. Adding
+   * it to the camera yaw makes virtual and real tag face the same way — the
+   * marker becomes the compass. Null without a fresh detection.
+   */
+  yawDelta(q) {
+    const l = this._last
+    if (!l || !l.detections?.length || performance.now() - l.at > SNAP_MAX_AGE_MS) return null
+    const B = (typeof window !== 'undefined' && window.BABYLON) || null
+    if (!B || !q) return null
+    const best = l.detections.reduce((a, b) => (b.side > a.side ? b : a))
+    const n = facingNormalCam(best.pose.bestRotation)
+    const m = new B.Matrix(); B.Matrix.FromQuaternionToRef(q, m)
+    const nw = B.Vector3.TransformNormal(new B.Vector3(n.x, n.y, n.z), m)
+    const c = best.cand
+    let d = geoYaw(c.headingDeg + (c.tag.pose.ry || 0), this.cfg.headingSign, this.cfg.thetaOffsetDeg) - yawOf(nw)
+    while (d > Math.PI) d -= 2 * Math.PI
+    while (d < -Math.PI) d += 2 * Math.PI
+    return d
+  }
+
   /** Fresh detections of the last processed frame (for other consumers). */
   detections() {
     const l = this._last
@@ -330,7 +354,7 @@ export class ArucoTracking {
     const { fn, calibrated } = focalNorm()
     const src = this.frames.source()
     return { running: this.running, enabled: this.enabled, mode: this._mode, stride: this._mode === 'grab' ? this._stride : 1,
-      maxHz: this.cfg.maxHz, grabMs: this._cost.grabMs, detMs: this._cost.detMs,
+      maxHz: this.cfg.maxHz, grabMs: this._cost.grabMs, detMs: this._cost.detMs, roi: !!this._cost.roi, procPx: this._cost.procPx || 0,
       source: src ? `${src.kind} ${src.w}×${src.h}` : null, frame: this._last?.frame ? `${this._last.frame.width}×${this._last.frame.height}` : null,
       candidates: this._cands.size, anchoredObjects: this._anchored?.count ?? 0, nearestAnchoredM: this._anchored?.nearestM ?? null,
       nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this.cfg.radiusM,

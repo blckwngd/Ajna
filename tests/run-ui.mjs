@@ -4829,6 +4829,10 @@ console.log('\n── ArUco-Marker im Client')
   check('ohne Track-Prozessor greift der Hauptthread und der Worker erkennt',
     /this\._mode = 'grab'/.test(aruco) && /type: 'detect', seq: this\._frameNo, buffer/.test(aruco) && /m\.type === 'detect'/.test(worker))
   check('das Overlay rechnet mit der eigenen Fläche, nicht mit dem Fenster', /c\.clientWidth \|\| window\.innerWidth/.test(aruco))
+  check('der Worker sucht im Vollbild und verfolgt im Ausschnitt, Ecken immer im Vollbild-Maß',
+    /createImageBitmap\(frame, roi\.x, roi\.y, roi\.w, roi\.h/.test(worker) && /m\.corners = m\.src\.map\(c => \(\{ x: c\.x \* scale, y: c\.y \* scale \}\)\)/.test(worker)
+    && /side \* \(m\.pxScale \|\| 1\) < this\.cfg\.minSide/.test(aruco))
+  check('im Kompass-Pfad richtet der Tag auch die Blickrichtung', /yawDelta\(q\)/.test(aruco) && /_markerYawFix = _lerpAngle\(_markerYawFix, _markerYawFix \+ dYaw, 0\.2\)/.test(main) && /\+ _arNorthRad \+ _markerYawFix, -e\.x, -e\.z, q\)/.test(main))
   const go = src('../client/engine/GameObject.js')
   check('der Platzhalter eines verankerten Objekts ist der Tag in Originalgröße mit Rahmen, kein Würfel',
     /this\._anchor = anchorOf\(data\)/.test(go) && /drawTag\(tex\.getContext\(\), tag\.dict, tag\.id, 256\)/.test(go) && /tagOuterSize\(tag\.dict, tag\.sizeM\)/.test(go) && /CreateLines\(`\$\{phName\}_frame/.test(go))

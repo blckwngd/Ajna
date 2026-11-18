@@ -605,6 +605,7 @@ async function init() {
     }
     let _compassSnapAt = 0   // letzter Marker-Snap im Kompass-Pfad (GPS-Resume)
     let _snapHoldAt = 0      // letzter ArUco-Snap im SLAM-Pfad ohne gemessene Skala: 2 s halten, dann GPS
+    let _markerYawFix = 0    // Kompass-Pfad: Gier-Korrektur aus dem Tag (bleibt nach dem Verlust stehen — der Tag kalibriert den Kompass)
     // Bildet die rohe SLAM-Pose auf die rechtshändige App-Kamera ab: Rotation +
     // (optional) Translation, einmaliges Nord-Alignment (θ) am Kompass, Intrinsics-FOV.
     const _applySlamPose = (q, r) => {
@@ -726,7 +727,7 @@ async function init() {
       // (sessionstabil) + Nord-Offset als Fein-Trim. Ohne absolute Referenz
       // bleibt es beim bisherigen Verhalten (nur Offset).
       const corr = _absYawCorrection(e.y)
-      BABYLON.Quaternion.RotationYawPitchRollToRef(e.y + (corr ?? 0) + _arNorthRad, -e.x, -e.z, q)
+      BABYLON.Quaternion.RotationYawPitchRollToRef(e.y + (corr ?? 0) + _arNorthRad + _markerYawFix, -e.x, -e.z, q)
       // Gyro-adaptive Glättung (headingStabilizer): bei Ruhe stark (Objekte
       // schwimmen nicht mehr), bei echter Drehung ohne spürbaren Lag. q ist das
       // Ziel; wir slerpen den gehaltenen Zustand darauf zu und schreiben zurück.
@@ -744,6 +745,13 @@ async function init() {
         if (msnap) {
           _compassSnapAt = performance.now()
           const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = true
+          // Der Tag richtet auch die Blickrichtung: die Normale des Tags muss nach
+          // Drehung mit q dem Heading des Objekts entsprechen. Am Gerät lag der
+          // Kompass neben dem Rack um 90° daneben — die Tafel stand auf der Kante.
+          if (msnap.kind === 'aruco' && arucoTracking) {
+            const dYaw = arucoTracking.yawDelta(q)
+            if (dYaw != null) _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + dYaw, 0.2)
+          }
           const target = _markerSnapTarget(q, msnap)
           const rp = player.root.position
           rp.x += (target.x - _camBase.x - rp.x) * 0.2

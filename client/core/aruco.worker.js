@@ -9,16 +9,23 @@
 //   • 'detect': the main thread grabbed an RGBA buffer (fallback for browsers
 //     without MediaStreamTrackProcessor) and transfers it here for detection.
 //
-// Results carry the markers (px of the processing image, y down), the sizes
-// and the costs; geometry and snapping stay on the main thread (ArucoTracking).
+// Search and follow: a full frame is searched at most once per second (or when
+// nothing was found); in between only a window around the last detections is
+// cut out of the frame — at native resolution, which costs a tenth of the
+// pixels and sees small tags farther away (docs/marker.md, "Verfolgen im
+// Ausschnitt"). Corners are always reported in the coordinates of the full
+// processing frame (long edge = cfg.longEdge), so the main thread does not
+// care which path produced them; `pxScale` says how many processed pixels one
+// reported pixel had (for the minimum-size check).
 
 import { AR } from './vendor/js-aruco2/index.js'
 
-const cfg = { dict: 'ARUCO_MIP_36h12', maxHamming: 4, longEdge: 640, maxHz: 15 }
+const cfg = { dict: 'ARUCO_MIP_36h12', maxHamming: 4, longEdge: 640, maxHz: 15, fullEveryMs: 1000, roiLong: 320, roiMargin: 1.0, roiMaxFraction: 0.4 }
 const detectors = new Map()
 let canvas = null, ctx = null
 let reader = null, loopGen = 0
 let lastAt = 0
+let roi = null, lastFull = 0   // follow window in source pixels
 
 function detector(dict) {
   const key = `${dict}|${cfg.maxHamming}`
@@ -44,6 +51,18 @@ function ensureCanvas(w, h) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
 }
 
+// Follow window from the markers of this frame (source pixels), expanded by the margin.
+function nextRoi(markers, srcW, srcH) {
+  if (!markers.length) return null
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const m of markers) for (const c of m.src) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y) }
+  const w = x1 - x0, h = y1 - y0, mx = Math.max(w, h) * cfg.roiMargin
+  const rx = Math.max(0, Math.floor(x0 - mx)), ry = Math.max(0, Math.floor(y0 - mx))
+  const rw = Math.min(srcW - rx, Math.ceil(x1 + mx) - rx), rh = Math.min(srcH - ry, Math.ceil(y1 + mx) - ry)
+  if (rw < 16 || rh < 16) return null
+  return { x: rx, y: ry, w: rw, h: rh }
+}
+
 async function loop(gen, dicts) {
   while (reader && gen === loopGen) {
     let frame
@@ -60,19 +79,42 @@ async function loop(gen, dicts) {
       const srcW = frame.displayWidth || frame.codedWidth, srcH = frame.displayHeight || frame.codedHeight
       const scale = cfg.longEdge / Math.max(srcW, srcH)
       const w = Math.max(1, Math.round(srcW * scale)), h = Math.max(1, Math.round(srcH * scale))
+      const useRoi = !!roi && (now - lastFull < cfg.fullEveryMs) && roi.w * roi.h <= cfg.roiMaxFraction * srcW * srcH
       const t0 = performance.now()
-      const bmp = await createImageBitmap(frame, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' })
+      let bmp, rs, ox = 0, oy = 0, pw = w, ph = h
+      if (useRoi) {
+        rs = Math.min(1, cfg.roiLong / Math.max(roi.w, roi.h))
+        pw = Math.max(1, Math.round(roi.w * rs)); ph = Math.max(1, Math.round(roi.h * rs))
+        try {
+          bmp = await createImageBitmap(frame, roi.x, roi.y, roi.w, roi.h, { resizeWidth: pw, resizeHeight: ph, resizeQuality: 'low' })
+          ox = roi.x; oy = roi.y
+        } catch { bmp = null }
+      }
+      if (!bmp) {
+        rs = scale; pw = w; ph = h; ox = 0; oy = 0
+        bmp = await createImageBitmap(frame, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' })
+        lastFull = now
+      }
       frame.close(); frame = null
-      ensureCanvas(w, h)
+      ensureCanvas(pw, ph)
       ctx.drawImage(bmp, 0, 0)
       bmp.close()
-      const img = ctx.getImageData(0, 0, w, h)
+      const img = ctx.getImageData(0, 0, pw, ph)
       const t1 = performance.now()
-      const markers = run(img, dicts)
+      const found = run(img, dicts)
       const t2 = performance.now()
-      self.postMessage({ type: 'result', markers, width: w, height: h, srcW, srcH, grabMs: t1 - t0, detMs: t2 - t1 })
+      // back to source pixels (for the next window) and to full-frame processing pixels (for the main thread)
+      for (const m of found) {
+        m.src = m.corners.map(c => ({ x: ox + c.x / rs, y: oy + c.y / rs }))
+        m.corners = m.src.map(c => ({ x: c.x * scale, y: c.y * scale }))
+      }
+      roi = nextRoi(found, srcW, srcH)
+      const markers = found.map(m => ({ dict: m.dict, id: m.id, corners: m.corners, hamming: m.hamming }))
+      self.postMessage({ type: 'result', markers, width: w, height: h, srcW, srcH, roi: ox !== 0 || oy !== 0 || pw !== w, pxScale: rs / scale,
+        grabMs: t1 - t0, detMs: t2 - t1, procPx: pw * ph })
     } catch (e) {
       try { frame && frame.close() } catch {}
+      roi = null
       self.postMessage({ type: 'error', message: String(e && e.message || e) })
     }
   }
@@ -84,23 +126,22 @@ self.onmessage = (e) => {
     Object.assign(cfg, m.cfg || {})
     if (m.cfg && 'maxHamming' in m.cfg) detectors.clear()
   } else if (m.type === 'stream') {
-    // new source: drop the old reader, start pulling from the new stream
     loopGen++
     try { reader && reader.cancel() } catch {}
     reader = m.readable.getReader()
+    roi = null; lastFull = 0
     loop(loopGen, m.dicts || [cfg.dict])
   } else if (m.type === 'dicts') {
-    // restart the loop with another dictionary set on the same reader
     if (reader) { loopGen++; loop(loopGen, m.dicts || [cfg.dict]) }
   } else if (m.type === 'detect') {
     const t0 = performance.now()
     const img = { width: m.width, height: m.height, data: new Uint8ClampedArray(m.buffer) }
     const markers = run(img, m.dicts || [cfg.dict])
     self.postMessage({ type: 'result', seq: m.seq, markers, width: m.width, height: m.height, srcW: m.srcW, srcH: m.srcH,
-      kind: m.kind, grabMs: m.grabMs, detMs: performance.now() - t0 })
+      kind: m.kind, grabMs: m.grabMs, detMs: performance.now() - t0, roi: false, pxScale: 1, procPx: m.width * m.height })
   } else if (m.type === 'stop') {
     loopGen++
     try { reader && reader.cancel() } catch {}
-    reader = null
+    reader = null; roi = null
   }
 }
