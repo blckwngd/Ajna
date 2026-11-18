@@ -44,7 +44,8 @@ export class ArucoTracking {
     // Runtime knobs without rebuild (console): ajnaArucoCfg.maxHz = 10 …
     this.cfg = { radiusM: RADIUS_M, longEdge: 640, minSide: 20, maxHamming: 4, maxHz: 15, budgetMs: 8,
       snap: true, headingSign: 1, thetaOffsetDeg: 0, overlay: true, dict: 'ARUCO_MIP_36h12', worker: true,
-      cornerNoisePx: 2.5, relNoiseM: 0.012 }   // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort)
+      cornerNoisePx: 2.5, relNoiseM: 0.012,    // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort)
+      stillPx: 0.6, stillMm: 1.0 }              // still(): Ecken/Vektor ruhiger als das → Telefon steht
     try { window.ajnaArucoCfg = this.cfg } catch {}
     this.enabled = false
     this.frames = new FrameSource({
@@ -396,6 +397,18 @@ export class ArucoTracking {
     return l && performance.now() - l.at <= SNAP_MAX_AGE_MS ? l.detections : []
   }
 
+  /** True while a fresh tag is in view and its corners have not moved for the
+   *  last few detections: the tag says "the phone is still" more reliably than
+   *  the orientation sensor, whose noise (0.2°/frame measured) is what makes a
+   *  resting scene tremble. */
+  still() {
+    const l = this._last
+    if (!l || !l.detections?.length || performance.now() - l.at > SNAP_MAX_AGE_MS) return false
+    const px = this._jit.smoothPx.slice(-5), mm = this._jit.relMm.slice(-5)
+    if (px.length < 3) return false
+    return Math.max(...px) < this.cfg.stillPx && Math.max(...mm) < this.cfg.stillMm
+  }
+
   /** Jitter per detection over the last ~3 s: corner moves raw/smoothed (px of
    *  the processing frame), smoothed relative vector moves (mm). p50 and max. */
   jitter() {
@@ -416,7 +429,7 @@ export class ArucoTracking {
       fn, calibrated, fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
       calibrating: !!this._calib, headingSign: this.cfg.headingSign, thetaOffsetDeg: this.cfg.thetaOffsetDeg,
       yaw: this._lastYaw || null, yawFixDeg: typeof this.getYawFix === 'function' ? this.getYawFix() : null,
-      jitter: this.jitter() }
+      jitter: this.jitter(), still: this.still() }
   }
 
   // ── calibration with the printed sheet ───────────────────────────────────

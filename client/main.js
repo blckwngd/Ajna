@@ -621,7 +621,7 @@ async function init() {
     window.ajnaJitter = () => {
       const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) }
       return { n: _jit.posMm.length, posMmP50: q(_jit.posMm, 0.5), posMmMax: q(_jit.posMm, 1), yawDegP50: q(_jit.yawDeg, 0.5), yawDegMax: q(_jit.yawDeg, 1),
-        markerYawFixDeg: +(_markerYawFix * 180 / Math.PI).toFixed(2), settled: _markerYawSettled, aruco: arucoTracking?.jitter?.() || null }
+        markerYawFixDeg: +(_markerYawFix * 180 / Math.PI).toFixed(2), settled: _markerYawSettled, still: !!arucoTracking?.still?.(), aruco: arucoTracking?.jitter?.() || null }
     }
     const _jitSample = (q) => {
       const rp = player.root.position, y = q.toEulerAngles().y
@@ -777,7 +777,11 @@ async function init() {
       // schwimmen nicht mehr), bei echter Drehung ohne spürbaren Lag. q ist das
       // Ziel; wir slerpen den gehaltenen Zustand darauf zu und schreiben zurück.
       _qTarget.copyFrom(q)
-      const anteil = _headingStab.factor()
+      // Steht laut Tag das Telefon still, wird die Blickrichtung hart geglättet —
+      // das Sensorrauschen (0,2°/Bild gemessen) soll nicht gegen den echten Tag
+      // wackeln. Bei Bewegung gilt die gyro-adaptive Glättung wie bisher.
+      const arucoStill = !!arucoTracking?.still?.()
+      const anteil = arucoStill ? Math.min(_headingStab.factor(), 0.03) : _headingStab.factor()
       if (!_smoothedHeadingQ) _smoothedHeadingQ = q.clone()
       else { BABYLON.Quaternion.SlerpToRef(_smoothedHeadingQ, q, anteil, _smoothedHeadingQ); q.copyFrom(_smoothedHeadingQ) }
 
@@ -812,16 +816,17 @@ async function init() {
               // 3° Median wird wieder nachgeführt — sonst zupft das Rauschen dauernd.
               const medDeg = Math.abs(med) * 180 / Math.PI
               if (_markerYawHist.length >= 3) {
-                if (medDeg < 1) _markerYawSettled = true
+                if (medDeg < 2) _markerYawSettled = true
                 if (!_markerYawSettled ? medDeg > 0.5 : medDeg > 3) { _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + med, 0.15); if (medDeg > 3) _markerYawSettled = false }
               }
             }
           }
           const target = _markerSnapTarget(q, msnap)
           const rp = player.root.position
-          rp.x += (target.x - _camBase.x - rp.x) * 0.2
-          rp.y += (target.y - _camBase.y - rp.y) * 0.2
-          rp.z += (target.z - _camBase.z - rp.z) * 0.2
+          const k = arucoStill ? 0.05 : 0.2
+          rp.x += (target.x - _camBase.x - rp.x) * k
+          rp.y += (target.y - _camBase.y - rp.y) * k
+          rp.z += (target.z - _camBase.z - rp.z) * k
         } else if (_compassSnapAt && performance.now() - _compassSnapAt > 2000) {
           _compassSnapAt = 0
           const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = false
