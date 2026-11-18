@@ -3,18 +3,19 @@
 // camera image, computes their pose with POSIT and offers the same snap as
 // MarkerTracking.computeSnap: camera = tagGeo − R_camera · relCamM.
 //
-// Independent of the engine: the frame comes from FrameSource (passthrough
-// <video> or the SLAM canvas), the focal length from the engine's intrinsics
-// when it runs, otherwise from the sheet calibration (MarkerCalibration).
+// The pixels never touch the main thread when the browser allows it: a
+// MediaStreamTrackProcessor hands the camera track (or the SLAM canvas via
+// captureStream) to aruco.worker.js, which scales, reads and detects there.
+// Measured in the app on a phone: the same detection cost 7 ms alone and
+// 110 ms + 27 ms grab on the busy main thread — the worker is not optional.
+// Browsers without MediaStreamTrackProcessor fall back to grabbing on the main
+// thread (FrameSource) and detecting in the worker.
 //
-// Cost control (measured in the spike): grab + detect ≈ 11 ms on a phone with a
-// small camera image, ~50 ms with a large one. The loop measures itself and
-// runs every Nth frame so that it stays within cfg.budgetMs per rendered frame.
-//
-// Uses the global window.BABYLON for vectors when present (app convention);
-// the geometry itself lives in ArucoPose.js and runs in node tests.
+// Focal length: engine intrinsics while SLAM runs, otherwise the sheet
+// calibration (MarkerCalibration). Uses window.BABYLON for vectors when
+// present (app convention); the geometry lives in ArucoPose.js.
 
-import { AR, POS } from './vendor/js-aruco2/index.js'
+import { POS } from './vendor/js-aruco2/index.js'
 import { anchorOf, arucoKey } from './anchors.js'
 import { FrameSource } from './FrameSource.js'
 import { focalNorm, saveFocalNorm, Estimator, calibrateFrame } from './MarkerCalibration.js'
@@ -24,8 +25,9 @@ import { centerCorners, sideOf, focalFromIntrinsics, focalFromNorm, relCamFromPo
 
 const RADIUS_M = 25           // same activation radius as the image markers
 const TICK_MS = 3000          // candidate selection rhythm
-const SNAP_MAX_AGE_MS = 200   // a snap older than this is stale (detector may run every Nth frame)
+const SNAP_MAX_AGE_MS = 250   // a snap older than this is stale
 const MIN_CALIB_FRAMES = 100  // accepted frames before "Übernehmen" makes sense
+const DICT_CODES = { ARUCO_MIP_36h12: 250, ARUCO: 1024, ARUCO_4X4_1000: 1000 }
 
 export class ArucoTracking {
   /**
@@ -39,9 +41,9 @@ export class ArucoTracking {
     this.appCanvas = appCanvas || null
     this.getPlayerLocal = getPlayerLocal || (() => null)
     this.getRecordName = getRecordName || (id => id)
-    // Runtime knobs without rebuild (console): ajnaArucoCfg.budgetMs = 4 …
-    this.cfg = { radiusM: RADIUS_M, longEdge: 640, minSide: 20, maxHamming: 4, budgetMs: 8,
-      snap: true, headingSign: 1, thetaOffsetDeg: 0, overlay: true, dict: 'ARUCO_MIP_36h12' }
+    // Runtime knobs without rebuild (console): ajnaArucoCfg.maxHz = 10 …
+    this.cfg = { radiusM: RADIUS_M, longEdge: 640, minSide: 20, maxHamming: 4, maxHz: 15, budgetMs: 8,
+      snap: true, headingSign: 1, thetaOffsetDeg: 0, overlay: true, dict: 'ARUCO_MIP_36h12', worker: true }
     try { window.ajnaArucoCfg = this.cfg } catch {}
     this.enabled = false
     this.frames = new FrameSource({
@@ -49,10 +51,10 @@ export class ArucoTracking {
       getCanvas: () => (this.tracker?.active && this.tracker.canvas) || null,
       longEdge: this.cfg.longEdge,
     })
-    this._detectors = new Map()   // dict → AR.Detector
     this._posits = new Map()      // `${mm}|${f}` → POS.Posit
     this._objects = []
     this._cands = new Map()       // "dict:id" → [{objId, lat, lon, alt, headingDeg, tag, d}] nearest first
+    this._anchored = null
     this._raf = 0
     this._frameNo = 0
     this._stride = 1
@@ -61,6 +63,13 @@ export class ArucoTracking {
     this._calib = null
     this._canvas = null
     this._drawn = false
+    this._worker = null
+    this._mode = null             // 'stream' | 'grab' | null
+    this._streamKey = null        // which track feeds the worker
+    this._captured = null         // canvas.captureStream() we created, to stop later
+    this._pending = 0             // grab mode: buffers in flight
+    this._sentCfg = ''
+    this._dictsSent = ''
     this._timer = setInterval(() => this._tick(), TICK_MS)
   }
 
@@ -76,7 +85,7 @@ export class ArucoTracking {
 
   get running() { return !!this._raf }
 
-  /** Start the detection loop (AR view active). Idempotent. */
+  /** Start (AR view active). Idempotent. */
   start() {
     if (this._raf) return
     this._tick()
@@ -86,6 +95,9 @@ export class ArucoTracking {
 
   stop() {
     if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0 }
+    this._stopStream()
+    if (this._worker) { this._worker.terminate(); this._worker = null }
+    this._mode = null; this._pending = 0; this._sentCfg = ''; this._dictsSent = ''
     this._last = null
     this._clearOverlay()
   }
@@ -122,14 +134,119 @@ export class ArucoTracking {
     this._anchored = { count: anchored, nearestM: Number.isFinite(nearestM) ? nearestM : null, nearestId }
   }
 
-  _detector(dict) {
-    let d = this._detectors.get(dict)
-    if (!d || d._maxHamming !== this.cfg.maxHamming) {
-      d = new AR.Detector({ dictionaryName: dict, maxHammingDistance: this.cfg.maxHamming })
-      d._maxHamming = this.cfg.maxHamming
-      this._detectors.set(dict, d)
+  _dicts() {
+    if (this._calib) return [this._calib.dict]
+    return [...new Set([...this._cands.keys()].map(k => k.split(':')[0]))]
+  }
+
+  // ── worker plumbing ──────────────────────────────────────────────────────
+  _ensureWorker() {
+    if (this._worker) return this._worker
+    const w = new Worker(new URL('./aruco.worker.js', import.meta.url), { type: 'module' })
+    w.onmessage = (e) => this._onWorker(e.data)
+    w.onerror = (e) => console.warn('[aruco] worker:', e.message || e)
+    this._worker = w
+    return w
+  }
+
+  _syncWorkerCfg() {
+    const w = this._ensureWorker()
+    const c = JSON.stringify({ dict: this.cfg.dict, maxHamming: this.cfg.maxHamming, longEdge: this.cfg.longEdge, maxHz: this.cfg.maxHz })
+    if (c !== this._sentCfg) { w.postMessage({ type: 'config', cfg: JSON.parse(c) }); this._sentCfg = c }
+  }
+
+  /** The track to detect on: passthrough camera, or the SLAM canvas via captureStream(). */
+  _trackSource() {
+    if (this.tracker?.active && this.tracker.canvas) {
+      const c = this.tracker.canvas
+      if (!this._captured || this._captured.canvas !== c) {
+        this._stopCaptured()
+        try { const stream = c.captureStream(30); this._captured = { canvas: c, stream } } catch { this._captured = null }
+      }
+      const t = this._captured?.stream?.getVideoTracks?.()[0]
+      if (t && t.readyState === 'live') return { track: t, key: 'canvas:' + (c.id || 'slam'), kind: 'canvas' }
+    } else {
+      this._stopCaptured()
+      const t = this.passthrough?.stream?.getVideoTracks?.()[0]
+      if (t && t.readyState === 'live') return { track: t, key: 'video:' + t.id, kind: 'video' }
     }
-    return d
+    return null
+  }
+
+  _stopCaptured() {
+    if (this._captured) { try { this._captured.stream.getTracks().forEach(t => t.stop()) } catch {}; this._captured = null }
+  }
+
+  _stopStream() {
+    if (this._worker && this._streamKey) { try { this._worker.postMessage({ type: 'stop' }) } catch {} }
+    this._streamKey = null
+    this._stopCaptured()
+  }
+
+  /** Keep the worker fed from the current source; returns true when streaming. */
+  _ensureStream(dicts) {
+    const src = this._trackSource()
+    if (!src) { if (this._streamKey) this._stopStream(); return false }
+    this._syncWorkerCfg()
+    const dictKey = dicts.join(',')
+    if (src.key !== this._streamKey) {
+      let readable
+      try { readable = new MediaStreamTrackProcessor({ track: src.track }).readable } catch (e) { console.warn('[aruco] track processor:', e?.message || e); return false }
+      this._worker.postMessage({ type: 'stream', readable, dicts }, [readable])
+      this._streamKey = src.key
+      this._streamKind = src.kind
+      this._dictsSent = dictKey
+    } else if (dictKey !== this._dictsSent) {
+      this._worker.postMessage({ type: 'dicts', dicts })
+      this._dictsSent = dictKey
+    }
+    return true
+  }
+
+  // ── per frame (main thread): source watching, fallback grab, overlay ─────
+  _frame() {
+    this._frameNo++
+    if (!this.enabled && !this._calib) return
+    const dicts = this._dicts()
+    if (!dicts.length) {   // nothing anchored nearby and no calibration: no work at all
+      if (this._streamKey) this._stopStream()
+      if (this._last) { this._last = null; this._clearOverlay() }
+      return
+    }
+    const canStream = this.cfg.worker && typeof MediaStreamTrackProcessor === 'function'
+    if (canStream && this._ensureStream(dicts)) { this._mode = 'stream'; return }
+    // Fallback: grab on the main thread, detect in the worker.
+    this._mode = 'grab'
+    if (this._frameNo % this._stride) return
+    if (this._pending > 0) return
+    this.frames.longEdge = this.cfg.longEdge
+    const frame = this.frames.grab()
+    if (!frame) { if (this._last) { this._last = null; this._clearOverlay() } return }
+    this._syncWorkerCfg()
+    this._pending++
+    this._grabKind = frame.kind
+    const buffer = frame.img.data.buffer
+    this._worker.postMessage({ type: 'detect', seq: this._frameNo, buffer, width: frame.width, height: frame.height,
+      srcW: frame.srcW, srcH: frame.srcH, kind: frame.kind, grabMs: frame.grabMs, dicts }, [buffer])
+  }
+
+  _onWorker(m) {
+    if (!m) return
+    if (m.type === 'error') { console.warn('[aruco] worker:', m.message); return }
+    if (m.type !== 'result') return
+    if (m.seq != null) this._pending = Math.max(0, this._pending - 1)
+    const frame = { width: m.width, height: m.height, srcW: m.srcW, srcH: m.srcH, kind: m.kind || this._streamKind || this._grabKind || 'video' }
+    this._cost = { grabMs: m.grabMs || 0, detMs: m.detMs || 0 }
+    if (this._mode === 'grab') this._stride = strideFor((m.grabMs || 0), this.cfg.budgetMs)   // only the grab costs the main thread now
+    const markers = m.markers || []
+    if (this._calib) {
+      const r = calibrateFrame(this._calib.est, this._calib.sheet, markers.filter(x => x.dict === this._calib.dict), frame.width, frame.height)
+      this._calib.shift = r.shift; this._calib.known = r.known
+      try { this._calib.onUpdate?.(this.calibrationStatus()) } catch {}
+    }
+    const detections = this.enabled ? this._match(markers, frame) : []
+    this._last = { at: performance.now(), frame, detections, snap: this._snapFrom(detections) }
+    if (this.cfg.overlay) this._draw()
   }
 
   _posit(sizeMm, f) {
@@ -149,34 +266,6 @@ export class ArucoTracking {
     if (fi) return { f: fi, source: 'engine' }
     const { fn, calibrated } = focalNorm()
     return { f: focalFromNorm(fn, frame.width, frame.height), source: calibrated ? 'calibrated' : 'default' }
-  }
-
-  // ── per frame ────────────────────────────────────────────────────────────
-  _frame() {
-    this._frameNo++
-    if (!this.enabled && !this._calib) return
-    if (this._frameNo % this._stride) return
-    const dicts = this._calib ? [this._calib.dict] : [...new Set([...this._cands.keys()].map(k => k.split(':')[0]))]
-    if (!dicts.length) { if (this._last) { this._last = null; this._clearOverlay() } return }   // nothing anchored nearby: no work
-    this.frames.longEdge = this.cfg.longEdge
-    const frame = this.frames.grab()
-    if (!frame) { if (this._last) { this._last = null; this._clearOverlay() } return }
-    const t0 = performance.now()
-    const markers = []
-    for (const dict of dicts) {
-      for (const m of this._detector(dict).detect(frame.img)) markers.push({ dict, id: m.id, corners: m.corners, hamming: m.hammingDistance })
-    }
-    const detMs = performance.now() - t0
-    this._cost = { grabMs: frame.grabMs, detMs }
-    this._stride = strideFor(frame.grabMs + detMs, this.cfg.budgetMs)
-    if (this._calib) {
-      const r = calibrateFrame(this._calib.est, this._calib.sheet, markers.filter(m => m.dict === this._calib.dict), frame.width, frame.height)
-      this._calib.shift = r.shift; this._calib.known = r.known
-      try { this._calib.onUpdate?.(this.calibrationStatus()) } catch {}
-    }
-    const detections = this.enabled ? this._match(markers, frame) : []
-    this._last = { at: performance.now(), frame, detections, snap: this._snapFrom(detections) }
-    if (this.cfg.overlay) this._draw()
   }
 
   _match(markers, frame) {
@@ -240,7 +329,8 @@ export class ArucoTracking {
   stats() {
     const { fn, calibrated } = focalNorm()
     const src = this.frames.source()
-    return { running: this.running, enabled: this.enabled, stride: this._stride, grabMs: this._cost.grabMs, detMs: this._cost.detMs,
+    return { running: this.running, enabled: this.enabled, mode: this._mode, stride: this._mode === 'grab' ? this._stride : 1,
+      maxHz: this.cfg.maxHz, grabMs: this._cost.grabMs, detMs: this._cost.detMs,
       source: src ? `${src.kind} ${src.w}×${src.h}` : null, frame: this._last?.frame ? `${this._last.frame.width}×${this._last.frame.height}` : null,
       candidates: this._cands.size, anchoredObjects: this._anchored?.count ?? 0, nearestAnchoredM: this._anchored?.nearestM ?? null,
       nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this.cfg.radiusM,
@@ -252,8 +342,8 @@ export class ArucoTracking {
   /** @param {{ids?:string, mm?:number, cols?:number, gapMm?:number, onUpdate?:(s:object)=>void}} o */
   startCalibration({ ids = DEFAULT_SHEET.ids, mm = DEFAULT_SHEET.mm, cols = DEFAULT_SHEET.cols, gapMm = DEFAULT_SHEET.gapMm, onUpdate } = {}) {
     const dict = this.cfg.dict
-    const det = this._detector(dict)
-    const sheet = sheetLayout({ ids: parseIds(ids, det.dictionary.codeList.length), mm, cols, gapMm, markSize: det.dictionary.markSize })
+    const markSize = dict === 'ARUCO' ? 7 : 8
+    const sheet = sheetLayout({ ids: parseIds(ids, DICT_CODES[dict] || 250), mm, cols, gapMm, markSize })
     this._calib = { dict, sheet, est: new Estimator({ provisionalF: this.cfg.longEdge }), shift: 0, known: 0, onUpdate }
     this.start()
   }
@@ -301,10 +391,12 @@ export class ArucoTracking {
   _draw() {
     const l = this._last
     const dets = l?.detections || []
-    if (!dets.length && !this._calib) { this._clearOverlay(); return }
+    if (!dets.length) { this._clearOverlay(); return }
     const c = this._ensureCanvas(), ctx = c.getContext('2d')
+    // The AR area is the overlay's own box (the tab bar makes it smaller than the
+    // window); sizes from the window would stretch x — measured on the device.
+    const viewW = c.clientWidth || window.innerWidth, viewH = c.clientHeight || window.innerHeight
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const viewW = window.innerWidth, viewH = window.innerHeight
     const W = Math.round(viewW * dpr), H = Math.round(viewH * dpr)
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H }
     ctx.clearRect(0, 0, W, H)

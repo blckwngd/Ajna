@@ -4820,12 +4820,19 @@ console.log('\n── ArUco-Marker im Client')
     /if \(ARUCO_ENABLED\) arucoTracking\?\.start\(\)/.test(main) && /arucoTracking\?\.stop\(\)/.test(main))
   check('die Bildquelle kennt Video und SLAM-Canvas, Pixelbudget auf der langen Kante',
     /getCanvas/.test(frames) && /this\.longEdge \/ Math\.max\(s\.w, s\.h\)/.test(frames) && /willReadFrequently: true/.test(frames))
+  const worker = src('../client/core/aruco.worker.js')
   check('der Detektor begrenzt Hamming-Distanz und Mindestgröße',
-    /maxHammingDistance: this\.cfg\.maxHamming/.test(aruco) && /side < this\.cfg\.minSide/.test(aruco))
+    /maxHammingDistance: cfg\.maxHamming/.test(worker) && /side < this\.cfg\.minSide/.test(aruco))
+  check('Kamerabild und Erkennung laufen im Worker, Bildquelle als Track-Prozessor oder captureStream',
+    /new Worker\(new URL\('\.\/aruco\.worker\.js', import\.meta\.url\)/.test(aruco) && /new MediaStreamTrackProcessor\(\{ track: src\.track \}\)/.test(aruco)
+    && /captureStream\(30\)/.test(aruco) && /createImageBitmap\(frame, \{ resizeWidth: w, resizeHeight: h/.test(worker))
+  check('ohne Track-Prozessor greift der Hauptthread und der Worker erkennt',
+    /this\._mode = 'grab'/.test(aruco) && /type: 'detect', seq: this\._frameNo, buffer/.test(aruco) && /m\.type === 'detect'/.test(worker))
+  check('das Overlay rechnet mit der eigenen Fläche, nicht mit dem Fenster', /c\.clientWidth \|\| window\.innerWidth/.test(aruco))
   check('Brennweite aus den Engine-Intrinsics, sonst aus der Blatt-Kalibrierung',
     /focalFromIntrinsics\(intr/.test(aruco) && /focalNorm\(\)/.test(aruco))
-  check('der Detektor hält sein Zeitbudget über die Schrittweite',
-    /strideFor\(frame\.grabMs \+ detMs, this\.cfg\.budgetMs\)/.test(aruco))
+  check('im Rückfall hält die Schrittweite das Zeitbudget, im Worker die Taktgrenze',
+    /strideFor\(\(m\.grabMs \|\| 0\), this\.cfg\.budgetMs\)/.test(aruco) && /1000 \/ cfg\.maxHz/.test(worker))
   check('die Bild-Targets lesen die Verankerung über anchors.js',
     /import \{ anchorOf \} from '\.\/anchors\.js'/.test(mt) && /tag\.kind !== 'image'/.test(mt))
   check('die Kalibrierung ist aus den Einstellungen erreichbar und nennt das Blatt',

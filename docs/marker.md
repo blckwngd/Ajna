@@ -344,12 +344,27 @@ Snap-Integration in `main.js`: in beiden Pfaden (SLAM-Pose und Kompass) gilt
 `Bild-Target || ArUco`. Ein ArUco-Snap misst keine SLAM-Skala, darum keine
 Koppelnavigation: zwei Sekunden halten, dann GPS wieder frei.
 
-**Noch nicht gemessen** (erste Aufgabe am Gerät): Kosten von `drawImage` aus
-der SLAM-Canvas (WebGL; liefert sie nach dem Compositing noch das Bild?), das
-Vorzeichen der Tag-Normale im SLAM-Frame (`ajnaArucoCfg.headingSign`) und die
-Deckung virtueller/realer Tag im Passthrough-Modus. **Noch nicht gebaut:**
-Verfolgen im Ausschnitt aus dem vollen Kamerabild (`VideoFrame.copyTo({rect})`
-im Worker) — erst, wenn die Reichweite im Feld nicht reicht.
+**Am Gerät (18.11., Fairphone 5, Passthrough):** Erkennung und Snap
+funktionieren, Abstände stimmen mit der Blatt-Kalibrierung (f/Kante 0,384 —
+dieses Telefon hat ein weites Sichtfeld; der Druck war auf 38 mm skaliert, mit
+korrigiertem `sizeM` passt es), Schrägsicht und GPS-Rückfall in Ordnung. Zwei
+Befunde führten zu Umbauten:
+
+* **Hauptthread-Last:** dieselbe Erkennung kostete allein 7 ms, in der App
+  110 ms plus 27 ms Bildholen (Babylon lastet CPU und Grafikpipeline aus) →
+  Ruckler alle 300 ms. Seitdem laufen **Bildholen und Erkennung im Worker**
+  (`aruco.worker.js`): `MediaStreamTrackProcessor` auf dem Kamera-Track bzw.
+  `captureStream()` der SLAM-Canvas, VideoFrames werden im Worker skaliert und
+  erkannt, Takt `ajnaArucoCfg.maxHz` (15). Ohne Track-Prozessor (Firefox,
+  Safari) greift der Hauptthread das Bild und der Worker erkennt.
+* **Overlay zu breit:** die AR-Fläche ist um die Tab-Leiste kleiner als das
+  Fenster; das Overlay rechnet jetzt mit seiner eigenen Fläche.
+
+**Offen am Gerät:** Worker-Modus nachmessen (`stats().mode` = stream),
+SLAM-Canvas über `captureStream` (liefert WebGL Frames?), Vorzeichen der
+Tag-Normale im SLAM-Frame (`ajnaArucoCfg.headingSign`). **Noch nicht gebaut:**
+Verfolgen im Ausschnitt (`VideoFrame.copyTo({rect})`) — erst, wenn die
+Reichweite im Feld nicht reicht.
 
 ## Offen
 

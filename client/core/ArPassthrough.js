@@ -37,6 +37,8 @@ export class ArPassthrough {
   get enabled() { return this._enabled }
   /** Das <video>-Element (für FOV-Kalibrierung: videoWidth/Height). */
   get video() { return this._video }
+  /** The camera stream while enabled (second consumers such as the ArUco worker attach a track processor). */
+  get stream() { return this._stream }
 
   _ensureVideo() {
     if (this._video) return this._video
