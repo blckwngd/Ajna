@@ -43,7 +43,8 @@ export class ArucoTracking {
     this.getRecordName = getRecordName || (id => id)
     // Runtime knobs without rebuild (console): ajnaArucoCfg.maxHz = 10 …
     this.cfg = { radiusM: RADIUS_M, longEdge: 640, minSide: 20, maxHamming: 4, maxHz: 15, budgetMs: 8,
-      snap: true, headingSign: 1, thetaOffsetDeg: 0, overlay: true, dict: 'ARUCO_MIP_36h12', worker: true }
+      snap: true, headingSign: 1, thetaOffsetDeg: 0, overlay: true, dict: 'ARUCO_MIP_36h12', worker: true,
+      cornerNoisePx: 2.5, relNoiseM: 0.012 }   // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort)
     try { window.ajnaArucoCfg = this.cfg } catch {}
     this.enabled = false
     this.frames = new FrameSource({
@@ -52,6 +53,7 @@ export class ArucoTracking {
       longEdge: this.cfg.longEdge,
     })
     this._posits = new Map()      // `${mm}|${f}` → POS.Posit
+    this._smooth = new Map()      // tag key → { corners, rel } — geglättete Werte gegen das Eckenrauschen
     this._objects = []
     this._cands = new Map()       // "dict:id" → [{objId, lat, lon, alt, headingDeg, tag, d}] nearest first
     this._anchored = null
@@ -270,21 +272,55 @@ export class ArucoTracking {
     return { f: focalFromNorm(fn, frame.width, frame.height), source: calibrated ? 'calibrated' : 'default' }
   }
 
+  // Motion-adaptive smoothing: a change below the threshold is treated as
+  // detector noise and followed slowly, a larger change is real motion and
+  // taken almost at once. Keeps a still scene still without lag when moving.
+  _smoothCorners(key, corners) {
+    const s = this._smooth.get(key) || {}
+    const prev = s.corners
+    let out = corners
+    if (prev && prev.length === corners.length) {
+      let maxD = 0
+      for (let i = 0; i < 4; i++) maxD = Math.max(maxD, Math.hypot(corners[i].x - prev[i].x, corners[i].y - prev[i].y))
+      const a = maxD < this.cfg.cornerNoisePx ? 0.25 : 0.85
+      out = corners.map((c, i) => ({ x: prev[i].x + (c.x - prev[i].x) * a, y: prev[i].y + (c.y - prev[i].y) * a }))
+    }
+    s.corners = out; this._smooth.set(key, s)
+    return out
+  }
+  _smoothRel(key, rel) {
+    const s = this._smooth.get(key) || {}
+    const prev = s.rel
+    let out = rel
+    if (prev) {
+      const d = Math.hypot(rel.x - prev.x, rel.y - prev.y, rel.z - prev.z)
+      const a = d < this.cfg.relNoiseM ? 0.2 : 0.8
+      out = { x: prev.x + (rel.x - prev.x) * a, y: prev.y + (rel.y - prev.y) * a, z: prev.z + (rel.z - prev.z) * a }
+    }
+    s.rel = out; this._smooth.set(key, s)
+    return out
+  }
+
   _match(markers, frame) {
     const out = []
-    if (!markers.length) return out
+    if (!markers.length) { this._smooth.clear(); return out }
     const { f, source } = this._focal(frame)
+    const seen = new Set()
     for (const m of markers) {
       const side = sideOf(m.corners)
       if (side * (m.pxScale || 1) < this.cfg.minSide) continue   // minimum in PROCESSED pixels (follow window is sharper)
-      const list = this._cands.get(`${m.dict}:${m.id}`)
+      const key = `${m.dict}:${m.id}`
+      const list = this._cands.get(key)
       if (!list || !list.length) continue
       const cand = list[0]
+      seen.add(key)
+      m.corners = this._smoothCorners(key, m.corners)
       const pose = this._posit(cand.tag.sizeM * 1000, f).pose(centerCorners(m.corners, frame.width, frame.height))
       if (!pose || !pose.bestTranslation) continue
-      out.push({ key: `${m.dict}:${m.id}`, objId: cand.objId, cand, corners: m.corners, side, hamming: m.hamming,
+      out.push({ key, objId: cand.objId, cand, corners: m.corners, side, hamming: m.hamming,
         pose, f, fSource: source, distM: distanceM(pose.bestTranslation) })
     }
+    for (const k of this._smooth.keys()) if (!seen.has(k)) this._smooth.delete(k)   // lost tags start fresh
     return out
   }
 
@@ -293,7 +329,7 @@ export class ArucoTracking {
     const best = detections.reduce((a, b) => (b.side > a.side ? b : a))
     const B = (typeof window !== 'undefined' && window.BABYLON) || null
     const vec = (v) => B ? new B.Vector3(v.x, v.y, v.z) : { x: v.x, y: v.y, z: v.z }
-    const rel = relCamFromPosit(best.pose.bestTranslation)
+    const rel = this._smoothRel(best.key, relCamFromPosit(best.pose.bestTranslation))
     const c = best.cand
     const base = this.geo.toLocalRef(c.lat, c.lon, c.alt, 'ground')
     const off = tagOffsetLocal(c.tag.pose, c.headingDeg)

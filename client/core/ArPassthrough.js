@@ -16,7 +16,11 @@ const STORAGE_KEY = 'ajna_ar_passthrough'
 // 1280×720 gewünscht: der ArUco-Worker verfolgt Tags im Ausschnitt des vollen
 // Kamerabilds — mit 480×640 (Chrome-Vorgabe) reichte ein 38-mm-Tag 0,9 m, mit
 // 1280 etwa das Doppelte. Das Vollbild wird für die Suche ohnehin auf 640 skaliert.
-const CAMERA_CONSTRAINTS = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }
+// 1920×1080 gewünscht (Browser nimmt den nächstgelegenen Modus): mit nur EINER
+// Rückkamera und ihrem weiten Sichtfeld ist die Auflösung der einzige Hebel für
+// die Reichweite der Tags — das Vollbild wird für die Suche ohnehin auf 640
+// skaliert, nur der Ausschnitt um den Tag nutzt die vollen Pixel.
+const CAMERA_CONSTRAINTS = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }
 // Gewählte Kamera (Einstellungen → AR-Ansicht → Kamera). Ohne Wahl nimmt der
 // Browser irgendeine Rückkamera — auf dem Fairphone 5 war das die Ultraweitwinkel
 // (105° über die lange Kante), die einem 38-mm-Tag schon bei 0,7 m die Pixel nimmt.
@@ -25,7 +29,7 @@ export function cameraConstraints() {
   let id = null
   try { id = localStorage.getItem(CAMERA_ID_KEY) || null } catch {}
   if (!id) return CAMERA_CONSTRAINTS
-  return { video: { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }
+  return { video: { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }
 }
 /** Rückkameras mit Beschriftung (Labels gibt es erst nach einer Kamerafreigabe). */
 export async function listCameras() {

@@ -4841,7 +4841,8 @@ console.log('\n── ArUco-Marker im Client')
   check('die Kameras schneiden erst bei 0,1 m ab — ein Tag in Armlänge bleibt sichtbar',
     /this\.camera\.minZ = 0\.1/.test(src('../client/engine/components/CameraComponent.js')) && /this\.freeCamera\.minZ = 0\.1/.test(src('../client/engine/components/DebugCameraComponent.js')))
   const pass = src('../client/core/ArPassthrough.js')
-  check('die Kamera wird mit 1280×720 angefordert, damit der Ausschnitt weiter sieht', /width: \{ ideal: 1280 \}, height: \{ ideal: 720 \}/.test(pass))
+  check('die Kamera wird mit 1920×1080 angefordert, damit der Ausschnitt weiter sieht', /width: \{ ideal: 1920 \}, height: \{ ideal: 1080 \}/.test(pass))
+  check('Ecken und Relativvektor sind bewegungsabhängig geglättet', /_smoothCorners\(key, m\.corners\)/.test(aruco) && /_smoothRel\(best\.key/.test(aruco) && /cornerNoisePx: 2\.5, relNoiseM: 0\.012/.test(aruco))
   check('die Rückkamera ist wählbar: Einstellung, Stream-Wechsel, Rückfall auf die Vorgabe',
     /deviceId: \{ exact: id \}/.test(pass) && /async switchCamera\(\)/.test(pass) && /data-field="ar-camera"/.test(shell) && /ajna:ar-camera/.test(main))
   check('die SLAM-Projektion nimmt die Engine-Intrinsics unverändert (fovScale 1)', /_cfg\('slam\.fovscale', '1'\)/.test(main))
