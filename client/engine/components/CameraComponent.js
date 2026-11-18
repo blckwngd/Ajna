@@ -37,6 +37,10 @@ export class CameraComponent extends BaseComponent {
     // Nah-Präzision; z-Fighting droht nur bei koplanaren Flächen, die es in der
     // dünn besetzten Szene (Grid, Wireframe-Gebäude, einzelne Figuren) nicht gibt.
     this.camera.maxZ = 200000
+    // Nah-Clip: Babylons Vorgabe ist 1 m — ein Marker-Tag in 0,3–0,9 m war
+    // damit unsichtbar (am Gerät gemessen, 18.11.). 0,1 m reicht für Tags und
+    // Hände; die Tiefenauflösung in der Ferne bleibt für die dünne Szene genug.
+    this.camera.minZ = 0.1
 
     // Bewusst KEIN attachControl: im Non-Debug-Betrieb soll die Kamera
     // fest am Player kleben. Der Debug-Modus aktiviert via Switch-Button

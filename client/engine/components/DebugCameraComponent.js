@@ -62,6 +62,7 @@ export class DebugCameraComponent extends BaseComponent {
     // Free-Modus weit entfernte Flugzeuge nicht an der Default-10-km-Wand
     // abgeschnitten werden.
     this.freeCamera.maxZ = 200000
+    this.freeCamera.minZ = 0.1   // wie die Spieler-Kamera: Tags aus der Nähe betrachten
 
     // Sowohl WASD als auch Pfeiltasten als Movement-Keys binden.
     // (keyCodes: W=87 S=83 A=65 D=68 / Arrow Up=38 Down=40 Left=37 Right=39)

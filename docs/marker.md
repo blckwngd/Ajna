@@ -376,8 +376,15 @@ und der Editor-Gizmo. Für verankerte Objekte ist `heading` die Drehung
 Kompass-Pfad richtet der Tag seit 18.11. auch die Blickrichtung (`yawDelta`),
 weil der Kompass neben dem Rack um 90° daneben lag.
 
-**Offen am Gerät:** Vorzeichen der Tag-Normale (`ajnaArucoCfg.headingSign`),
-Deckung mit und ohne Engine nach der Gier-Korrektur. **Noch nicht gebaut:**
+**Gier-Korrektur im Kompass-Pfad (18.11., am Gerät):** konvergiert (Delta 8° →
+1°, Korrektur −75° — so weit lag der Kompass neben dem Rack daneben); je
+Erkennung einmal gegen das ungeglättete Kameraziel, sonst schwingt es. Mit
+Heading 290° liegen die übrigen Objekte richtig → `headingSign = 1` bestätigt.
+Die Tafel blieb trotzdem unsichtbar: Babylons Nah-Clip von 1 m schnitt sie ab
+(mit Engine gilt deren Projektion mit 1 cm) — jetzt `minZ = 0.1`.
+
+**Offen am Gerät:** Deckung der Tafel ohne Engine nach dem Nah-Clip-Fix,
+Reichweite mit 1280×720. **Noch nicht gebaut:**
 Verfolgen im Ausschnitt (`VideoFrame.copyTo({rect})`) — erst, wenn die
 Reichweite im Feld nicht reicht.
 
