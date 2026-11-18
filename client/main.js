@@ -608,6 +608,7 @@ async function init() {
     let _snapHoldAt = 0      // letzter ArUco-Snap im SLAM-Pfad ohne gemessene Skala: 2 s halten, dann GPS
     let _markerYawFix = 0    // Kompass-Pfad: Gier-Korrektur aus dem Tag (bleibt nach dem Verlust stehen — der Tag kalibriert den Kompass)
     let _markerYawAt = 0     // Zeitstempel der zuletzt eingerechneten Erkennung (je Erkennung EINMAL, sonst schwingt es)
+    const _markerYawHist = []   // letzte Residuen (rad) — der Median wirft POSIT-Rauschen und Planar-Flips raus
     const _qTarget = new BABYLON.Quaternion()   // Kamera-Ziel VOR der Glättung — dagegen misst der Tag
     _markerYawFixRef = () => _markerYawFix * 180 / Math.PI
     // Bildet die rohe SLAM-Pose auf die rechtshändige App-Kamera ab: Rotation +
@@ -757,9 +758,18 @@ async function init() {
           // hinterher — dagegen integriert, schwingt die Szene um ein paar Grad),
           // und jede Erkennung zählt genau einmal, halbe Schrittweite gegen das
           // Rauschen der POSIT-Normale.
+          // Der Kompassfehler ist eine Konstante, die Tag-Normale rauscht um Grade:
+          // Median der letzten neun Residuen, Schrittweite 0,15, Totband 0,5° —
+          // die Welt zitterte sonst bei stehendem Telefon mit jeder Erkennung.
           if (msnap.kind === 'aruco' && arucoTracking) {
             const yd = arucoTracking.yawDelta(_qTarget)
-            if (yd && yd.at !== _markerYawAt) { _markerYawAt = yd.at; _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + yd.delta, 0.5) }
+            if (yd && yd.at !== _markerYawAt) {
+              _markerYawAt = yd.at
+              _markerYawHist.push(yd.delta); if (_markerYawHist.length > 9) _markerYawHist.shift()
+              const sorted = [..._markerYawHist].sort((a, b) => a - b)
+              const med = sorted[Math.floor(sorted.length / 2)]
+              if (_markerYawHist.length >= 3 && Math.abs(med) > 0.5 * Math.PI / 180) _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + med, 0.15)
+            }
           }
           const target = _markerSnapTarget(q, msnap)
           const rp = player.root.position

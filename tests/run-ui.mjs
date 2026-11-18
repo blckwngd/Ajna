@@ -4833,7 +4833,7 @@ console.log('\n── ArUco-Marker im Client')
     /createImageBitmap\(frame, roi\.x, roi\.y, roi\.w, roi\.h/.test(worker) && /m\.corners = m\.src\.map\(c => \(\{ x: c\.x \* scale, y: c\.y \* scale \}\)\)/.test(worker)
     && /side \* \(m\.pxScale \|\| 1\) < this\.cfg\.minSide/.test(aruco))
   check('im Kompass-Pfad richtet der Tag auch die Blickrichtung — je Erkennung einmal, gegen das ungeglättete Ziel',
-    /yawDelta\(_qTarget\)/.test(main) && /yd\.at !== _markerYawAt/.test(main) && /_qTarget\.copyFrom\(q\)/.test(main) && /\+ _arNorthRad \+ _markerYawFix, -e\.x, -e\.z, q\)/.test(main))
+    /yawDelta\(_qTarget\)/.test(main) && /yd\.at !== _markerYawAt/.test(main) && /_markerYawHist\.push\(yd\.delta\)/.test(main) && /Math\.abs\(med\) > 0\.5 \* Math\.PI \/ 180/.test(main) && /_qTarget\.copyFrom\(q\)/.test(main) && /\+ _arNorthRad \+ _markerYawFix, -e\.x, -e\.z, q\)/.test(main))
   check('die Kameras schneiden erst bei 0,1 m ab — ein Tag in Armlänge bleibt sichtbar',
     /this\.camera\.minZ = 0\.1/.test(src('../client/engine/components/CameraComponent.js')) && /this\.freeCamera\.minZ = 0\.1/.test(src('../client/engine/components/DebugCameraComponent.js')))
   check('die Kamera wird mit 1280×720 angefordert, damit der Ausschnitt weiter sieht', /width: \{ ideal: 1280 \}, height: \{ ideal: 720 \}/.test(src('../client/core/ArPassthrough.js')))
