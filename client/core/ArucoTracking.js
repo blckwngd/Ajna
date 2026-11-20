@@ -21,7 +21,7 @@ import { FrameSource } from './FrameSource.js'
 import { focalNorm, saveFocalNorm, Estimator, calibrateFrame } from './MarkerCalibration.js'
 import { sheetLayout, parseIds, DEFAULT_SHEET } from './MarkerSheet.js'
 import { centerCorners, sideOf, focalFromIntrinsics, focalFromNorm, relCamFromPosit, facingNormalCam,
-  distanceM, tagOffsetLocal, geoYaw, yawOf, strideFor } from './ArucoPose.js'
+  distanceM, tagOffsetLocal, geoYaw, yawOf, strideFor, refinePose } from './ArucoPose.js'
 
 const RADIUS_M = 25           // same activation radius as the image markers
 const TICK_MS = 3000          // candidate selection rhythm
@@ -48,6 +48,7 @@ export class ArucoTracking {
       pixelRot: 0,                             // Drehung des Engine-Graubilds gegen die Anzeige (0/90/180/270), am Gerät prüfen
       engineMaxHz: 8,                          // mit laufender Engine: Takt des Detektors (sie braucht die Kerne selbst)
       cameraLatencyMs: 40,                     // Kamerabild ist älter als sein Abholen: Aufnahmezeit = Abholen − das hier
+      ambiguousPx: 0.3,                        // Reprojektionsfehler beider Lösungen näher als das → Stetigkeit entscheidet
       enginePixels: false,                     // Graubild aus der Engine (CameraPixelArray) statt Canvas — kostete die Engine ~6 fps, s. WorldTracker
       stillPx: 1.5, stillMm: 1.0 }              // still(): ROHE Ecken/Vektor ruhiger als das → Telefon steht
     try { if (localStorage.getItem('ajna.aruco.enginePixels') === '1') this.cfg.enginePixels = true } catch {}
@@ -356,23 +357,27 @@ export class ArucoTracking {
   // nearly equal error for a near-frontal tag; noise picks either, so the tilt
   // flipped between frames ("Neigen kehrt sich um"). Prefer the solution whose
   // facing normal continues the previous one, unless its error is far worse.
-  _resolveAmbiguity(key, pose) {
+  _resolveAmbiguity(key, pose, centred, sizeMm, f) {
     const s = this._smooth.get(key) || {}
     const prev = s.normal
-    let R = pose.bestRotation, t = pose.bestTranslation, err = pose.bestError, flipped = false
-    // Stetigkeit entscheidet NUR im Zweifel (Fehler der beiden Lösungen innerhalb
-    // eines Viertels) — sonst hält sie auch an einer falschen Lösung fest.
-    if (prev && pose.alternativeRotation && pose.alternativeTranslation) {
-      const eb = pose.bestError, ea = pose.alternativeError
-      const ambiguous = Math.abs(ea - eb) <= 0.25 * Math.max(ea, eb, 1e-6)
-      if (ambiguous) {
-        const nb = facingNormalCam(pose.bestRotation), na = facingNormalCam(pose.alternativeRotation)
-        const db = nb.x * prev.x + nb.y * prev.y + nb.z * prev.z, da = na.x * prev.x + na.y * prev.y + na.z * prev.z
-        if (da > db + 0.02) { R = pose.alternativeRotation; t = pose.alternativeTranslation; err = ea; flipped = true }
+    // Beide POSIT-Lösungen auf den vier Ecken nachverfeinern (Gauss-Newton auf
+    // dem Reprojektionsfehler) — POSIT allein machte aus 15°/15° Neigung 30° Gier.
+    const a = refinePose(pose.bestRotation, pose.bestTranslation, centred, sizeMm, f)
+    const b = (pose.alternativeRotation && pose.alternativeTranslation)
+      ? refinePose(pose.alternativeRotation, pose.alternativeTranslation, centred, sizeMm, f) : null
+    let pick = a, flipped = false
+    if (b) {
+      const ambiguous = Math.abs(a.rms - b.rms) <= this.cfg.ambiguousPx
+      if (!ambiguous) { if (b.rms < a.rms) { pick = b; flipped = true } }
+      else if (prev) {
+        // im Zweifel: die Lösung, deren Normale die vorige fortsetzt
+        const na = facingNormalCam(a.R), nb = facingNormalCam(b.R)
+        const da = na.x * prev.x + na.y * prev.y + na.z * prev.z, db = nb.x * prev.x + nb.y * prev.y + nb.z * prev.z
+        if (db > da + 0.02) { pick = b; flipped = true }
       }
     }
-    s.normal = facingNormalCam(R); this._smooth.set(key, s)
-    return { bestRotation: R, bestTranslation: t, bestError: err, altError: pose.alternativeError, altRotation: pose.alternativeRotation, flipped }
+    s.normal = facingNormalCam(pick.R); this._smooth.set(key, s)
+    return { bestRotation: pick.R, bestTranslation: pick.t, bestError: pick.rms, rmsA: a.rms, rmsB: b ? b.rms : null, flipped }
   }
 
   _smoothRel(key, rel) {
@@ -404,9 +409,10 @@ export class ArucoTracking {
       const cand = list[0]
       seen.add(key)
       m.corners = this._smoothCorners(key, m.corners)
-      let pose = this._posit(cand.tag.sizeM * 1000, f).pose(centerCorners(m.corners, frame.width, frame.height))
+      const centred = centerCorners(m.corners, frame.width, frame.height)
+      let pose = this._posit(cand.tag.sizeM * 1000, f).pose(centred)
       if (!pose || !pose.bestTranslation) continue
-      pose = this._resolveAmbiguity(key, pose)
+      pose = this._resolveAmbiguity(key, pose, centred, cand.tag.sizeM * 1000, f)
       out.push({ key, objId: cand.objId, cand, corners: m.corners, side, hamming: m.hamming,
         pose, f, fSource: source, distM: distanceM(pose.bestTranslation) })
     }

@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { centerCorners, sideOf, focalFromIntrinsics, focalFromNorm, relCamFromPosit, facingNormalCam,
-  distanceM, tagOffsetLocal, geoYaw, yawOf, strideFor } from './ArucoPose.js'
+  distanceM, tagOffsetLocal, geoYaw, yawOf, strideFor, refinePose, reprojectionRms, tagModel } from './ArucoPose.js'
 import { POS } from './vendor/js-aruco2/index.js'
 
 const near = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg || `${a} ≈ ${b}`)
@@ -72,4 +72,43 @@ test('stride keeps the detector within its budget', () => {
   assert.equal(strideFor(4, 8), 1)
   assert.equal(strideFor(0, 8), 1)
   assert.equal(strideFor(1000, 8), 30)
+})
+
+// Synthetic tag: edge 60 mm at 0.5 m, f = 500 px (the phone), tilted by pitch/yaw, corners with noise.
+function synth(pitchDeg, yawDeg, noisePx, seed = 3) {
+  let s = seed; const rnd = () => (s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31 - 0.5
+  const ax = pitchDeg * Math.PI / 180, ay = yawDeg * Math.PI / 180
+  const cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay)
+  return tagModel(60).map(([x, y, z]) => {
+    const y1 = y * cx - z * sx, z1 = y * sx + z * cx
+    const x2 = x * cy + z1 * sy, z2 = -x * sy + z1 * cy
+    const Z = 500 + z2
+    return { x: 500 * x2 / Z + noisePx * rnd(), y: 500 * y1 / Z + noisePx * rnd() }
+  })
+}
+
+test('refinement recovers a mixed 15°/15° tilt that POSIT turns into pure yaw, and tells the solutions apart', () => {
+  const posit = new POS.Posit(60, 500)
+  const corners = synth(15, 15, 0.6)
+  const p = posit.pose(corners)
+  const a = refinePose(p.bestRotation, p.bestTranslation, corners, 60, 500)
+  const b = refinePose(p.alternativeRotation, p.alternativeTranslation, corners, 60, 500)
+  const best = a.rms <= b.rms ? a : b
+  const n = facingNormalCam(best.R)
+  assert.ok(best.rms < 1.0, `rms ${best.rms}`)
+  assert.ok(best.rms <= reprojectionRms(p.bestRotation, p.bestTranslation, corners, 60, 500) + 1e-9, 'refinement never worsens')
+  // top tilted away → face looks up (n.y > 0); in synth() a positive yaw brings the RIGHT edge
+  // nearer → the face turns left (n.x < 0); both about sin(15°) ≈ 0.26
+  assert.ok(n.y > 0.12 && n.y < 0.4, `n.y ${n.y}`)
+  assert.ok(n.x < -0.12 && n.x > -0.4, `n.x ${n.x}`)
+  assert.ok(Math.abs(a.rms - b.rms) > 0.3, `the wrong solution is distinguishable: ${a.rms} vs ${b.rms}`)
+})
+
+test('refinement on an exact frontal tag stays put', () => {
+  const posit = new POS.Posit(60, 500)
+  const corners = synth(0, 0, 0)
+  const p = posit.pose(corners)
+  const r = refinePose(p.bestRotation, p.bestTranslation, corners, 60, 500)
+  near(r.rms, 0, 1e-6)
+  near(r.t[2], 500, 1e-3)
 })

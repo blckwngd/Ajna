@@ -95,3 +95,96 @@ export function strideFor(costMs, budgetMs) {
   if (!(costMs > 0) || !(budgetMs > 0)) return 1
   return Math.max(1, Math.min(30, Math.ceil(costMs / budgetMs)))
 }
+
+// ── Pose refinement ────────────────────────────────────────────────────────
+// POSIT's two planar solutions are coarse on small, noisy tags (measured: a
+// mixed 15°/15° tilt came back as 30° yaw and no pitch). A few Gauss-Newton
+// steps on the reprojection error of the four corners, started from each
+// POSIT solution, give accurate poses and a true pixel error to choose by.
+// Frames as in POSIT: model x right, y up, z away; camera z forward (LH).
+
+function rodrigues(w) {
+  const th = Math.hypot(w[0], w[1], w[2])
+  if (th < 1e-12) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  const k = [w[0] / th, w[1] / th, w[2] / th], c = Math.cos(th), s = Math.sin(th), v = 1 - c
+  return [
+    [c + k[0] * k[0] * v, k[0] * k[1] * v - k[2] * s, k[0] * k[2] * v + k[1] * s],
+    [k[1] * k[0] * v + k[2] * s, c + k[1] * k[1] * v, k[1] * k[2] * v - k[0] * s],
+    [k[2] * k[0] * v - k[1] * s, k[2] * k[1] * v + k[0] * s, c + k[2] * k[2] * v],
+  ]
+}
+const mul3 = (A, B) => A.map((r, i) => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]))
+
+function project(R, t, X, f) {
+  const x = R[0][0] * X[0] + R[0][1] * X[1] + R[0][2] * X[2] + t[0]
+  const y = R[1][0] * X[0] + R[1][1] * X[1] + R[1][2] * X[2] + t[1]
+  const z = R[2][0] * X[0] + R[2][1] * X[1] + R[2][2] * X[2] + t[2]
+  return [f * x / z, f * y / z]
+}
+
+/** Model corners of a tag with edge `sizeMm`: TL, TR, BR, BL (y up, z = 0). */
+export function tagModel(sizeMm) {
+  const h = sizeMm / 2
+  return [[-h, h, 0], [h, h, 0], [h, -h, 0], [-h, -h, 0]]
+}
+
+/** RMS reprojection error (px) of a pose for centred, y-up corners. */
+export function reprojectionRms(R, t, corners, sizeMm, f) {
+  const M = tagModel(sizeMm)
+  let s = 0
+  for (let i = 0; i < 4; i++) { const p = project(R, t, M[i], f); s += (p[0] - corners[i].x) ** 2 + (p[1] - corners[i].y) ** 2 }
+  return Math.sqrt(s / 4)
+}
+
+// solve A x = b (6×6) by Gaussian elimination with partial pivoting
+function solve6(A, b) {
+  const n = 6, M = A.map((r, i) => [...r, b[i]])
+  for (let c = 0; c < n; c++) {
+    let p = c
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r
+    if (Math.abs(M[p][c]) < 1e-12) return null
+    ;[M[c], M[p]] = [M[p], M[c]]
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue
+      const k = M[r][c] / M[c][c]
+      for (let j = c; j <= n; j++) M[r][j] -= k * M[c][j]
+    }
+  }
+  return M.map((r, i) => r[n] / r[i])
+}
+
+/**
+ * Refine a pose (R: model→camera, t in model units) on the four centred,
+ * y-up corners. Returns { R, t, rms, iterations }.
+ */
+export function refinePose(R0, t0, corners, sizeMm, f, { iterations = 10, damping = 1e-3 } = {}) {
+  const M = tagModel(sizeMm)
+  let R = R0.map(r => r.slice()), t = t0.slice()
+  let rms = reprojectionRms(R, t, corners, sizeMm, f)
+  let it = 0
+  for (; it < iterations; it++) {
+    const residual = (Rr, tt) => { const out = []; for (let i = 0; i < 4; i++) { const p = project(Rr, tt, M[i], f); out.push(p[0] - corners[i].x, p[1] - corners[i].y) } return out }
+    const r0 = residual(R, t)
+    const J = Array.from({ length: 8 }, () => new Array(6).fill(0))
+    const eps = 1e-4, epsT = 1e-2
+    for (let k = 0; k < 6; k++) {
+      let Rk = R, tk = t
+      if (k < 3) { const w = [0, 0, 0]; w[k] = eps; Rk = mul3(rodrigues(w), R) } else { tk = t.slice(); tk[k - 3] += epsT }
+      const rk = residual(Rk, tk)
+      for (let i = 0; i < 8; i++) J[i][k] = (rk[i] - r0[i]) / (k < 3 ? eps : epsT)
+    }
+    const A = Array.from({ length: 6 }, () => new Array(6).fill(0)), b = new Array(6).fill(0)
+    for (let i = 0; i < 8; i++) for (let a = 0; a < 6; a++) { b[a] -= J[i][a] * r0[i]; for (let c = 0; c < 6; c++) A[a][c] += J[i][a] * J[i][c] }
+    for (let a = 0; a < 6; a++) A[a][a] *= 1 + damping
+    const d = solve6(A, b)
+    if (!d) break
+    const Rn = mul3(rodrigues([d[0], d[1], d[2]]), R), tn = [t[0] + d[3], t[1] + d[4], t[2] + d[5]]
+    const rn = reprojectionRms(Rn, tn, corners, sizeMm, f)
+    if (!(rn < rms)) break
+    R = Rn; t = tn
+    const gain = rms - rn
+    rms = rn
+    if (gain < 1e-4) break
+  }
+  return { R, t, rms, iterations: it }
+}
