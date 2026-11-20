@@ -360,13 +360,19 @@ export class ArucoTracking {
     const s = this._smooth.get(key) || {}
     const prev = s.normal
     let R = pose.bestRotation, t = pose.bestTranslation, err = pose.bestError, flipped = false
+    // Stetigkeit entscheidet NUR im Zweifel (Fehler der beiden Lösungen innerhalb
+    // eines Viertels) — sonst hält sie auch an einer falschen Lösung fest.
     if (prev && pose.alternativeRotation && pose.alternativeTranslation) {
-      const nb = facingNormalCam(pose.bestRotation), na = facingNormalCam(pose.alternativeRotation)
-      const db = nb.x * prev.x + nb.y * prev.y + nb.z * prev.z, da = na.x * prev.x + na.y * prev.y + na.z * prev.z
-      if (da > db + 0.02 && pose.alternativeError < pose.bestError * 3 + 1) { R = pose.alternativeRotation; t = pose.alternativeTranslation; err = pose.alternativeError; flipped = true }
+      const eb = pose.bestError, ea = pose.alternativeError
+      const ambiguous = Math.abs(ea - eb) <= 0.25 * Math.max(ea, eb, 1e-6)
+      if (ambiguous) {
+        const nb = facingNormalCam(pose.bestRotation), na = facingNormalCam(pose.alternativeRotation)
+        const db = nb.x * prev.x + nb.y * prev.y + nb.z * prev.z, da = na.x * prev.x + na.y * prev.y + na.z * prev.z
+        if (da > db + 0.02) { R = pose.alternativeRotation; t = pose.alternativeTranslation; err = ea; flipped = true }
+      }
     }
     s.normal = facingNormalCam(R); this._smooth.set(key, s)
-    return { bestRotation: R, bestTranslation: t, bestError: err, flipped }
+    return { bestRotation: R, bestTranslation: t, bestError: err, altError: pose.alternativeError, altRotation: pose.alternativeRotation, flipped }
   }
 
   _smoothRel(key, rel) {

@@ -620,6 +620,24 @@ async function init() {
     let _markerYawFix = 0    // Kompass-Pfad: Gier-Korrektur aus dem Tag (bleibt nach dem Verlust stehen — der Tag kalibriert den Kompass)
     let _markerYawAt = 0     // Zeitstempel der zuletzt eingerechneten Erkennung (je Erkennung EINMAL, sonst schwingt es)
     let _snapAppliedAt = 0   // Erkennung, deren Position zuletzt gesetzt wurde
+    // GPS nach einem Snap nur freigeben, wenn sein Fix zur gesnappten Lage passt:
+    // am Gerät meldete GPS 55 km daneben (Bonn statt Koblenz), jeder Tag-Verlust
+    // zog den Spieler weg und baute Kulisse und Gelände neu — im Sekundentakt.
+    const GPS_PLAUSIBLE_M = 1000
+    const _gpsPlausible = () => {
+      try {
+        const g = gps?.getWorldPosition?.()
+        if (!g || !Number.isFinite(g.lat) || !geo.origin) return true
+        const l = geo.toLocal(g.lat, g.lon, 0), p = player.root.position
+        return Math.hypot(l.x - p.x, l.z - p.z) < GPS_PLAUSIBLE_M
+      } catch { return true }
+    }
+    let _gpsHeldWarned = false
+    const _releaseGps = () => {
+      const pg = player.getComponent(PlayerGPSComponent); if (!pg) return
+      if (_gpsPlausible()) { pg.paused = false; _gpsHeldWarned = false }
+      else if (!_gpsHeldWarned) { _gpsHeldWarned = true; console.warn('[marker] GPS-Fix passt nicht zur Tag-Lage (> 1 km) — GPS bleibt pausiert, bis es passt') }
+    }
     const _markerYawHist = []   // letzte Residuen (rad) — der Median wirft POSIT-Rauschen und Planar-Flips raus
     let _markerYawSettled = false   // eingeschwungen → Korrektur steht, bis der Median 3° übersteigt
     let _markerYawFirst = true      // erste Messung voll übernehmen
@@ -819,8 +837,8 @@ async function init() {
           if (!slamCfg.translation) { const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = false }
         }
       } else if (_snapHoldAt && performance.now() - _snapHoldAt > 2000) {
-        _snapHoldAt = 0
-        if (!slamCfg.translation) { const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = false }
+        if (!slamCfg.translation) { _releaseGps(); if (_gpsPlausible()) _snapHoldAt = 0 }
+        else _snapHoldAt = 0
       }
       // --- Translation (Phase 2): SLAM-Versatz seit Start, RH-gemappt, nord-
       //     gedreht, skaliert, auf Reichweite begrenzt, gemischt → auf Augenhöhe.
@@ -935,8 +953,8 @@ async function init() {
             rp.set(target.x - _camBase.x, target.y - _camBase.y, target.z - _camBase.z)
           }
         } else if (_compassSnapAt && performance.now() - _compassSnapAt > 2000) {
-          _compassSnapAt = 0
-          const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = false
+          _releaseGps()
+          if (_gpsPlausible()) _compassSnapAt = 0   // sonst beim nächsten Bild erneut prüfen
         }
       }
       _jitSample(q)

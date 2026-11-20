@@ -4884,6 +4884,8 @@ console.log('\n── ArUco-Marker im Client')
     /getCameraWorldAt: _camWorldAt/.test(main) && /_camHist\.push\(\{ t: performance\.now\(\), m: _playerCam\.getWorldMatrix\(\)\.clone\(\) \}\)/.test(main) && /d\.capturedAt = capturedAt/.test(aruco) && /atEpoch/.test(worker))
   check('mobile Tags setzen den Spieler nicht, der Beobachter schreibt die Objektlage',
     /d\.cand\?\.mode !== 'mobile'/.test(aruco) && /new MobileAnchorWriter\(\{/.test(main) && /a\.mode !== 'mobile'/.test(src('../client/core/MobileAnchorWriter.js')))
+  check('GPS wird nach dem Snap nur freigegeben, wenn sein Fix zur Tag-Lage passt',
+    /const GPS_PLAUSIBLE_M = 1000/.test(main) && (main.match(/_releaseGps\(\)/g) || []).length >= 2)
   check('die ebene Posen-Zweideutigkeit wird über die Stetigkeit der Normale aufgelöst, die Sperre glättet',
     /_resolveAmbiguity\(key, pose\)/.test(aruco) && /pose\.alternativeRotation/.test(aruco) && /_smoothMatrix\(d\.objId, M\)/.test(src('../client/core/AnchorLock.js')))
   check('Schritt 4: Objekt und Kinder hängen an der erkannten Pose, mit Rückfall nach 400 ms',
