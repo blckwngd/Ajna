@@ -2079,7 +2079,10 @@ async function init() {
   // pausiertem GPS, Kulisse, Gelände, Pfade, UWB-Anker, Marker-Vorschau), wird
   // hier nachgezogen. Grund: 32-Bit-Rundung — s. GeoTransformer.recenter.
   const RECENTER_M = 2000
-  let _recentering = false, _lastRecenterAt = 0, _farChecks = 0
+  // _lastRecenterAt startet bei −∞: mit 0 wäre der erste Umzug in den ersten
+  // 30 s nach dem Laden gesperrt gewesen — genau dann kommt der echte Fix
+  // nach dem Dummy-Ursprung (die „Start-Trägheit").
+  let _recentering = false, _lastRecenterAt = -Infinity, _farChecks = 0
   const _maybeRecenter = () => {
     if (_recentering || !geo.origin || !player?.root) return
     const p = player.root.position

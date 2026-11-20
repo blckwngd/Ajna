@@ -515,8 +515,10 @@ im `AjnaManager`. Beim Entfernen des letzten Tags verschwinden `anchor` und
 
 * **Start-Trägheit:** der Ursprung kommt vom Dummy-Fix, der echte Fix löst
   dann den Floating-Origin-Umzug samt Kulisse/Gelände-Neubau aus (5–10 s
-  Sättigung). Besser: beim Boot kurz auf einen echten Fix warten bzw. den
-  Umzug ohne Kulisse-Neubau, wenn die Kulisse ohnehin neu geladen wird.
+  Sättigung). Gefunden 20.11.: die 30-s-Sperre zwischen Umzügen zählte ab
+  Seitenstart (`_lastRecenterAt = 0`), der erste Umzug kam also frühestens
+  nach 30 s — jetzt ab −∞, der erste Umzug nach zwei Prüfungen (≈ 4 s). Am
+  Gerät nachmessen. Weiter offen: Umzug ohne doppelten Kulisse-Neubau.
 * **Planar-Zweideutigkeit (POSIT):** POSIT allein machte am Gerät aus
   15°/15° Neigung reine 30°-Gier. Am Gerät aufgezeichnet (20.11., 42 s
   Neige-Sequenz): die erste Gauss-Newton-Fassung brach beim ersten nicht

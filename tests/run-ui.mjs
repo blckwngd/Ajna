@@ -4859,7 +4859,7 @@ console.log('\n── ArUco-Marker im Client')
   check('ein toter Standard-Server blockiert beim Start nicht die übrigen Server',
     /try \{ await this\.defaultClient\.connect\(\) \}/.test(src('../client/core/AjnaManager.js')) && /if \(defaultError && this\.clients\.size <= 1\) throw defaultError/.test(src('../client/core/AjnaManager.js')))
   check('der Geo-Ursprung wandert zum Spieler (32-Bit-Rundung weit vom Ursprung)',
-    /recenter\(lat, lon, altitude/.test(src('../client/core/GeoTransformer.js')) && /const RECENTER_M = 2000/.test(main) && /geo\.onOriginChange\(/.test(main) && /ajna:origin-changed/.test(main))
+    /recenter\(lat, lon, altitude/.test(src('../client/core/GeoTransformer.js')) && /const RECENTER_M = 2000/.test(main) && /_lastRecenterAt = -Infinity/.test(main) && /geo\.onOriginChange\(/.test(main) && /ajna:origin-changed/.test(main))
   check('Ecken und Relativvektor sind bewegungsabhängig geglättet', /_smoothCorners\(key, m\.corners\)/.test(aruco) && /_smoothRel\(best\.key/.test(aruco) && /cornerNoisePx: 1\.5, relNoiseM: 0\.0015/.test(aruco))
   check('die Rückkamera ist wählbar: Einstellung, Stream-Wechsel, Rückfall auf die Vorgabe',
     /deviceId: \{ exact: id \}/.test(pass) && /async switchCamera\(\)/.test(pass) && /data-field="ar-camera"/.test(shell) && /ajna:ar-camera/.test(main))
