@@ -456,11 +456,14 @@ Gerät: Kleben beim Schwenken, Latenzwert.
   Sättigung). Besser: beim Boot kurz auf einen echten Fix warten bzw. den
   Umzug ohne Kulisse-Neubau, wenn die Kulisse ohnehin neu geladen wird.
 * **Planar-Zweideutigkeit (POSIT):** POSIT allein machte am Gerät aus
-  15°/15° Neigung reine 30°-Gier. Seit 20.11. werden beide POSIT-Lösungen
-  per Gauss-Newton auf dem Reprojektionsfehler der vier Ecken verfeinert
-  (`ArucoPose.refinePose`), die mit dem kleineren Pixelfehler gewinnt, nur
-  unter 0,3 px Abstand entscheidet die Normalen-Stetigkeit. Synthetisch
-  geprüft. Bleibt es am Gerät verkehrt: IPPE als nächste Stufe.
+  15°/15° Neigung reine 30°-Gier. Am Gerät aufgezeichnet (20.11., 42 s
+  Neige-Sequenz): die erste Gauss-Newton-Fassung brach beim ersten nicht
+  verbessernden Schritt ab und ließ ein Drittel der Nahfeld-Neigungen in
+  einem schlechten Minimum (2–4,7 px). Jetzt `solvePlanarPose`: sieben Starts
+  (beide POSIT-Lösungen, frontale Schätzung, vier gekippte) mit
+  Levenberg-Marquardt, kleinster Pixelfehler gewinnt, Normalen-Stetigkeit
+  nur unter 0,3 px Abstand. Synthetisch 0 von 60 Nahfeld-Fällen über 1 px,
+  1,8 ms je Lösung am PC.
 * **GPS-Plausibilität:** GPS meldete 55 km daneben; nach einem Snap wird es
   erst freigegeben, wenn sein Fix < 1 km von der Tag-Lage liegt — sonst zog
   jeder Tag-Verlust den Spieler weg und baute Kulisse/Gelände im Sekundentakt

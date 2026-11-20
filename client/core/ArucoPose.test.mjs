@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { centerCorners, sideOf, focalFromIntrinsics, focalFromNorm, relCamFromPosit, facingNormalCam,
-  distanceM, tagOffsetLocal, geoYaw, yawOf, strideFor, refinePose, reprojectionRms, tagModel } from './ArucoPose.js'
+  distanceM, tagOffsetLocal, geoYaw, yawOf, strideFor, refinePose, reprojectionRms, tagModel, solvePlanarPose } from './ArucoPose.js'
 import { POS } from './vendor/js-aruco2/index.js'
 
 const near = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg || `${a} ≈ ${b}`)
@@ -111,4 +111,27 @@ test('refinement on an exact frontal tag stays put', () => {
   const r = refinePose(p.bestRotation, p.bestTranslation, corners, 60, 500)
   near(r.rms, 0, 1e-6)
   near(r.t[2], 500, 1e-3)
+})
+
+
+test('solvePlanarPose finds the low-error minimum on near-field tilts where plain refinement got stuck', () => {
+  const f = 219, size = 38, z0 = 160
+  let s = 11; const rnd = () => (s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31 - 0.5
+  const rot = (ax, ay) => { const cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay); return ([x, y, z]) => { const y1 = y * cx - z * sx, z1 = y * sx + z * cx; return [x * cy + z1 * sy, y1, -x * sy + z1 * cy] } }
+  const posit = new POS.Posit(size, f)
+  let bad = 0, total = 0, wrongTilt = 0
+  for (const pitch of [-25, -15, 0, 15, 25]) for (const yaw of [-20, 0, 20]) for (let trial = 0; trial < 3; trial++) {
+    const r = rot(pitch * Math.PI / 180, yaw * Math.PI / 180)
+    const corners = tagModel(size).map(p => { const [x, y, z] = r(p); return { x: f * (x + 90) / (z0 + z) + 0.6 * rnd(), y: f * (y - 30) / (z0 + z) + 0.6 * rnd() } })
+    const sol = solvePlanarPose(corners, size, f, posit)
+    total++
+    if (sol.rms > 1.0) bad++
+    // true facing normal of the synthetic tag (model −z through the rotation, z flipped)
+    const nTrue = (() => { const [x, y, z] = r([0, 0, -1]); return { x, y, z: -z } })()
+    const n = facingNormalCam(sol.R)
+    const dot = n.x * nTrue.x + n.y * nTrue.y + n.z * nTrue.z
+    if (dot < 0.9 && sol.rmsAlt != null && Math.abs(sol.rmsAlt - sol.rms) > 0.3) wrongTilt++   // clearly separable, yet wrong
+  }
+  assert.equal(bad, 0, `${bad} of ${total} above 1 px`)
+  assert.ok(wrongTilt <= 2, `${wrongTilt} clearly separable cases picked the wrong tilt`)
 })

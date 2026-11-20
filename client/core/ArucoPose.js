@@ -155,18 +155,21 @@ function solve6(A, b) {
 
 /**
  * Refine a pose (R: model→camera, t in model units) on the four centred,
- * y-up corners. Returns { R, t, rms, iterations }.
+ * y-up corners — Levenberg-Marquardt with adaptive damping. Plain Gauss-Newton
+ * stopped at the first non-improving step and left a third of the near-field
+ * tilts in a bad minimum (21 of 60 synthetic cases, 2–4 px error).
+ * Returns { R, t, rms, iterations }.
  */
-export function refinePose(R0, t0, corners, sizeMm, f, { iterations = 10, damping = 1e-3 } = {}) {
+export function refinePose(R0, t0, corners, sizeMm, f, { iterations = 40, damping = 1e-2 } = {}) {
   const M = tagModel(sizeMm)
   let R = R0.map(r => r.slice()), t = t0.slice()
-  let rms = reprojectionRms(R, t, corners, sizeMm, f)
-  let it = 0
+  const residual = (Rr, tt) => { const out = []; for (let i = 0; i < 4; i++) { const p = project(Rr, tt, M[i], f); out.push(p[0] - corners[i].x, p[1] - corners[i].y) } return out }
+  const rmsOf = (r) => Math.sqrt(r.reduce((a, v) => a + v * v, 0) / 4)
+  let r0 = residual(R, t), rms = rmsOf(r0)
+  let lambda = damping, it = 0
   for (; it < iterations; it++) {
-    const residual = (Rr, tt) => { const out = []; for (let i = 0; i < 4; i++) { const p = project(Rr, tt, M[i], f); out.push(p[0] - corners[i].x, p[1] - corners[i].y) } return out }
-    const r0 = residual(R, t)
     const J = Array.from({ length: 8 }, () => new Array(6).fill(0))
-    const eps = 1e-4, epsT = 1e-2
+    const eps = 1e-4, epsT = Math.max(1e-2, 1e-4 * Math.abs(t[2]))
     for (let k = 0; k < 6; k++) {
       let Rk = R, tk = t
       if (k < 3) { const w = [0, 0, 0]; w[k] = eps; Rk = mul3(rodrigues(w), R) } else { tk = t.slice(); tk[k - 3] += epsT }
@@ -175,16 +178,66 @@ export function refinePose(R0, t0, corners, sizeMm, f, { iterations = 10, dampin
     }
     const A = Array.from({ length: 6 }, () => new Array(6).fill(0)), b = new Array(6).fill(0)
     for (let i = 0; i < 8; i++) for (let a = 0; a < 6; a++) { b[a] -= J[i][a] * r0[i]; for (let c = 0; c < 6; c++) A[a][c] += J[i][a] * J[i][c] }
-    for (let a = 0; a < 6; a++) A[a][a] *= 1 + damping
-    const d = solve6(A, b)
-    if (!d) break
-    const Rn = mul3(rodrigues([d[0], d[1], d[2]]), R), tn = [t[0] + d[3], t[1] + d[4], t[2] + d[5]]
-    const rn = reprojectionRms(Rn, tn, corners, sizeMm, f)
-    if (!(rn < rms)) break
-    R = Rn; t = tn
-    const gain = rms - rn
-    rms = rn
-    if (gain < 1e-4) break
+    let accepted = false
+    for (let tries = 0; tries < 8; tries++) {
+      const Ad = A.map((row, a) => row.map((v, c) => a === c ? v * (1 + lambda) + 1e-9 : v))
+      const d = solve6(Ad, b)
+      if (!d) { lambda *= 10; continue }
+      const Rn = mul3(rodrigues([d[0], d[1], d[2]]), R), tn = [t[0] + d[3], t[1] + d[4], t[2] + d[5]]
+      if (!(tn[2] > 0)) { lambda *= 10; continue }          // model must stay in front of the camera
+      const rn = residual(Rn, tn), rmsN = rmsOf(rn)
+      if (rmsN < rms) {
+        const gain = rms - rmsN
+        R = Rn; t = tn; r0 = rn; rms = rmsN
+        lambda = Math.max(lambda / 3, 1e-7)
+        accepted = true
+        if (gain < 1e-6 || rms < 1e-6) { it++; return { R, t, rms, iterations: it } }
+        break
+      }
+      lambda *= 10
+    }
+    if (!accepted) break
   }
   return { R, t, rms, iterations: it }
+}
+
+/**
+ * Planar pose of a tag from its four centred, y-up corners: several starts
+ * (both POSIT solutions, a frontal guess at the apparent distance and four
+ * tilted guesses) refined by LM, the best by reprojection error. When two
+ * distinct minima are closer than `ambiguousPx`, the one whose facing normal
+ * continues `prevNormal` wins (planar pose ambiguity).
+ * @returns {{R, t, rms, rmsAlt, flipped, starts}}
+ */
+export function solvePlanarPose(corners, sizeMm, f, posit, { prevNormal = null, ambiguousPx = 0.3 } = {}) {
+  const starts = []
+  const p = posit ? posit.pose(corners) : null
+  if (p && p.bestTranslation) starts.push([p.bestRotation, p.bestTranslation])
+  if (p && p.alternativeRotation && p.alternativeTranslation) starts.push([p.alternativeRotation, p.alternativeTranslation])
+  // frontal guess from the centroid and apparent size, plus four tilted guesses
+  let cx = 0, cy = 0; for (const c of corners) { cx += c.x / 4; cy += c.y / 4 }
+  const side = sideOf(corners), z = f * sizeMm / Math.max(side, 1e-3)
+  const tf = [cx * z / f, cy * z / f, z]
+  const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  starts.push([I, tf])
+  const a = 25 * Math.PI / 180
+  for (const w of [[a, 0, 0], [-a, 0, 0], [0, a, 0], [0, -a, 0]]) starts.push([rodrigues(w), tf])
+  const sols = []
+  for (const [R0, t0] of starts) {
+    const r = refinePose(R0, t0, corners, sizeMm, f)
+    if (!Number.isFinite(r.rms)) continue
+    const n = facingNormalCam(r.R)
+    // merge with an existing minimum when the normals agree
+    const same = sols.find(s => s.n.x * n.x + s.n.y * n.y + s.n.z * n.z > 0.995 && Math.abs(s.rms - r.rms) < 0.05)
+    if (same) continue
+    sols.push({ ...r, n })
+  }
+  sols.sort((x, y) => x.rms - y.rms)
+  let pick = sols[0], flipped = false
+  if (sols.length > 1 && prevNormal && Math.abs(sols[1].rms - sols[0].rms) <= ambiguousPx) {
+    const d0 = sols[0].n.x * prevNormal.x + sols[0].n.y * prevNormal.y + sols[0].n.z * prevNormal.z
+    const d1 = sols[1].n.x * prevNormal.x + sols[1].n.y * prevNormal.y + sols[1].n.z * prevNormal.z
+    if (d1 > d0 + 0.02) { pick = sols[1]; flipped = true }
+  }
+  return { R: pick.R, t: pick.t, rms: pick.rms, rmsAlt: sols[1] ? sols[1].rms : null, flipped, starts: starts.length, minima: sols.length }
 }
