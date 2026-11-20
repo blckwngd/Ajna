@@ -381,6 +381,28 @@ export const texte = {
   'Kein Kompass — Peilen nicht möglich': 'No compass — pointing unavailable',
   'Objekt': 'Object',
 
+  // ── Marker: Anlegen per Antippen, Verankerung ──────────────────────────
+  'Unbekannter Tag': 'Unknown tag',
+  'Abbrechen': 'Cancel',
+  'Name': 'Name',
+  'Bild': 'Image',
+  'Kante (mm)': 'Edge (mm)',
+  'Tag {id}': 'Tag {id}',
+  'Neues Objekt an diesem Tag': 'New object at this tag',
+  'An „{name}“ binden': 'Bind to “{name}”',
+  'Verankerung von „{name}“ erweitern': 'Extend the anchor of “{name}”',
+  'Zum Erweitern von „{name}“ einen bekannten Tag mit ins Bild nehmen.': 'To extend “{name}”, keep one of its known tags in view.',
+  'Ignorieren': 'Ignore',
+  'Marker': 'Marker',
+  'Tag nicht mehr im Bild': 'Tag no longer in view',
+  'Keine Kameralage': 'No camera pose',
+  '„{name}“ am Tag {id} angelegt': '“{name}” created at tag {id}',
+  '„{name}“ an Tag {id} gebunden': '“{name}” bound to tag {id}',
+  'Zum Erweitern einen bekannten Tag mit ins Bild nehmen.': 'To extend, keep a known tag in view.',
+  'Tag {id} zur Verankerung von „{name}“ hinzugefügt': 'Tag {id} added to the anchor of “{name}”',
+  'Diesen Tag aus der Verankerung nehmen — die übrigen behalten ihre Lage': 'Remove this tag from the anchor — the others keep their pose',
+  'Alte Schreibweise state.marker — wird beim nächsten Ändern hier in state.anchor überführt.': 'Legacy state.marker — the next change here converts it to state.anchor.',
+
   // ── Server-Meldungen (Schlüssel = code aus der Antwort) ─────────────
   'Diese Bilder wurden nicht gefunden.': 'Those images could not be found.',
   'Diese Bilder gehören jemand anderem.': 'Those images belong to someone else.',
