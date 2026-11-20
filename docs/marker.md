@@ -482,7 +482,32 @@ Erweitern (`tagWorld · inv(objectWorld)`, `ry = −yaw°`). Beide in
 Bibliothek: `AjnaClient.addAnchorTag / removeAnchorTag / setAnchorMode`
 (schicken den **ganzen** `state` mit, PATCH ersetzt JSON-Felder), durchgereicht
 im `AjnaManager`. Beim Entfernen des letzten Tags verschwinden `anchor` und
-`marker`. Am Gerät noch nicht abgenommen.
+`marker`. Am Gerät noch nicht abgenommen — Abnahme in dieser Reihenfolge:
+
+1. **Suchmodus:** AR-Ansicht ohne verankertes Objekt im Umkreis, Marker an.
+   Ein frisches Blatt-Tag ins Bild → grauer Rahmen „ID n · antippen";
+   `arucoTracking.stats().rateHz` = 4, mit bekanntem Tag im Umkreis 15.
+2. **Neues Objekt:** grauen Tag antippen, Kante prüfen (Blattaufdruck), Name,
+   *Neues Objekt an diesem Tag*. Erwartung: Tafel liegt sofort auf dem Tag,
+   Objekt steht im Editor mit `state.anchor` (ein Tag, Identitätspose),
+   Heading = Wandnormale. Telefon dabei zwischen Tipp und Bestätigen bewusst
+   schwenken — die Lage darf sich dadurch NICHT ändern (Kameralage ist zur
+   Tippzeit eingefroren).
+3. **Binden:** ein Objekt ohne Verankerung „📌 Zum Platzieren vormerken",
+   zweiten Tag antippen → *An „…" binden*. Objekt wandert an den Tag.
+4. **Erweitern:** Objekt aus 3 vormerken, seinen Tag im Bild halten (Sperre
+   aktiv, Tafel klebt), einen weiteren Tag daneben antippen → *Verankerung
+   erweitern*. Danach den ersten Tag abdecken: die Tafel muss über den zweiten
+   Tag an derselben Stelle bleiben. Pose im Editor unter „Verankerung
+   (Marker)" plausibel (Abstand in m, `ry` ≈ Winkel zwischen den Tags).
+5. **Entfernen:** im Editor den ersten Tag entfernen, speichern — der zweite
+   trägt weiter, Tafel unverändert.
+6. **Ignorieren:** fremden Tag antippen → *Ignorieren*; Rahmen weg bis zum
+   Neuladen.
+7. **Telemetrie:** Objekt auf Mobil, Tag beobachten (`mobileAnchorWriter.writes`
+   zählt), dann im Editor am PC die Lage ändern → am Telefon
+   `mobileAnchorWriter.telemetryFresh(id)` = true, `deferred` zählt, zehn
+   Sekunden keine Schreibvorgänge, danach wieder.
 
 ## Offen
 
