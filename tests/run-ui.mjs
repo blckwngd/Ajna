@@ -4837,6 +4837,8 @@ console.log('\n── ArUco-Marker im Client')
   check('das Verfolgungsfenster überlebt eine leere Vollbildsuche', /if \(\+\+roiMisses >= 3\)/.test(worker))
   check('auch das Engine-Graubild wird im Ausschnitt verfolgt, mit eigenem Takt', /groi = nextRoi\(markers, w, h\)/.test(worker) && /engineMaxHz: 8/.test(aruco))
   check('im SLAM-Pfad kommt die Tag-Nord-Ausrichtung gefiltert und je Erkennung einmal', /_slamThetaHist\.push\(d\)/.test(main) && /at !== _slamThetaAt/.test(main))
+  check('nach einer Korrektur beziehen sich die gemerkten Residuen auf die neue Ausrichtung (kein Pendeln)',
+    /_slamThetaHist\[i\] -= step/.test(main) && /_markerYawHist\[i\] -= step/.test(main))
   // _slamOn setzt _slamThetaFirst zurück — die Deklaration muss VOR _slamOn im äußeren Scope stehen (ReferenceError am Gerät, 20.11.)
   check('die Nord-Ausrichtungs-Zustände sind vor _slamOn deklariert',
     main.indexOf('let _slamThetaFirst = true') > 0 && main.indexOf('let _slamThetaFirst = true') < main.indexOf('function _slamOn()') && main.indexOf('const _slamThetaHist = []') < main.indexOf('function _slamOn()'))

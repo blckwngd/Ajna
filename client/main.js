@@ -750,7 +750,12 @@ async function init() {
             // Grad daneben, am Gerät 75°), danach 0,35 je Erkennung: die Welt soll in
             // einer halben Sekunde stehen, nicht in fünf.
             if (_slamThetaHist.length >= 3 && Math.abs(med) > 0.5 * Math.PI / 180) {
-              _slamTheta = _lerpAngle(_slamTheta, _slamTheta + med, _slamThetaFirst ? 1 : 0.35); _slamThetaFirst = false
+              const step = med * (_slamThetaFirst ? 1 : 0.35)
+              _slamTheta = _lerpAngle(_slamTheta, _slamTheta + step, 1); _slamThetaFirst = false
+              // Die gemerkten Residuen gelten ab jetzt für die NEUE Ausrichtung —
+              // sonst wird derselbe Fehler aus dem Median mehrfach angewendet (die
+              // Welt pendelte mit der Periode des Medianfensters).
+              for (let i = 0; i < _slamThetaHist.length; i++) _slamThetaHist[i] -= step
             }
           }
         } else {
@@ -908,7 +913,9 @@ async function init() {
               if (_markerYawHist.length >= 3) {
                 if (medDeg < 2) _markerYawSettled = true
                 if (!_markerYawSettled ? medDeg > 0.5 : medDeg > 3) {
-                  _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + med, _markerYawFirst ? 1 : 0.35); _markerYawFirst = false
+                  const step = med * (_markerYawFirst ? 1 : 0.35)
+                  _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + step, 1); _markerYawFirst = false
+                  for (let i = 0; i < _markerYawHist.length; i++) _markerYawHist[i] -= step   // Residuen auf die neue Korrektur beziehen
                   if (medDeg > 3) _markerYawSettled = false
                 }
               }
