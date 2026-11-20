@@ -455,9 +455,16 @@ Gerät: Kleben beim Schwenken, Latenzwert.
   dann den Floating-Origin-Umzug samt Kulisse/Gelände-Neubau aus (5–10 s
   Sättigung). Besser: beim Boot kurz auf einen echten Fix warten bzw. den
   Umzug ohne Kulisse-Neubau, wenn die Kulisse ohnehin neu geladen wird.
-* **Planar-Zweideutigkeit (POSIT):** per Normalen-Stetigkeit aufgelöst
-  (20.11.); bleibt die Neigung noch verkehrt, ist ein PnP-Verfahren (IPPE)
-  statt POSIT die nächste Stufe.
+* **Planar-Zweideutigkeit (POSIT):** POSIT allein machte am Gerät aus
+  15°/15° Neigung reine 30°-Gier. Seit 20.11. werden beide POSIT-Lösungen
+  per Gauss-Newton auf dem Reprojektionsfehler der vier Ecken verfeinert
+  (`ArucoPose.refinePose`), die mit dem kleineren Pixelfehler gewinnt, nur
+  unter 0,3 px Abstand entscheidet die Normalen-Stetigkeit. Synthetisch
+  geprüft. Bleibt es am Gerät verkehrt: IPPE als nächste Stufe.
+* **GPS-Plausibilität:** GPS meldete 55 km daneben; nach einem Snap wird es
+  erst freigegeben, wenn sein Fix < 1 km von der Tag-Lage liegt — sonst zog
+  jeder Tag-Verlust den Spieler weg und baute Kulisse/Gelände im Sekundentakt
+  neu (die „Trägheit").
 * Schritt 2 am Gerät: SLAM-Canvas-Auslesen, Normalen-Vorzeichen, Deckung
   (siehe „Stand Schritt 2").
 * Ausschnitt-Verfolgung (`drawImage` mit Quellrechteck gegen
