@@ -4903,6 +4903,8 @@ console.log('\n── ArUco-Marker im Client')
   check('Schritt 4: Objekt und Kinder hängen an der erkannten Pose, mit Rückfall nach 400 ms',
     /new AnchorLock\(\{/.test(main) && /anchorLock\.update\(arucoTracking\.running && arucoTracking\.enabled \? arucoTracking\.detections\(\) : \[\]\)/.test(main)
     && /inv\.multiply\(tagInCamera\(B, positPose\)\)\.multiply\(cameraWorld\)/.test(src('../client/core/AnchorLock.js')) && /holdMs = 400/.test(src('../client/core/AnchorLock.js')))
+  check('Editor: Verankerungsliste mit Modus und Entfernen schreibt in das State-JSON',
+    (() => { const ed = src('../client/core/EditorUI.js'); return /id="markerAnchorFields"/.test(ed) && /id="anchorMode"/.test(ed) && /_editAnchor\(a => \{ a\.tags\.splice\(i, 1\) \}\)/.test(ed) && /delete state\.marker/.test(ed) && /import \{ anchorOf \} from '\.\/anchors\.js'/.test(ed) })())
   check('Doku und Wiki beschreiben das Anlegen per Antippen (Schritt 3)',
     src('../docs/marker.md').includes('## Stand Schritt 3') && src('../wiki/Marker.md').includes('Verankerung von „…" erweitern'))
   check('die Doku beschreibt Schritt 2',

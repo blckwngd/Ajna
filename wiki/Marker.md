@@ -150,8 +150,10 @@ Zimmerecke klebte, kann nach dem Einrichten wieder weg.
 > keine Verankerung; es wandert an die gemessene Tag-Lage) oder — wenn gerade
 > ein bekannter Tag desselben Objekts im Bild ist und das Objekt daran hängt —
 > *Verankerung von „…" erweitern*; dann misst die App die relative Pose selbst.
-> *Ignorieren* blendet einen fremden Tag für diese Sitzung aus. Entfernen und
-> Fixiert/Mobil gehen bis zur Editor-Liste weiter über *State (JSON)*.
+> *Ignorieren* blendet einen fremden Tag für diese Sitzung aus. Im Editor
+> zeigt der Abschnitt **Verankerung (Marker)** die Liste: Modus Fixiert/Mobil
+> und **Entfernen** je Tag; das Ergebnis steht sofort im *State (JSON)* und
+> wird mit **Speichern** übernommen.
 
 ## Einschränkungen und Fallen
 

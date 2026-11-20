@@ -6,6 +6,7 @@ import { emojiOf } from './Appearance.js'
 import { t, serverFehler } from './i18n.js'
 import { klickDaneben } from './klickDaneben.js'
 import { containerConfig, parentIdOf, takeOut, deleteAsked, ContainerIndex } from './containers.js'
+import { anchorOf } from './anchors.js'
 
 const EXT_MODELS_KEY = 'ajna_allow_ext_models'
 
@@ -269,6 +270,20 @@ export class EditorUI {
                 <button type="button" class="ed-btn" data-action="take-out" style="justify-self:start">Herausnehmen</button>
               </div>
             </div>
+            <!-- Verankerung an Markern (docs/marker.md): die Liste bearbeitet
+                 state.anchor im JSON-Feld darunter; neue Tags kommen per
+                 Antippen in der AR-Ansicht oder von Hand ins JSON. -->
+            <div id="markerAnchorFields" class="ed-anchor" hidden>
+              <div class="ed-full-label">Verankerung (Marker)</div>
+              <div class="ed-grid">
+                <label for="anchorMode">Modus</label>
+                <select id="anchorMode" name="anchorMode">
+                  <option value="fixed">Fixiert — der Spieler richtet sich nach dem Tag</option>
+                  <option value="mobile">Mobil — das Objekt folgt dem Tag</option>
+                </select>
+              </div>
+              <div data-role="anchor-tags" class="ed-anchor-tags"></div>
+            </div>
             <label for="stateJson" class="ed-full-label">State (JSON)</label>
             <textarea id="stateJson" name="stateJson" rows="4" class="ed-json" spellcheck="false"></textarea>
             <div class="ed-buttons">
@@ -315,6 +330,14 @@ export class EditorUI {
     this.anchorFields = this.editorOverlay?.querySelector('#anchorFields')   // UWB-Anker-Sektion
     this.callFields = this.editorOverlay?.querySelector('#callFields')        // Auftrag-/Call-Sektion
     this.containerFields = this.editorOverlay?.querySelector('#containerFields')   // Sammelobjekt
+    this.markerAnchorFields = this.editorOverlay?.querySelector('#markerAnchorFields')   // Marker-Verankerung
+    this.editorForm?.anchorMode?.addEventListener('change', () => this._editAnchor(a => { a.mode = this.editorForm.anchorMode.value === 'mobile' ? 'mobile' : 'fixed' }))
+    this.markerAnchorFields?.querySelector('[data-role="anchor-tags"]')?.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-remove]'); if (!btn) return
+      const i = Number(btn.dataset.remove)
+      this._editAnchor(a => { a.tags.splice(i, 1) })
+    })
+    this.editorForm?.stateJson?.addEventListener('input', () => this._renderMarkerAnchor())
     this.parentFields = this.editorOverlay?.querySelector('#parentFields')         // „Enthalten in"
     this._editingLocal = false   // relatives Kind: der Versatz wird mitgespeichert
     this._populateTypeSelect()
@@ -825,6 +848,46 @@ export class EditorUI {
     f.stateJson.value = JSON.stringify(state, null, 2)
   }
 
+  // ── Marker-Verankerung: Liste aus state.anchor, Änderungen gehen ins JSON-Feld ──
+  _stateFromJson() {
+    try { const v = this.editorForm?.stateJson?.value.trim(); const s = v ? JSON.parse(v) : {}; return (s && typeof s === 'object' && !Array.isArray(s)) ? s : null } catch { return null }
+  }
+  _renderMarkerAnchor() {
+    const box = this.markerAnchorFields, f = this.editorForm
+    if (!box || !f) return
+    const state = this._stateFromJson()
+    const a = state ? anchorOf({ state }) : null
+    box.hidden = !a
+    if (!a) return
+    if (f.anchorMode) f.anchorMode.value = a.mode === 'mobile' ? 'mobile' : 'fixed'
+    const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+    const fmt = (n) => Number.isFinite(n) ? (Math.abs(n) < 1e-9 ? '0' : String(+n.toFixed(3))) : '?'
+    const list = box.querySelector('[data-role="anchor-tags"]')
+    list.innerHTML = a.tags.map((tag, i) => {
+      const what = tag.kind === 'image' ? `${t('Bild')} ${esc((tag.image || tag.url || '').split('/').pop() || '')}` : `ArUco ${esc(tag.dict || '')} · ID ${esc(tag.id)}`
+      const p = tag.pose || {}
+      const pose = `${fmt(p.x)} / ${fmt(p.y)} / ${fmt(p.z)} m · ${fmt(p.rx)}° ${fmt(p.ry)}° ${fmt(p.rz)}°`
+      return `<div class="ed-anchor-tag" style="display:flex;gap:8px;align-items:center;padding:3px 0">
+        <span style="flex:1;min-width:0">${what} · ${esc(Math.round((tag.sizeM || 0) * 1000))} mm<br><small style="opacity:.75">${pose}</small></span>
+        <button type="button" class="ed-btn" data-remove="${i}" title="${esc(t('Diesen Tag aus der Verankerung nehmen — die übrigen behalten ihre Lage'))}">${esc(t('Entfernen'))}</button>
+      </div>`
+    }).join('') + (a.legacy ? `<small style="opacity:.75">${esc(t('Alte Schreibweise state.marker — wird beim nächsten Ändern hier in state.anchor überführt.'))}</small>` : '')
+  }
+  _editAnchor(mutate) {
+    const f = this.editorForm
+    const state = this._stateFromJson()
+    if (!state) { this.setStatus(t('Zustand (JSON) ist ungültig.')); return }
+    const a = anchorOf({ state })
+    if (!a) return
+    const next = { mode: a.mode, tags: a.tags.map(tg => ({ ...tg })) }
+    mutate(next)
+    delete state.marker
+    if (next.tags.length) state.anchor = { mode: next.mode, tags: next.tags }
+    else delete state.anchor
+    f.stateJson.value = JSON.stringify(state, null, 2)
+    this._renderMarkerAnchor()
+  }
+
   // UWB-Anker-Sektion (Node-ID + mm-Lokalkoords + Netz) je nach Typ ein-/ausblenden.
   _updateAnchorSectionVisible() {
     const isAnchor = (this.typeSelect?.value || '').toLowerCase() === 'uwb_anchor'
@@ -1066,6 +1129,7 @@ export class EditorUI {
     f.rotZ.value = rad2deg(obj.rotation?.z)
     this._setModelField(typeof ap.gltf === 'string' ? ap.gltf : '')
     f.stateJson.value = JSON.stringify(obj.state || {}, null, 2)   // voller State, editierbar
+    this._renderMarkerAnchor()
     this._fillAnchorFields(obj)
     this._updateAnchorSectionVisible()
     this._fillCallFields(obj)
@@ -1102,6 +1166,7 @@ export class EditorUI {
     f.rotX.value = 0; f.rotY.value = 0; f.rotZ.value = 0
     this._setModelField('')
     f.stateJson.value = '{}'
+    this._renderMarkerAnchor()
     this._fillAnchorFields({})
     this._updateAnchorSectionVisible()
     this._fillCallFields({})

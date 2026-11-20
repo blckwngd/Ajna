@@ -234,8 +234,9 @@ Nutzdaten.
 2. **Marker-Pfad im Client** — *gebaut 10.11.*, siehe „Stand Schritt 2".
 3. **Anlegen per Antippen** — *gebaut 20.11.*, siehe „Stand Schritt 3":
    Detektor immer an, unbekannte Tags grau, Tipp → Größe → anlegen / binden /
-   erweitern; Bibliotheksmethoden für die Verankerung. Offen: Editor-Liste
-   mit Entfernen und Fixiert/Mobil, Bild hochladen.
+   erweitern; Bibliotheksmethoden für die Verankerung; Editor-Liste
+   „Verankerung (Marker)" mit Modus und Entfernen (schreibt ins State-JSON,
+   überführt `state.marker` dabei nach `state.anchor`). Offen: Bild hochladen.
 4. **Marker-relatives Rendern** — *gebaut 20.11.* (`AnchorLock.js`): Objekt
    und Sammelobjekt-Kinder mit `local` hängen an der erkannten Pose, solange
    ein Tag sichtbar ist (größter Tag zählt); Rückfall auf die Geo-Lage nach
@@ -485,8 +486,7 @@ im `AjnaManager`. Beim Entfernen des letzten Tags verschwinden `anchor` und
 
 ## Offen
 
-* **Editor-Verankerungsliste:** Tags mit Entfernen, Fixiert/Mobil-Schalter,
-  Bild-Marker hochladen. Heute nur über *State (JSON)*.
+* **Bild-Marker hochladen** im Editor; heute nur als URL im State-JSON.
 
 * **Start-Trägheit:** der Ursprung kommt vom Dummy-Fix, der echte Fix löst
   dann den Floating-Origin-Umzug samt Kulisse/Gelände-Neubau aus (5–10 s
