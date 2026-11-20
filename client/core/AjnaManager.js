@@ -167,8 +167,15 @@ export class AjnaManager {
     // genau der gemeldete Fehler. Die Ansicht bleibt dann leer, das ist die
     // gewollte Folge; über die Server-Verwaltung ist sie mit einem Griff
     // rückgängig zu machen, und `isDisconnected` sagt der Oberfläche warum.
+    // Der Standard-Server darf die anderen nicht blockieren: in der Android-App
+    // ist der gesäte Standard-Eintrag der App-Ursprung selbst (kein Server) —
+    // sein connect() warf, die Schleife darunter lief nie, und der eigentliche
+    // Server stand nach jedem Neustart auf „nicht verbunden", bis man ihn von
+    // Hand verband (20.11.). Der Fehler wird gemeldet, nicht weitergereicht.
+    let defaultError = null
     if (!this.registry?.isDisconnected(this._defaultId)) {
-      await this.defaultClient.connect()
+      try { await this.defaultClient.connect() }
+      catch (err) { defaultError = err; console.warn(`[AjnaManager] connect default "${this.defaultClient?.label}" failed:`, err?.message || err) }
     }
     for (const c of this.clients.values()) {
       if (c.id === this._defaultId) continue
@@ -181,6 +188,8 @@ export class AjnaManager {
         console.warn(`[AjnaManager] connect "${c.label}" failed:`, err?.message || err)
       )
     }
+    // Nur wenn es außer dem Standard-Server keinen gibt, ist sein Fehler der Fehler des Aufrufs.
+    if (defaultError && this.clients.size <= 1) throw defaultError
   }
 
   async disconnect() {
