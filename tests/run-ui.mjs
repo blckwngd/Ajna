@@ -4836,6 +4836,9 @@ console.log('\n── ArUco-Marker im Client')
     /yawDelta\(_qTarget\)/.test(main) && /yd\.at !== _markerYawAt/.test(main) && /_markerYawHist\.push\(yd\.delta\)/.test(main) && /Math\.abs\(med\) > 0\.5 \* Math\.PI \/ 180/.test(main) && /_qTarget\.copyFrom\(q\)/.test(main) && /\+ _arNorthRad \+ _markerYawFix, -e\.x, -e\.z, q\)/.test(main))
   check('das Verfolgungsfenster überlebt eine leere Vollbildsuche', /if \(\+\+roiMisses >= 3\)/.test(worker))
   check('im SLAM-Pfad kommt die Tag-Nord-Ausrichtung gefiltert und je Erkennung einmal', /_slamThetaHist\.push\(d\)/.test(main) && /at !== _slamThetaAt/.test(main))
+  // _slamOn setzt _slamThetaFirst zurück — die Deklaration muss VOR _slamOn im äußeren Scope stehen (ReferenceError am Gerät, 20.11.)
+  check('die Nord-Ausrichtungs-Zustände sind vor _slamOn deklariert',
+    main.indexOf('let _slamThetaFirst = true') > 0 && main.indexOf('let _slamThetaFirst = true') < main.indexOf('function _slamOn()') && main.indexOf('const _slamThetaHist = []') < main.indexOf('function _slamOn()'))
   check('die virtuelle AR-Kamera nimmt das kalibrierte Sichtfeld, sonst die Schätzung',
     /const longFov = 2 \* Math\.atan\(0\.5 \/ cal\.fn\)/.test(src('../client/core/ArFovCalibration.js')) && /if \(saved\) \{ try \{ arFov\?\.apply\(\) \} catch \{\} \}/.test(main))
   check('die Kameras schneiden erst bei 0,1 m ab — ein Tag in Armlänge bleibt sichtbar',

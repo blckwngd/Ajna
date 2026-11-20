@@ -416,6 +416,8 @@ async function init() {
   } catch {}
   const worldTracker = new WorldTracker({ scene, appCanvas: canvas, skybox: arEnv?.skybox, dpr: slamCfg.dpr })
   let _slamTheta = null, _slamOrigin = null, _slamIntrLogged = false   // Nord-Alignment + Ursprung + Diag
+  let _slamThetaFirst = true   // erste Tag-Messung der Nord-Ausrichtung: voll übernehmen (Reset in _slamOn)
+  const _slamThetaHist = []    // Residuen der Nord-Ausrichtung aus dem Tag (rad), Median gegen das Rauschen
   let markerTracking = null   // wird nach player/geo-Setup instanziiert (braucht Spieler-Position)
   let arucoTracking = null, arucoCalib = null   // ArUco-Detektor + Kalibrier-Panel, ebenfalls nach dem Setup
   let _markerYawFixRef = null                    // Diagnose: Gier-Korrektur aus dem Tag in Grad (gesetzt im Kamera-Hook)
@@ -612,8 +614,6 @@ async function init() {
     let _compassSnapAt = 0   // letzter Marker-Snap im Kompass-Pfad (GPS-Resume)
     let _snapHoldAt = 0      // letzter ArUco-Snap im SLAM-Pfad ohne gemessene Skala: 2 s halten, dann GPS
     let _slamThetaAt = 0     // zuletzt eingerechnete ArUco-Erkennung im SLAM-Pfad
-    let _slamThetaFirst = true   // erste Tag-Messung der Nord-Ausrichtung: voll übernehmen
-    const _slamThetaHist = []   // Residuen der Nord-Ausrichtung aus dem Tag (rad), Median gegen das Rauschen
     let _markerYawFix = 0    // Kompass-Pfad: Gier-Korrektur aus dem Tag (bleibt nach dem Verlust stehen — der Tag kalibriert den Kompass)
     let _markerYawAt = 0     // Zeitstempel der zuletzt eingerechneten Erkennung (je Erkennung EINMAL, sonst schwingt es)
     let _snapAppliedAt = 0   // Erkennung, deren Position zuletzt gesetzt wurde
