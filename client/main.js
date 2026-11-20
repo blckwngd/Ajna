@@ -477,7 +477,7 @@ async function init() {
     _slamTheta = null; _slamOrigin = null; _slamIntrLogged = false
     _slamThetaFirst = true; _slamThetaHist.length = 0
     if (slamCfg.translation) { const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = true }
-    worldTracker.start({ worldTracking: SLAM_ENABLED }).catch(err => {
+    worldTracker.start({ worldTracking: SLAM_ENABLED, pixelArray: !!(window.ajnaArucoCfg?.enginePixels) }).catch(err => {
       console.warn('[slam] Start fehlgeschlagen, Fallback Kompass:', err?.message || err)
       const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = false
       try { if (!_toast) _toast = new Toast(); _toast.show(t('SLAM nicht verfügbar — Kompass'), { title: 'AR' }) } catch {}

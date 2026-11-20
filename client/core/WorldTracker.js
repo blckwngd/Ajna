@@ -130,7 +130,7 @@ export class WorldTracker {
    *   Lastdiagnose und sensorlose Browser (Brave).
    * @returns {Promise<void>}
    */
-  async start({ worldTracking = true } = {}) {
+  async start({ worldTracking = true, pixelArray = false } = {}) {
     if (this._active || this._starting) return
     this._starting = true
     this.worldTracking = worldTracking   // für Konsumenten: läuft die VIO mit?
@@ -152,8 +152,11 @@ export class WorldTracker {
         XR8.GlTextureRenderer.pipelineModule(),   // Kamerabild → slam-camerafeed
         XR8.XrController.pipelineModule(),         // SLAM
       ]
-      // Graustufenbild je Frame für den ArUco-Detektor (lange Kante 640).
-      try { if (XR8.CameraPixelArray?.pipelineModule) modules.push(XR8.CameraPixelArray.pipelineModule({ luminance: true, maxDimension: 640 })) }
+      // Graustufenbild je Frame für den ArUco-Detektor (lange Kante 640) — OPT-IN:
+      // am Fairphone 5 kostete die synchrone Auslese des Moduls die Engine rund
+      // 6 fps (13 → 7), der Rückfall über captureStream der Canvas dagegen fast
+      // nichts (0,1 fps gemessen, 20.11.). Einschalten: ajnaArucoCfg.enginePixels.
+      try { if (pixelArray && XR8.CameraPixelArray?.pipelineModule) modules.push(XR8.CameraPixelArray.pipelineModule({ luminance: true, maxDimension: 640 })) }
       catch (e) { console.warn('[worldtracker] CameraPixelArray:', e?.message || e) }
       this._pixSeq = 0
       XR8.addCameraPipelineModules([

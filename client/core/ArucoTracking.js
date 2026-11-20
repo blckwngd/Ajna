@@ -47,7 +47,9 @@ export class ArucoTracking {
       cornerNoisePx: 1.5, relNoiseM: 0.0015,   // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort) — gemessen: 0,6 px / 0,2 mm
       pixelRot: 0,                             // Drehung des Engine-Graubilds gegen die Anzeige (0/90/180/270), am Gerät prüfen
       engineMaxHz: 8,                          // mit laufender Engine: Takt des Detektors (sie braucht die Kerne selbst)
+      enginePixels: false,                     // Graubild aus der Engine (CameraPixelArray) statt Canvas — kostete die Engine ~6 fps, s. WorldTracker
       stillPx: 1.5, stillMm: 1.0 }              // still(): ROHE Ecken/Vektor ruhiger als das → Telefon steht
+    try { if (localStorage.getItem('ajna.aruco.enginePixels') === '1') this.cfg.enginePixels = true } catch {}
     try { window.ajnaArucoCfg = this.cfg } catch {}
     this.enabled = false
     this.frames = new FrameSource({
