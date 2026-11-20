@@ -352,6 +352,23 @@ export class ArucoTracking {
     s.corners = out; this._smooth.set(key, s)
     return out
   }
+  // Planar pose ambiguity: POSIT offers two solutions with opposite tilt and
+  // nearly equal error for a near-frontal tag; noise picks either, so the tilt
+  // flipped between frames ("Neigen kehrt sich um"). Prefer the solution whose
+  // facing normal continues the previous one, unless its error is far worse.
+  _resolveAmbiguity(key, pose) {
+    const s = this._smooth.get(key) || {}
+    const prev = s.normal
+    let R = pose.bestRotation, t = pose.bestTranslation, err = pose.bestError, flipped = false
+    if (prev && pose.alternativeRotation && pose.alternativeTranslation) {
+      const nb = facingNormalCam(pose.bestRotation), na = facingNormalCam(pose.alternativeRotation)
+      const db = nb.x * prev.x + nb.y * prev.y + nb.z * prev.z, da = na.x * prev.x + na.y * prev.y + na.z * prev.z
+      if (da > db + 0.02 && pose.alternativeError < pose.bestError * 3 + 1) { R = pose.alternativeRotation; t = pose.alternativeTranslation; err = pose.alternativeError; flipped = true }
+    }
+    s.normal = facingNormalCam(R); this._smooth.set(key, s)
+    return { bestRotation: R, bestTranslation: t, bestError: err, flipped }
+  }
+
   _smoothRel(key, rel) {
     const s = this._smooth.get(key) || {}
     const prev = s.rel
@@ -381,8 +398,9 @@ export class ArucoTracking {
       const cand = list[0]
       seen.add(key)
       m.corners = this._smoothCorners(key, m.corners)
-      const pose = this._posit(cand.tag.sizeM * 1000, f).pose(centerCorners(m.corners, frame.width, frame.height))
+      let pose = this._posit(cand.tag.sizeM * 1000, f).pose(centerCorners(m.corners, frame.width, frame.height))
       if (!pose || !pose.bestTranslation) continue
+      pose = this._resolveAmbiguity(key, pose)
       out.push({ key, objId: cand.objId, cand, corners: m.corners, side, hamming: m.hamming,
         pose, f, fSource: source, distM: distanceM(pose.bestTranslation) })
     }

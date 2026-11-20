@@ -92,6 +92,9 @@ export class AnchorLock {
     this.maxDepth = maxDepth
     this.enabled = true
     this._locked = new Map()   // objId → { at, ids: [objId, ...childIds] }
+    this._lastM = new Map()    // objId → { pos, rot } der zuletzt gesetzten Lage (Glättung)
+    this.smoothPosM = 0.03     // kleinere Änderungen werden halb übernommen, größere sofort
+    this.smoothRotDeg = 12
   }
 
   /** Per frame with the fresh detections (ArucoTracking.detections()). */
@@ -117,7 +120,8 @@ export class AnchorLock {
     if (!go?.root) return
     const cam = (this.getCameraWorldAt && Number.isFinite(d.capturedAt) ? this.getCameraWorldAt(d.capturedAt) : null) || this.getCameraWorld()
     if (!cam) return
-    const M = objectWorldFromDetection(B, cam, d.pose, d.cand?.tag?.pose)
+    let M = objectWorldFromDetection(B, cam, d.pose, d.cand?.tag?.pose)
+    M = this._smoothMatrix(d.objId, M)
     const ids = [d.objId]
     go.transformPaused = true
     applyWorld(B, go.root, M)
@@ -126,6 +130,24 @@ export class AnchorLock {
     // sprangen die Kinder bei jeder Bewegung erratisch.
     this._placeChildren(d.objId, M, ids, 1)
     this._locked.set(d.objId, { at: now, ids })
+  }
+
+  // Motion-adaptive smoothing of the locked pose: POSIT noise of a few mm and
+  // degrees is halved, real motion passes at once.
+  _smoothMatrix(id, M) {
+    const B = this.B
+    const pos = new B.Vector3(), rot = new B.Quaternion(), scl = new B.Vector3()
+    M.decompose(scl, rot, pos)
+    const prev = this._lastM.get(id)
+    if (prev) {
+      const dp = B.Vector3.Distance(pos, prev.pos)
+      const dot = Math.min(1, Math.abs(B.Quaternion.Dot(rot, prev.rot)))
+      const dAng = 2 * Math.acos(dot) * 180 / Math.PI
+      if (dp < this.smoothPosM) B.Vector3.LerpToRef(prev.pos, pos, 0.5, pos)
+      if (dAng < this.smoothRotDeg) B.Quaternion.SlerpToRef(prev.rot, rot, 0.5, rot)
+    }
+    this._lastM.set(id, { pos: pos.clone(), rot: rot.clone() })
+    return B.Matrix.Compose(B.Vector3.One(), rot, pos)
   }
 
   _placeChildren(parentId, parentWorld, ids, depth) {
@@ -145,6 +167,7 @@ export class AnchorLock {
   _release(id) {
     const l = this._locked.get(id)
     this._locked.delete(id)
+    this._lastM.delete(id)
     for (const oid of l?.ids || []) {
       const go = this.getObject(oid)
       if (!go?.root) continue
