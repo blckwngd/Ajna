@@ -397,8 +397,20 @@ halb so viele Pixel wie mit der Hauptkamera → Kameraauswahl in den Einstellung
 je nach Blickrichtung: `slamCfg.fovScale` teilte die Engine-Intrinsics durch
 2,5 (Altlast eines anderen Geräts) → Vorgabe 1.
 
-**Offen am Gerät:** Deckung mit Engine bei fovScale 1; Reichweite mit der
-Hauptkamera (neu kalibrieren!). **Noch nicht gebaut:**
+**Das Zittern (18.–20.11., sechs Messrunden):** Ecken, Relativvektor,
+Spieler-Root, Objekt, Kamera-Lokalposition — alles still, nur Babylons
+Kamera-Weltposition sprang um 2–4 mm je Bild. Die absoluten Werte lösten es:
+`globalPos ≈ (−28 828, −15, −47 298)` — die Szene lag **47 km vom Ursprung**
+(erster GPS-Fix = Dummy-Position), und bei 47 000 m ist der kleinste
+32-Bit-Schritt 3,9 mm. Jede Matrixrundung springt in diesen Stufen. Lösung:
+**Floating Origin** (`GeoTransformer.recenter`, main.js `_maybeRecenter` ab
+2 km; Spieler-Root umgerechnet, Kulisse/Gelände/Pfade/UWB/Marker-Vorschau
+neu). Die Zitter-Diagnose (`ajnaJitter()`, `arucoTracking.jitter()`) bleibt
+als Werkzeug. Nebenbefund: in der App blockierte ein toter Standard-Server
+den Start-Connect der übrigen (AjnaManager.connect, behoben).
+
+**Offen am Gerät:** Deckung mit Engine bei fovScale 1; Stillstand nach dem
+Floating Origin; Reichweite mit größeren Tags. **Noch nicht gebaut:**
 Verfolgen im Ausschnitt (`VideoFrame.copyTo({rect})`) — erst, wenn die
 Reichweite im Feld nicht reicht.
 
