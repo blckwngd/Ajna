@@ -1,0 +1,146 @@
+// AnchorLock — while a tag of an anchored object is in view, the object (and
+// its Sammelobjekt children with a `local` offset) hangs on the DETECTED pose
+// in camera space instead of its geo position (docs/marker.md, step 4).
+//
+// Chain, all as Babylon matrices (row-vector convention: A.multiply(B) applies
+// A first, then B):
+//   objectWorld = inverse(tagInObject) · tagInCamera · cameraWorld
+// where tagInCamera comes from POSIT and tagInObject from the tag's `pose` in
+// the anchor list (identity for a single tag). No heading, no GPS, no compass
+// enters: whatever the camera sees is where the thing is drawn — the perspective
+// is the camera's own, so a "verzogene" Tafel cannot happen.
+//
+// POSIT's frames are left-handed (x right, y up, z forward/away); the scene
+// camera is right-handed (x right, y up, −z forward) and the tag frame has +z
+// out of the face. Both differ from POSIT by a z-flip: R' = F·R·F, t' = F·t.
+//
+// Takes the BABYLON namespace as a parameter so the math runs in node tests.
+
+const F = [1, 1, -1]
+
+/** POSIT pose → tag-in-camera matrix (metres, scene camera frame). */
+export function tagInCamera(B, pose) {
+  const R = pose.bestRotation, t = pose.bestTranslation
+  // M[i][j] = R'[j][i] (transpose for row vectors); R'[j][i] = F[j]·R[j][i]·F[i]
+  const e = (j, i) => F[j] * R[j][i] * F[i]
+  return B.Matrix.FromValues(
+    e(0, 0), e(1, 0), e(2, 0), 0,
+    e(0, 1), e(1, 1), e(2, 1), 0,
+    e(0, 2), e(1, 2), e(2, 2), 0,
+    t[0] / 1000, t[1] / 1000, -t[2] / 1000, 1,
+  )
+}
+
+/** Tag pose in the object frame ({x,y,z} m, {rx,ry,rz} deg) → matrix, same
+ *  convention as the placeholder planes (rotation.set(rx, −ry, rz)). */
+export function tagInObject(B, pose) {
+  const p = pose || {}
+  const d = Math.PI / 180
+  const q = B.Quaternion.RotationYawPitchRoll(-(p.ry || 0) * d, (p.rx || 0) * d, (p.rz || 0) * d)
+  return B.Matrix.Compose(B.Vector3.One(), q, new B.Vector3(p.x || 0, p.y || 0, p.z || 0))
+}
+
+/** World matrix of the anchored object from one detection. */
+export function objectWorldFromDetection(B, cameraWorld, positPose, tagPose) {
+  const inv = tagInObject(B, tagPose).invert()
+  return inv.multiply(tagInCamera(B, positPose)).multiply(cameraWorld)
+}
+
+/** World matrix of a child with `local = {east, north, up, heading}` in its parent's frame
+ *  (parent-local: +x right/east, +y up, +z facing/north). */
+export function childWorldFromLocal(B, parentWorld, local) {
+  const d = Math.PI / 180
+  const q = B.Quaternion.RotationYawPitchRoll(-(Number(local?.heading) || 0) * d, 0, 0)
+  const m = B.Matrix.Compose(B.Vector3.One(), q, new B.Vector3(Number(local?.east) || 0, Number(local?.up) || 0, Number(local?.north) || 0))
+  return m.multiply(parentWorld)
+}
+
+function applyWorld(B, root, M) {
+  const pos = new B.Vector3(), rot = new B.Quaternion(), scl = new B.Vector3()
+  M.decompose(scl, rot, pos)
+  if (root.parent) {
+    // root under a parent node: express the world matrix in the parent's frame
+    const local = M.multiply(B.Matrix.Invert(root.parent.getWorldMatrix()))
+    local.decompose(scl, rot, pos)
+  }
+  root.position.copyFrom(pos)
+  if (!root.rotationQuaternion) root.rotationQuaternion = new B.Quaternion()
+  root.rotationQuaternion.copyFrom(rot)
+}
+
+function releaseRoot(root) {
+  // back to Euler writers (smoother, server updates) — same as the gizmo detach
+  if (root.rotationQuaternion) { root.rotation.copyFrom(root.rotationQuaternion.toEulerAngles()); root.rotationQuaternion = null }
+}
+
+export class AnchorLock {
+  /**
+   * @param {{B:object, getCameraWorld:()=>object, getObject:(id:string)=>object|null,
+   *          childrenOf:(id:string)=>object[], holdMs?:number, maxDepth?:number}} o
+   */
+  constructor({ B, getCameraWorld, getObject, childrenOf, holdMs = 400, maxDepth = 3 }) {
+    this.B = B
+    this.getCameraWorld = getCameraWorld
+    this.getObject = getObject
+    this.childrenOf = childrenOf || (() => [])
+    this.holdMs = holdMs
+    this.maxDepth = maxDepth
+    this.enabled = true
+    this._locked = new Map()   // objId → { at, ids: [objId, ...childIds] }
+  }
+
+  /** Per frame with the fresh detections (ArucoTracking.detections()). */
+  update(detections, now = performance.now()) {
+    const seen = new Set()
+    if (this.enabled) {
+      const best = new Map()   // one detection per object: the largest tag
+      for (const d of detections || []) { const b = best.get(d.objId); if (!b || d.side > b.side) best.set(d.objId, d) }
+      for (const d of best.values()) { seen.add(d.objId); this._lock(d, now) }
+    }
+    for (const [id, l] of this._locked) if (!seen.has(id) && now - l.at > this.holdMs) this._release(id)
+  }
+
+  /** Is this object currently drawn at a detected pose? */
+  isLocked(id) { return this._locked.has(id) }
+
+  releaseAll() { for (const id of [...this._locked.keys()]) this._release(id) }
+
+  _lock(d, now) {
+    const B = this.B
+    const go = this.getObject(d.objId)
+    if (!go?.root) return
+    const cam = this.getCameraWorld()
+    if (!cam) return
+    const M = objectWorldFromDetection(B, cam, d.pose, d.cand?.tag?.pose)
+    const ids = [d.objId]
+    go.transformPaused = true
+    applyWorld(B, go.root, M)
+    this._placeChildren(d.objId, go.root.getWorldMatrix(), ids, 1)
+    this._locked.set(d.objId, { at: now, ids })
+  }
+
+  _placeChildren(parentId, parentWorld, ids, depth) {
+    if (depth > this.maxDepth) return
+    for (const c of this.childrenOf(parentId) || []) {
+      if (!c?.local || !Number.isFinite(Number(c.local.east)) || !Number.isFinite(Number(c.local.north))) continue
+      const cgo = this.getObject(c.id)
+      if (!cgo?.root) continue
+      cgo.transformPaused = true
+      const M = childWorldFromLocal(this.B, parentWorld, c.local)
+      applyWorld(this.B, cgo.root, M)
+      ids.push(c.id)
+      this._placeChildren(c.id, cgo.root.getWorldMatrix(), ids, depth + 1)
+    }
+  }
+
+  _release(id) {
+    const l = this._locked.get(id)
+    this._locked.delete(id)
+    for (const oid of l?.ids || []) {
+      const go = this.getObject(oid)
+      if (!go?.root) continue
+      go.transformPaused = false
+      releaseRoot(go.root)
+    }
+  }
+}

@@ -92,11 +92,12 @@ Siehe [Objektmodell → Sammelobjekte](Objektmodell.md#sammelobjekte--ein-objekt
 Der Träger darf unsichtbar sein; eine Konstellation steht für einen Ausschnitt
 der Welt wie „Wohnzimmer", „Tisch", „Rack 3".
 
-> **Noch nicht gebaut:** das Rendern **relativ zum sichtbaren Tag**. Heute
-> steht das verankerte Objekt an seiner Geo-Position, und der Spieler wird am
-> Tag ausgerichtet — für den Drachen reicht das in der Praxis, das Ergebnis
-> ist dasselbe Bild. Für das Rack mit Kindern auf Zentimeter kommt der
-> Schritt noch (docs/marker.md, Schritt 4).
+> **Stand 20.11.:** Solange ein Tag im Bild ist, hängen das Objekt und seine
+> Kinder mit Versatz direkt an der erkannten Pose — Perspektive und Lage sind
+> dann die der Kamera, egal was GPS, Kompass oder Ausrichtung sagen. Verliert
+> die Kamera den Tag, fällt das Objekt nach einem Augenblick auf seine
+> Geo-Lage zurück. Mehrere gleichzeitig sichtbare Tags werden noch nicht
+> gemeinsam verrechnet, der größte zählt.
 
 ## Fall 3 · Mobile Objekte, zum Beispiel ein Roboter
 

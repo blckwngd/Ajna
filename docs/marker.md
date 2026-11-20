@@ -235,9 +235,11 @@ Nutzdaten.
 3. **Anlegen per Antippen** — Detektor immer an, unbekannte Tags grau,
    Tipp → Größe → binden / anlegen / erweitern; Bibliotheksmethoden für die
    Verankerung; Editor: Liste mit Entfernen, Bild hochladen, Fixiert/Mobil.
-4. **Marker-relatives Rendern** — Objekt und seine Sammelobjekt-Kinder im
-   Kameraraum, solange ein Tag der Verankerung sichtbar ist; mehrere
-   sichtbare Tags gemeinsam.
+4. **Marker-relatives Rendern** — *gebaut 20.11.* (`AnchorLock.js`): Objekt
+   und Sammelobjekt-Kinder mit `local` hängen an der erkannten Pose, solange
+   ein Tag sichtbar ist (größter Tag zählt); Rückfall auf die Geo-Lage nach
+   400 ms. Mehrere sichtbare Tags gemeinsam (PnP über alle Ecken) steht noch
+   aus.
 4b. **Erweitern/Scannen** — ein Ablauf ab null Tags: Relativlagen aus dem
    Abfahren mit der Kamera, Bestätigen-Dialog, Nachmessen, Entfernen,
    Warnung bei beweglichen Tags.
@@ -426,6 +428,18 @@ alles ruhig und schnell.
 größeren Tags. **Noch nicht gebaut:**
 Verfolgen im Ausschnitt (`VideoFrame.copyTo({rect})`) — erst, wenn die
 Reichweite im Feld nicht reicht.
+
+## Stand Schritt 4 (20.11.2026)
+
+`client/core/AnchorLock.js`: `objectWorld = inverse(tagInObject) · tagInCamera ·
+cameraWorld` mit Babylon-Matrizen (Zeilenvektor-Konvention). POSIT-Frames sind
+linkshändig (x rechts, y oben, z vorwärts), Szenenkamera und Tag-Rahmen
+rechtshändig — beide über einen z-Flip (`R' = F·R·F`, `t' = F·t`). Während der
+Sperre ist `transformPaused` gesetzt (wie beim Gizmo), die Kinder bekommen
+`local = {east, north, up, heading}` im Rahmen des Elternteils (+x rechts,
++y oben, +z Blick). Gegen die echte POSIT und Babylons Matrizen getestet
+(frontal, versetzt, gegiert, gedrehte Kamera, Tag-Versatz, Kinder, Halten
+und Freigeben). Am Gerät offen: Deckung ohne Verzug, Kinder am Rack.
 
 ## Offen
 

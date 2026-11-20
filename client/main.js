@@ -79,6 +79,7 @@ import { MarkerPreview } from "./core/MarkerPreview.js"
 import { MarkerTracking } from "./core/MarkerTracking.js"
 import { ArucoTracking } from "./core/ArucoTracking.js"
 import { ArucoCalibrationHud } from "./core/ArucoCalibrationHud.js"
+import { AnchorLock } from "./core/AnchorLock.js"
 import { ArFovCalibration } from "./core/ArFovCalibration.js"
 import { CompassCalibration } from "./core/CompassCalibration.js"
 import { HeadingStabilizer } from "./core/headingStabilizer.js"
@@ -2172,6 +2173,20 @@ async function init() {
   })
   // Aus den Einstellungen: Blatt zeigen, Brennweite übernehmen (nur in der AR-Ansicht).
   window.addEventListener('ajna:aruco-calibrate', () => { if (_debugCam?.activeMode === 'player' && !arucoCalib.active) arucoCalib.start() })
+  // Schritt 4 (docs/marker.md): solange ein Tag im Bild ist, hängen das Objekt
+  // und seine Sammelobjekt-Kinder an der ERKANNTEN Pose im Kameraraum — die
+  // Perspektive ist dann die der Kamera, Heading und GPS gehen nicht mehr ein.
+  // Nach 400 ms ohne Sichtung fällt das Objekt auf seine Geo-Lage zurück.
+  const anchorLock = new AnchorLock({
+    B: BABYLON,
+    getCameraWorld: () => { if (!_playerCam) return null; _playerCam.getViewMatrix(); return _playerCam.getWorldMatrix() },
+    getObject: (id) => objectMap.get(id) || null,
+    childrenOf: (id) => { try { return ajnaManager.childrenOf?.(id) || [] } catch { return [] } },
+  })
+  window.anchorLock = anchorLock   // Konsole: anchorLock.enabled = false zum Vergleich
+  scene.onBeforeRenderObservable.add(() => {
+    anchorLock.update(arucoTracking.running && arucoTracking.enabled ? arucoTracking.detections() : [])
+  })
   arucoTracking.getYawFix = () => (typeof _markerYawFixRef === 'function' ? _markerYawFixRef() : null)   // Diagnose in stats()
 
   // ── Distanz-basierter Perf-Pass („LOD light") ────────────────────────────
