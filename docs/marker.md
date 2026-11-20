@@ -409,8 +409,21 @@ neu). Die Zitter-Diagnose (`ajnaJitter()`, `arucoTracking.jitter()`) bleibt
 als Werkzeug. Nebenbefund: in der App blockierte ein toter Standard-Server
 den Start-Connect der übrigen (AjnaManager.connect, behoben).
 
-**Offen am Gerät:** Deckung mit Engine bei fovScale 1; Stillstand nach dem
-Floating Origin; Reichweite mit größeren Tags. **Noch nicht gebaut:**
+**Engine-Modus am Gerät (20.11., per `tools/phone-cdp.mjs` in der App
+gemessen):** Deckung mit fovScale 1 passt; die Engine selbst läuft am
+Fairphone 5 mit 13–14 fps (frisch) bzw. 7–8 fps (warm/mit CameraPixelArray).
+Isoliert: Detektor aus 7,4 fps, Canvas-Rückfall 7,3, Engine-Graubild 6,7 —
+der ArUco-Detektor kostet < 1 fps, das `CameraPixelArray`-Modul (synchrone
+Auslese je Engine-Bild) rund 6 fps → Modul nur opt-in
+(`ajnaArucoCfg.enginePixels`), Vorgabe captureStream. Dieser Engine-Build
+legt das Graubild unter `processGpuResult.camerapixelarray` ab. Nord-
+Korrektur aus dem Tag: erste Messung voll, dann 0,35 je Erkennung, Residuen
+nach jeder Korrektur umbezogen (sonst pendelt die Welt mit dem Medianfenster).
+Entscheidung des Betreibers: vorerst ohne SLAM („ArUco-Tags"), dort läuft
+alles ruhig und schnell.
+
+**Offen am Gerät:** Pendeln mit SLAM nach dem Residuen-Fix; Reichweite mit
+größeren Tags. **Noch nicht gebaut:**
 Verfolgen im Ausschnitt (`VideoFrame.copyTo({rect})`) — erst, wenn die
 Reichweite im Feld nicht reicht.
 
