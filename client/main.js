@@ -618,7 +618,8 @@ async function init() {
     let _markerYawSettled = false   // eingeschwungen → Korrektur steht, bis der Median 3° übersteigt
     // Zitter-Diagnose je Bild: Spielerposition (mm) und Blickrichtung (°) — window.ajnaJitter()
     const _jit = { posMm: [], yawDeg: [], objMm: [], camMm: [], rootDeg: [], camLocalMm: [], last: null, lastObj: null, lastCam: null, lastRoot: null, lastCamLocal: null, lastOrigin: null, originShifts: 0,
-      renderRootMm: [], hookVsRenderMm: [], renderCamMm: [], lastRenderRoot: null, lastRenderCam: null, hookRoot: null }
+      renderRootMm: [], hookVsRenderMm: [], renderCamMm: [], lastRenderRoot: null, lastRenderCam: null, hookRoot: null,
+      calcMm: [], viewMm: [], fovDeg: [], lastCalc: null, lastView: null, activeIsPlayer: null, projKey: null, projChanges: 0 }
     // Render-Zeitpunkt: schreibt jemand den Root ZWISCHEN Kamera-Hook und Render,
     // sieht man es hier (hookVsRender), und renderCam ist, was wirklich gezeichnet wird.
     scene.onAfterRenderObservable.add(() => {
@@ -628,6 +629,21 @@ async function init() {
         if (_jit.lastRenderRoot) { _jit.renderRootMm.push(Math.hypot(rp.x - _jit.lastRenderRoot.x, rp.y - _jit.lastRenderRoot.y, rp.z - _jit.lastRenderRoot.z) * 1000); if (_jit.renderRootMm.length > 120) _jit.renderRootMm.shift() }
         _jit.lastRenderRoot = { x: rp.x, y: rp.y, z: rp.z }
         if (cp) { if (_jit.lastRenderCam) { _jit.renderCamMm.push(Math.hypot(cp.x - _jit.lastRenderCam.x, cp.y - _jit.lastRenderCam.y, cp.z - _jit.lastRenderCam.z) * 1000); if (_jit.renderCamMm.length > 120) _jit.renderCamMm.shift() } _jit.lastRenderCam = { x: cp.x, y: cp.y, z: cp.z } }
+        // Gegenrechnung: Welt = Root-Weltmatrix × lokale Kameraposition; dazu die
+        // Translation der Kamera-Weltmatrix, das Sichtfeld, die Projektion und wer rendert.
+        if (_playerCam) {
+          const calc = BABYLON.Vector3.TransformCoordinates(_playerCam.position, player.root.getWorldMatrix())
+          if (_jit.lastCalc) { _jit.calcMm.push(BABYLON.Vector3.Distance(calc, _jit.lastCalc) * 1000); if (_jit.calcMm.length > 120) _jit.calcMm.shift() }
+          _jit.lastCalc = calc
+          const vt = _playerCam.getWorldMatrix().getTranslation()
+          if (_jit.lastView) { _jit.viewMm.push(BABYLON.Vector3.Distance(vt, _jit.lastView) * 1000); if (_jit.viewMm.length > 120) _jit.viewMm.shift() }
+          _jit.lastView = vt.clone()
+          _jit.fovDeg.push(+(_playerCam.fov * 180 / Math.PI).toFixed(3)); if (_jit.fovDeg.length > 120) _jit.fovDeg.shift()
+          _jit.activeIsPlayer = scene.activeCamera === _playerCam
+          const pm = _playerCam.getProjectionMatrix().m, pk = `${pm[0].toFixed(5)}|${pm[5].toFixed(5)}|${pm[8].toFixed(5)}|${pm[9].toFixed(5)}`
+          if (_jit.projKey && pk !== _jit.projKey) _jit.projChanges++
+          _jit.projKey = pk
+        }
       } catch {}
     })
     window.ajnaJitter = () => {
@@ -637,6 +653,9 @@ async function init() {
         rootDegP50: q(_jit.rootDeg, 0.5), rootDegMax: q(_jit.rootDeg, 1), camLocalMmP50: q(_jit.camLocalMm, 0.5), camLocalMmMax: q(_jit.camLocalMm, 1),
         renderRootMmP50: q(_jit.renderRootMm, 0.5), renderRootMmMax: q(_jit.renderRootMm, 1), hookVsRenderMmP50: q(_jit.hookVsRenderMm, 0.5), hookVsRenderMmMax: q(_jit.hookVsRenderMm, 1),
         renderCamMmP50: q(_jit.renderCamMm, 0.5), renderCamMmMax: q(_jit.renderCamMm, 1),
+        calcMmP50: q(_jit.calcMm, 0.5), calcMmMax: q(_jit.calcMm, 1), viewMmP50: q(_jit.viewMm, 0.5), viewMmMax: q(_jit.viewMm, 1),
+        fovDegMin: _jit.fovDeg.length ? Math.min(..._jit.fovDeg) : null, fovDegMax: _jit.fovDeg.length ? Math.max(..._jit.fovDeg) : null,
+        projChanges: _jit.projChanges, activeIsPlayer: _jit.activeIsPlayer, activeCamera: scene.activeCamera?.name || null, cameras: scene.cameras.map(c => c.name),
         rootParent: player?.root?.parent?.name || null, camParentIsRoot: _playerCam?.parent === player?.root, rootScaling: player?.root?.scaling ? [player.root.scaling.x, player.root.scaling.y, player.root.scaling.z] : null,
         camLocal: _playerCam ? { x: +_playerCam.position.x.toFixed(4), y: +_playerCam.position.y.toFixed(4), z: +_playerCam.position.z.toFixed(4) } : null,
         rootRotDeg: player?.root?.rotation ? { x: +(player.root.rotation.x * 180 / Math.PI).toFixed(3), y: +(player.root.rotation.y * 180 / Math.PI).toFixed(3), z: +(player.root.rotation.z * 180 / Math.PI).toFixed(3), quat: !!player.root.rotationQuaternion } : null,
