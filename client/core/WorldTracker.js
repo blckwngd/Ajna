@@ -171,10 +171,13 @@ export class WorldTracker {
               })
             } catch {}
           },
-          onUpdate: ({ processCpuResult }) => {
+          onUpdate: ({ processCpuResult, processGpuResult }) => {
             const r = processCpuResult && processCpuResult.reality
             if (r && r.position && r.rotation) this._reality = r
-            const px = processCpuResult && processCpuResult.camerapixelarray
+            // Dieser Engine-Build legt das Graubild unter processGpuResult ab (am
+            // Gerät nachgesehen: rows 480, cols 640, pixels Uint8Array), nicht unter
+            // processCpuResult wie dokumentiert — beide Stellen prüfen.
+            const px = (processCpuResult && processCpuResult.camerapixelarray) || (processGpuResult && processGpuResult.camerapixelarray)
             if (px && px.pixels) this._pixels = { pixels: px.pixels, rows: px.rows, cols: px.cols, rowBytes: px.rowBytes || px.cols, seq: ++this._pixSeq }
           },
         },

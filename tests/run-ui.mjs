@@ -4849,7 +4849,7 @@ console.log('\n── ArUco-Marker im Client')
   check('steht das Telefon laut Tag still, werden Blickrichtung und Position hart geglättet', /still\(\) \{/.test(aruco) && /this\._jit\.rawPx\.slice\(-3\)/.test(aruco) && /arucoStill \? Math\.min\(_headingStab\.factor\(\), 0\.03\)/.test(main) && /at !== _snapAppliedAt/.test(main) && /rp\.set\(target\.x - _camBase\.x, target\.y - _camBase\.y, target\.z - _camBase\.z\)/.test(main))
   check('Zitter-Diagnose: window.ajnaJitter() und arucoTracking.jitter()', /window\.ajnaJitter = \(\) =>/.test(main) && /jitter\(\) \{/.test(aruco))
   check('mit Engine kommt das Graubild aus deren Pipeline, nicht aus der Canvas',
-    /CameraPixelArray\.pipelineModule\(\{ luminance: true, maxDimension: 640 \}\)/.test(src('../client/core/WorldTracker.js')) && /_pumpPixels\(dicts\)/.test(aruco) && /function detectGray\(det, gray, w, h\)/.test(worker)
+    /CameraPixelArray\.pipelineModule\(\{ luminance: true, maxDimension: 640 \}\)/.test(src('../client/core/WorldTracker.js')) && /processGpuResult && processGpuResult\.camerapixelarray/.test(src('../client/core/WorldTracker.js')) && /_pumpPixels\(dicts\)/.test(aruco) && /function detectGray\(det, gray, w, h\)/.test(worker)
     && /if \(this\.tracker\?\.active && this\.tracker\.pixels\) \{ this\._stopCaptured\(\); return null \}/.test(aruco))
   check('ein Server ohne Sammelobjekt-Felder wird ohne Filter geladen, einmal gemerkt',
     /this\._lazyFilterOk = false/.test(src('../client/core/AjnaClient.js')) && /err\?\.status === 400 && this\._lazyFilterOk !== false/.test(src('../client/core/AjnaClient.js')))
