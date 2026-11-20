@@ -35,6 +35,29 @@ export class GeoTransformer {
 
   setOrigin(lat, lon, altitude) {
     this.origin = { lat, lon, altitude }
+    this.originGen = (this.originGen || 0) + 1
+  }
+
+  /**
+   * Den Ursprung verschieben — „floating origin". Babylon und WebGL rechnen in
+   * 32-Bit-Gleitkomma: 47 km vom Ursprung ist der kleinste Schritt 3,9 mm, und
+   * genau in diesen Stufen zitterten Kamera und Tafeln am Gerät (18.11.), bei
+   * stehendem Telefon. Der Ursprung kommt vom ersten GPS-Fix (oft der Dummy)
+   * und wandert sonst nie mit. Gibt den Versatz der neuen Origin im ALTEN
+   * lokalen Rahmen zurück (alte lokale Koordinaten − delta = neue).
+   * @returns {BABYLON.Vector3} delta
+   */
+  recenter(lat, lon, altitude = this.origin?.altitude ?? 0) {
+    const delta = this.origin ? this.toLocal(lat, lon, altitude) : BABYLON.Vector3.Zero()
+    this.setOrigin(lat, lon, altitude)
+    for (const fn of (this._originListeners || [])) { try { fn(delta, this.origin) } catch (e) { console.warn('[geo] origin listener:', e?.message || e) } }
+    return delta
+  }
+
+  /** Listener für recenter(): (deltaAltLokal, neueOrigin) → void. Gibt eine Abmelde-Funktion zurück. */
+  onOriginChange(fn) {
+    (this._originListeners ||= []).push(fn)
+    return () => { this._originListeners = (this._originListeners || []).filter(f => f !== fn) }
   }
 
   _signX() { return this.invertEastWest   ? -1 : 1 }

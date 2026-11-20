@@ -2009,6 +2009,35 @@ async function init() {
   // gelieferten Objekt-Liste. PositionSmoother hält die Bewegung flüssig.
   _spawnFunken = new SpawnFunken(scene, geo)
 
+  // ── Floating origin ──────────────────────────────────────────────────────
+  // Steht der Spieler weiter als RECENTER_M vom lokalen Ursprung, wandert der
+  // Ursprung zu ihm. Objekte rechnen ihre lokale Lage ohnehin je Bild aus
+  // lat/lon; nur, was fest in lokalen Metern gebaut ist (Spieler-Root bei
+  // pausiertem GPS, Kulisse, Gelände, Pfade, UWB-Anker, Marker-Vorschau), wird
+  // hier nachgezogen. Grund: 32-Bit-Rundung — s. GeoTransformer.recenter.
+  const RECENTER_M = 2000
+  let _recentering = false
+  const _maybeRecenter = () => {
+    if (_recentering || !geo.origin || !player?.root) return
+    const p = player.root.position
+    if (Math.hypot(p.x, p.z) < RECENTER_M) return
+    const w = geo.toWorld(p.x, 0, p.z)
+    if (!Number.isFinite(w.lat) || !Number.isFinite(w.lon)) return
+    _recentering = true
+    try {
+      const delta = geo.recenter(w.lat, w.lon)
+      console.log(`[geo] Ursprung verschoben um ${Math.hypot(delta.x, delta.z).toFixed(0)} m → ${w.lat.toFixed(5)}, ${w.lon.toFixed(5)}`)
+    } finally { _recentering = false }
+  }
+  setInterval(_maybeRecenter, 2000)
+  geo.onOriginChange((delta, origin) => {
+    // Spieler: lokale Lage sofort umrechnen (bei pausiertem GPS schreibt sonst niemand).
+    try { player.root.position.subtractInPlace(delta) } catch {}
+    try { _playerCam && _playerCam._slamCamBase && _playerCam.position.copyFrom(_playerCam._slamCamBase) } catch {}
+    // Alles, was lokale Meter gespeichert hat, neu aufbauen.
+    try { window.dispatchEvent(new CustomEvent('ajna:origin-changed', { detail: { delta: { x: delta.x, y: delta.y, z: delta.z }, origin } })) } catch {}
+  })
+
   ajnaManager.onObjectsChanged(throttleLatest(objects => {
     syncSceneObjects(scene, world, geo, objects)
   }, 1000))
@@ -2300,6 +2329,14 @@ async function init() {
     }
   })
   _loadOSM()
+  window.addEventListener('ajna:origin-changed', ev => {
+    const o = ev.detail?.origin; if (!o) return
+    _loadOSM(o.lat, o.lon, { force: true })
+    try { terrain.load(o.lat, o.lon) } catch {}
+    try { pathOverlay?.update(ajnaManager.getObjectList()) } catch {}
+    try { uwbAnchors?.refresh?.({ neuAufbauen: true }) } catch {}
+    try { _refreshMarkers?.() } catch {}
+  })
   ajnaManager.onAuthChanged(user => {
     if (user && !osmContext.isLoaded) _loadOSM(osmContext.center?.lat, osmContext.center?.lon)
   })
