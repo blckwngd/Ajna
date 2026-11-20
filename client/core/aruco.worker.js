@@ -96,6 +96,7 @@ async function loop(gen, dicts) {
     const now = performance.now()
     if (now - lastAt < 1000 / cfg.maxHz) { frame.close(); continue }   // pace: battery, not budget
     lastAt = now
+    const atEpoch = performance.timeOrigin + now   // Aufnahmezeit (Uhr des Hauptthreads ≠ Worker-Uhr → Epoche)
     try {
       const srcW = frame.displayWidth || frame.codedWidth, srcH = frame.displayHeight || frame.codedHeight
       const scale = cfg.longEdge / Math.max(srcW, srcH)
@@ -138,7 +139,7 @@ async function loop(gen, dicts) {
       else if (!roi) { roiMisses = 0 }
       const markers = found.map(m => ({ dict: m.dict, id: m.id, corners: m.corners, hamming: m.hamming }))
       self.postMessage({ type: 'result', markers, width: w, height: h, srcW, srcH, roi: ox !== 0 || oy !== 0 || pw !== w, pxScale: rs / scale,
-        grabMs: t1 - t0, detMs: t2 - t1, procPx: pw * ph })
+        grabMs: t1 - t0, detMs: t2 - t1, procPx: pw * ph, atEpoch })
     } catch (e) {
       try { frame && frame.close() } catch {}
       roi = null
@@ -190,7 +191,7 @@ self.onmessage = (e) => {
       markers = run({ width: m.width, height: m.height, data }, dicts)
     }
     self.postMessage({ type: 'result', seq: m.seq, markers, width: m.width, height: m.height, srcW: m.srcW, srcH: m.srcH,
-      kind: m.kind, grabMs: m.grabMs, detMs: performance.now() - t0, roi: usedRoi, pxScale: 1, procPx })
+      kind: m.kind, grabMs: m.grabMs, detMs: performance.now() - t0, roi: usedRoi, pxScale: 1, procPx, mainAt: m.mainAt })
   } else if (m.type === 'stop') {
     loopGen++
     try { reader && reader.cancel() } catch {}

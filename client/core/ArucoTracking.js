@@ -47,6 +47,7 @@ export class ArucoTracking {
       cornerNoisePx: 1.5, relNoiseM: 0.0015,   // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort) — gemessen: 0,6 px / 0,2 mm
       pixelRot: 0,                             // Drehung des Engine-Graubilds gegen die Anzeige (0/90/180/270), am Gerät prüfen
       engineMaxHz: 8,                          // mit laufender Engine: Takt des Detektors (sie braucht die Kerne selbst)
+      cameraLatencyMs: 40,                     // Kamerabild ist älter als sein Abholen: Aufnahmezeit = Abholen − das hier
       enginePixels: false,                     // Graubild aus der Engine (CameraPixelArray) statt Canvas — kostete die Engine ~6 fps, s. WorldTracker
       stillPx: 1.5, stillMm: 1.0 }              // still(): ROHE Ecken/Vektor ruhiger als das → Telefon steht
     try { if (localStorage.getItem('ajna.aruco.enginePixels') === '1') this.cfg.enginePixels = true } catch {}
@@ -246,7 +247,7 @@ export class ArucoTracking {
     this._grabKind = frame.kind
     const buffer = frame.img.data.buffer
     this._worker.postMessage({ type: 'detect', seq: this._frameNo, buffer, width: frame.width, height: frame.height,
-      srcW: frame.srcW, srcH: frame.srcH, kind: frame.kind, grabMs: frame.grabMs, dicts }, [buffer])
+      srcW: frame.srcW, srcH: frame.srcH, kind: frame.kind, grabMs: frame.grabMs, dicts, mainAt: performance.now() }, [buffer])
   }
 
   // Engine pixel path: hand the latest luminance frame to the worker, paced by maxHz.
@@ -265,7 +266,7 @@ export class ArucoTracking {
     this._pending++
     this._grabKind = 'pixels'
     this._worker.postMessage({ type: 'detect', gray: true, seq: this._frameNo, buffer: data.buffer, width: cols, height: rows,
-      srcW: cols, srcH: rows, kind: 'pixels', grabMs: performance.now() - t0, dicts }, [data.buffer])
+      srcW: cols, srcH: rows, kind: 'pixels', grabMs: performance.now() - t0, dicts, mainAt: now }, [data.buffer])
   }
 
   // Engine pixel frame → display orientation (cfg.pixelRot), corners and size.
@@ -296,7 +297,11 @@ export class ArucoTracking {
       try { this._calib.onUpdate?.(this.calibrationStatus()) } catch {}
     }
     const detections = this.enabled ? this._match(markers, frame) : []
-    this._last = { at: performance.now(), frame, detections, snap: this._snapFrom(detections) }
+    // Aufnahmezeit auf der Uhr des Hauptthreads: Worker-Epoche umgerechnet,
+    // minus Kameralatenz; im Hauptthread-Grab die eigene Abholzeit.
+    const capturedAt = m.atEpoch ? (m.atEpoch - performance.timeOrigin - this.cfg.cameraLatencyMs) : (m.mainAt || performance.now())
+    for (const d of detections) d.capturedAt = capturedAt
+    this._last = { at: performance.now(), capturedAt, frame, detections, snap: this._snapFrom(detections) }
     if (this.cfg.overlay) this._draw()
   }
 
@@ -386,6 +391,9 @@ export class ArucoTracking {
   }
 
   _snapFrom(detections) {
+    // Mobile Tags (Roboter, Wagen) sind keine Referenz für den Spieler — sie
+    // folgen dem Objekt, nicht umgekehrt (docs/marker.md, Fixiert/Mobil).
+    detections = (detections || []).filter(d => d.cand?.mode !== 'mobile')
     if (!this.cfg.snap || !detections.length) return null
     const best = detections.reduce((a, b) => (b.side > a.side ? b : a))
     const B = (typeof window !== 'undefined' && window.BABYLON) || null
@@ -432,7 +440,9 @@ export class ArucoTracking {
     if (!l || !l.detections?.length || performance.now() - l.at > SNAP_MAX_AGE_MS) return null
     const B = (typeof window !== 'undefined' && window.BABYLON) || null
     if (!B || !q) return null
-    const best = l.detections.reduce((a, b) => (b.side > a.side ? b : a))
+    const fixed = l.detections.filter(d => d.cand?.mode !== 'mobile')
+    if (!fixed.length) return null
+    const best = fixed.reduce((a, b) => (b.side > a.side ? b : a))
     const n = facingNormalCam(best.pose.bestRotation)
     const m = new B.Matrix(); B.Matrix.FromQuaternionToRef(q, m)
     const nw = B.Vector3.TransformNormal(new B.Vector3(n.x, n.y, n.z), m)

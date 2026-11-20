@@ -80,6 +80,8 @@ import { MarkerTracking } from "./core/MarkerTracking.js"
 import { ArucoTracking } from "./core/ArucoTracking.js"
 import { ArucoCalibrationHud } from "./core/ArucoCalibrationHud.js"
 import { AnchorLock } from "./core/AnchorLock.js"
+import { MobileAnchorWriter } from "./core/MobileAnchorWriter.js"
+import { anchorOf } from "./core/anchors.js"
 import { ArFovCalibration } from "./core/ArFovCalibration.js"
 import { CompassCalibration } from "./core/CompassCalibration.js"
 import { HeadingStabilizer } from "./core/headingStabilizer.js"
@@ -2177,15 +2179,40 @@ async function init() {
   // und seine Sammelobjekt-Kinder an der ERKANNTEN Pose im Kameraraum — die
   // Perspektive ist dann die der Kamera, Heading und GPS gehen nicht mehr ein.
   // Nach 400 ms ohne Sichtung fällt das Objekt auf seine Geo-Lage zurück.
+  // Kameramatrizen der letzten Bilder (Zeitstempel → Matrix), damit eine
+  // Erkennung gegen die Kameralage ihrer Aufnahmezeit gesetzt werden kann.
+  const _camHist = []
+  const _recordCam = () => {
+    if (!_playerCam) return
+    _playerCam.getViewMatrix()
+    _camHist.push({ t: performance.now(), m: _playerCam.getWorldMatrix().clone() })
+    if (_camHist.length > 48) _camHist.shift()
+  }
+  const _camWorldAt = (t) => {
+    if (!_camHist.length) return null
+    let best = _camHist[_camHist.length - 1]
+    for (let i = _camHist.length - 1; i >= 0; i--) { const e = _camHist[i]; if (Math.abs(e.t - t) < Math.abs(best.t - t)) best = e; if (e.t < t) break }
+    return best.m
+  }
+  scene.onBeforeRenderObservable.add(_recordCam)   // nach dem Kamera-Hook, vor dem Zeichnen
   const anchorLock = new AnchorLock({
     B: BABYLON,
     getCameraWorld: () => { if (!_playerCam) return null; _playerCam.getViewMatrix(); return _playerCam.getWorldMatrix() },
+    getCameraWorldAt: _camWorldAt,
     getObject: (id) => objectMap.get(id) || null,
     childrenOf: (id) => { try { return ajnaManager.childrenOf?.(id) || [] } catch { return [] } },
   })
   window.anchorLock = anchorLock   // Konsole: anchorLock.enabled = false zum Vergleich
+  // Schritt 5, Grundgerüst: mobile Objekte — wer den Tag sieht, schreibt die Lage.
+  const mobileWriter = new MobileAnchorWriter({
+    geo, manager: ajnaManager, lock: anchorLock, anchorOf,
+    getObject: (id) => objectMap.get(id) || null,
+    getRecord: (id) => ajnaManager.getObjectById?.(id) || null,
+  })
+  window.mobileAnchorWriter = mobileWriter
   scene.onBeforeRenderObservable.add(() => {
     anchorLock.update(arucoTracking.running && arucoTracking.enabled ? arucoTracking.detections() : [])
+    mobileWriter.update()
   })
   arucoTracking.getYawFix = () => (typeof _markerYawFixRef === 'function' ? _markerYawFixRef() : null)   // Diagnose in stats()
 

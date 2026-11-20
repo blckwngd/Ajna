@@ -4880,6 +4880,10 @@ console.log('\n── ArUco-Marker im Client')
     /data-action="aruco-calibrate"/.test(shell) && /ajna:aruco-calibrate/.test(main) && /print\.html\?ids=0-11&amp;mm=30/.test(shell))
   check('die Bibliothek liegt als CommonJS unter core/vendor, mit Herkunft',
     /require\('\.\/cv\.cjs'\)/.test(src('../client/core/vendor/js-aruco2/aruco.cjs')) && /js-aruco2 2\.0\.0/.test(src('../client/core/vendor/js-aruco2/HERKUNFT.txt')))
+  check('die Sperre nimmt die Kameralage der Aufnahmezeit, nicht die aktuelle',
+    /getCameraWorldAt: _camWorldAt/.test(main) && /_camHist\.push\(\{ t: performance\.now\(\), m: _playerCam\.getWorldMatrix\(\)\.clone\(\) \}\)/.test(main) && /d\.capturedAt = capturedAt/.test(aruco) && /atEpoch/.test(worker))
+  check('mobile Tags setzen den Spieler nicht, der Beobachter schreibt die Objektlage',
+    /d\.cand\?\.mode !== 'mobile'/.test(aruco) && /new MobileAnchorWriter\(\{/.test(main) && /a\.mode !== 'mobile'/.test(src('../client/core/MobileAnchorWriter.js')))
   check('Schritt 4: Objekt und Kinder hängen an der erkannten Pose, mit Rückfall nach 400 ms',
     /new AnchorLock\(\{/.test(main) && /anchorLock\.update\(arucoTracking\.running && arucoTracking\.enabled \? arucoTracking\.detections\(\) : \[\]\)/.test(main)
     && /inv\.multiply\(tagInCamera\(B, positPose\)\)\.multiply\(cameraWorld\)/.test(src('../client/core/AnchorLock.js')) && /holdMs = 400/.test(src('../client/core/AnchorLock.js')))

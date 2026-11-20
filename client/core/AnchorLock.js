@@ -79,9 +79,13 @@ export class AnchorLock {
    * @param {{B:object, getCameraWorld:()=>object, getObject:(id:string)=>object|null,
    *          childrenOf:(id:string)=>object[], holdMs?:number, maxDepth?:number}} o
    */
-  constructor({ B, getCameraWorld, getObject, childrenOf, holdMs = 400, maxDepth = 3 }) {
+  constructor({ B, getCameraWorld, getCameraWorldAt, getObject, childrenOf, holdMs = 400, maxDepth = 3 }) {
     this.B = B
     this.getCameraWorld = getCameraWorld
+    // Kameralage zum AUFNAHMEZEITPUNKT der Erkennung: die Erkennung kommt 15-mal
+    // je Sekunde, die Kamera dreht 60-mal — gegen die aktuelle Kamera gesetzt,
+    // reiste das Objekt bis zur nächsten Erkennung mit und sprang dann zurück.
+    this.getCameraWorldAt = getCameraWorldAt || null
     this.getObject = getObject
     this.childrenOf = childrenOf || (() => [])
     this.holdMs = holdMs
@@ -103,6 +107,7 @@ export class AnchorLock {
 
   /** Is this object currently drawn at a detected pose? */
   isLocked(id) { return this._locked.has(id) }
+  lockedIds() { return [...this._locked.keys()] }
 
   releaseAll() { for (const id of [...this._locked.keys()]) this._release(id) }
 
@@ -110,7 +115,7 @@ export class AnchorLock {
     const B = this.B
     const go = this.getObject(d.objId)
     if (!go?.root) return
-    const cam = this.getCameraWorld()
+    const cam = (this.getCameraWorldAt && Number.isFinite(d.capturedAt) ? this.getCameraWorldAt(d.capturedAt) : null) || this.getCameraWorld()
     if (!cam) return
     const M = objectWorldFromDetection(B, cam, d.pose, d.cand?.tag?.pose)
     const ids = [d.objId]
