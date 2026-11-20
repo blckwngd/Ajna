@@ -451,6 +451,13 @@ Gerät: Kleben beim Schwenken, Latenzwert.
 
 ## Offen
 
+* **Start-Trägheit:** der Ursprung kommt vom Dummy-Fix, der echte Fix löst
+  dann den Floating-Origin-Umzug samt Kulisse/Gelände-Neubau aus (5–10 s
+  Sättigung). Besser: beim Boot kurz auf einen echten Fix warten bzw. den
+  Umzug ohne Kulisse-Neubau, wenn die Kulisse ohnehin neu geladen wird.
+* **Planar-Zweideutigkeit (POSIT):** per Normalen-Stetigkeit aufgelöst
+  (20.11.); bleibt die Neigung noch verkehrt, ist ein PnP-Verfahren (IPPE)
+  statt POSIT die nächste Stufe.
 * Schritt 2 am Gerät: SLAM-Canvas-Auslesen, Normalen-Vorzeichen, Deckung
   (siehe „Stand Schritt 2").
 * Ausschnitt-Verfolgung (`drawImage` mit Quellrechteck gegen
