@@ -204,15 +204,24 @@ Kalibrierung ohne Metermaß. Schritt 2 gebaut (10.11.): Verankerung
 `state.anchor.tags[]` (`anchors.js`, alter `state.marker` liest sich als Liste),
 Bildquelle Video/SLAM-Canvas mit Pixelbudget, ArUco-Detektor mit Snap in beiden
 Pfaden, Overlay, Zeitbudget, Kalibrier-Panel, Einstellung „Tracking: Marker" =
-Aus / ArUco / Bild + ArUco (Engine nur für SLAM und Bild-Targets).
+Aus / ArUco / Bild + ArUco (Engine nur für SLAM und Bild-Targets). Am Gerät
+abgenommen (20.11.): Detektor im Worker mit Ausschnitt-Verfolgung, Pose per
+Levenberg-Marquardt mit sieben Starts, Floating Origin gegen das Zittern,
+GPS-Plausibilität nach dem Snap, Tag-Lage über Eigenschaften und Gizmo
+(Heading führt). Schritt 4 gebaut und abgenommen (Objekt und Sammelobjekt-
+Kinder hängen an der erkannten Pose, zeitlich zur Kameralage ausgerichtet).
+Schritt 5 Grundgerüst (mobile Objekte: Beobachter schreibt, frische
+Telemetrie überstimmt ihn; `move` greift am Server). Schritt 3 gebaut
+(20.11., am Gerät noch nicht abgenommen): Detektor immer an, unbekannte Tags
+grau, Antippen → Größe → neues Objekt / an vorgemerktes Objekt binden /
+Verankerung erweitern; Bibliothek `addAnchorTag`/`removeAnchorTag`/
+`setAnchorMode`; Editor-Liste „Verankerung (Marker)".
 
-**Offen, in dieser Reihenfolge:** 2b Schritt 2 am Gerät prüfen (SLAM-Canvas-
-Auslesen, Normalen-Vorzeichen, Deckung), 3 Anlegen per Antippen (Detektor
-immer an, unbekannte Tags antippen → binden/anlegen/erweitern, keine
-ID-Vergabe am Server; Editor nur Liste, Entfernen, Bild hochladen),
-4 marker-relatives Rendern samt
-Sammelobjekt-Kindern, 4b Erweitern/Scannen der Konstellation, 5 Gyro+Flow-
-Brücke und Mobil ohne Telemetrie.
+**Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
+Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,
+Start-Trägheit (Ursprung erst vom echten Fix), SLAM-Pendeln nach dem
+Residuen-Fix nachmessen, 4b Erweitern/Scannen der Konstellation, Kamera-Agent
+(feste Kamera als Beobachter), Gyro+Flow-Brücke zwischen Markern.
 
 ### 0d · Weltchat in der Umgebung — *eigenes Paket, nicht jetzt*
 
