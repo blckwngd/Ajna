@@ -614,6 +614,7 @@ async function init() {
     const _slamThetaHist = []   // Residuen der Nord-Ausrichtung aus dem Tag (rad), Median gegen das Rauschen
     let _markerYawFix = 0    // Kompass-Pfad: Gier-Korrektur aus dem Tag (bleibt nach dem Verlust stehen — der Tag kalibriert den Kompass)
     let _markerYawAt = 0     // Zeitstempel der zuletzt eingerechneten Erkennung (je Erkennung EINMAL, sonst schwingt es)
+    let _snapAppliedAt = 0   // Erkennung, deren Position zuletzt gesetzt wurde
     const _markerYawHist = []   // letzte Residuen (rad) — der Median wirft POSIT-Rauschen und Planar-Flips raus
     let _markerYawSettled = false   // eingeschwungen → Korrektur steht, bis der Median 3° übersteigt
     // Zitter-Diagnose je Bild: Spielerposition (mm) und Blickrichtung (°) — window.ajnaJitter()
@@ -623,11 +624,13 @@ async function init() {
       calcVsGlobalMm: [], rootWorldVsPosMm: [], beforeCamMm: [], afterCamVsBeforeMm: [], lastBeforeCam: null, beforeCam: null }
     // Innerhalb des Bilds: Weltposition der Kamera direkt vor und nach dem Zeichnen.
     scene.onBeforeCameraRenderObservable.add(() => {
+      if (!window.ajnaJitterOn) return
       try { const gp = _playerCam?.globalPosition; if (gp) { if (_jit.lastBeforeCam) { _jit.beforeCamMm.push(BABYLON.Vector3.Distance(gp, _jit.lastBeforeCam) * 1000); if (_jit.beforeCamMm.length > 120) _jit.beforeCamMm.shift() } _jit.lastBeforeCam = gp.clone(); _jit.beforeCam = gp.clone() } } catch {}
     })
     // Render-Zeitpunkt: schreibt jemand den Root ZWISCHEN Kamera-Hook und Render,
     // sieht man es hier (hookVsRender), und renderCam ist, was wirklich gezeichnet wird.
     scene.onAfterRenderObservable.add(() => {
+      if (!window.ajnaJitterOn) return
       try {
         const rp = player.root.position, cp = _playerCam?.globalPosition
         if (_jit.hookRoot) { _jit.hookVsRenderMm.push(Math.hypot(rp.x - _jit.hookRoot.x, rp.y - _jit.hookRoot.y, rp.z - _jit.hookRoot.z) * 1000); if (_jit.hookVsRenderMm.length > 120) _jit.hookVsRenderMm.shift() }
@@ -657,6 +660,7 @@ async function init() {
       } catch {}
     })
     window.ajnaJitter = () => {
+      if (!window.ajnaJitterOn) { window.ajnaJitterOn = true; return 'Diagnose eingeschaltet — in zehn Sekunden erneut aufrufen.' }
       const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) }
       return { n: _jit.posMm.length, posMmP50: q(_jit.posMm, 0.5), posMmMax: q(_jit.posMm, 1), yawDegP50: q(_jit.yawDeg, 0.5), yawDegMax: q(_jit.yawDeg, 1),
         objMmP50: q(_jit.objMm, 0.5), objMmMax: q(_jit.objMm, 1), camMmP50: q(_jit.camMm, 0.5), camMmMax: q(_jit.camMm, 1), originShifts: _jit.originShifts,
@@ -676,6 +680,7 @@ async function init() {
         markerYawFixDeg: +(_markerYawFix * 180 / Math.PI).toFixed(2), settled: _markerYawSettled, still: !!arucoTracking?.still?.(), aruco: arucoTracking?.jitter?.() || null }
     }
     const _jitSample = (q) => {
+      if (!window.ajnaJitterOn) return   // Diagnose nur auf Abruf: window.ajnaJitterOn = true
       const rp = player.root.position, y = q.toEulerAngles().y
       if (_jit.last) {
         _jit.posMm.push(Math.hypot(rp.x - _jit.last.x, rp.y - _jit.last.y, rp.z - _jit.last.z) * 1000)
@@ -751,6 +756,10 @@ async function init() {
         // liegen virtueller und realer Marker DECKUNGSGLEICH — unabhängig davon,
         // woher die Rotation stammt. Geglättet gegen Detektions-Jitter.
         const target = _markerSnapTarget(q, snap)
+        if (snap.kind === 'aruco') {
+          const at = arucoTracking?._last?.at || 0
+          if (at !== _snapAppliedAt) { _snapAppliedAt = at; player.root.position.set(target.x - _camBase.x, target.y - _camBase.y, target.z - _camBase.z) }
+        }
         // Anker für die Koppelnavigation: Geo-Ziel + SLAM-Position + GEMESSENE
         // Skala dieses Frames (der Marker misst die SLAM-Einheiten!).
         if (Number.isFinite(snap.upm) && snap.upm > 0) {
@@ -764,10 +773,12 @@ async function init() {
           _markerAnchor = null
           _snapHoldAt = performance.now()
         }
-        const rp = player.root.position
-        rp.x += (target.x - _camBase.x - rp.x) * 0.2
-        rp.y += (target.y - _camBase.y - rp.y) * 0.2
-        rp.z += (target.z - _camBase.z - rp.z) * 0.2
+        if (snap.kind !== 'aruco') {
+          const rp = player.root.position
+          rp.x += (target.x - _camBase.x - rp.x) * 0.2
+          rp.y += (target.y - _camBase.y - rp.y) * 0.2
+          rp.z += (target.z - _camBase.z - rp.z) * 0.2
+        }
       } else if (_markerAnchor) {
         // --- Marker-verankerte Koppelnavigation: SLAM trägt die Bewegung vom
         //     letzten Snap weiter — mit dort gemessener Skala (u/m) und Marker-θ.
@@ -892,12 +903,16 @@ async function init() {
               }
             }
           }
-          const target = _markerSnapTarget(q, msnap)
-          const rp = player.root.position
-          const k = arucoStill ? 0.05 : 0.2
-          rp.x += (target.x - _camBase.x - rp.x) * k
-          rp.y += (target.y - _camBase.y - rp.y) * k
-          rp.z += (target.z - _camBase.z - rp.z) * k
+          // Der Tag ist die Autorität: jede Erkennung setzt die Position sofort
+          // (mit der Kamerarotation dieses Moments), dazwischen bleibt sie stehen.
+          // Nachführen pro Bild ließ die Welt beim Schwenken hinterherziehen.
+          const at = arucoTracking?._last?.at || 0
+          if (msnap.kind !== 'aruco' || at !== _snapAppliedAt) {
+            _snapAppliedAt = at
+            const target = _markerSnapTarget(q, msnap)
+            const rp = player.root.position
+            rp.set(target.x - _camBase.x, target.y - _camBase.y, target.z - _camBase.z)
+          }
         } else if (_compassSnapAt && performance.now() - _compassSnapAt > 2000) {
           _compassSnapAt = 0
           const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = false
@@ -2016,11 +2031,15 @@ async function init() {
   // pausiertem GPS, Kulisse, Gelände, Pfade, UWB-Anker, Marker-Vorschau), wird
   // hier nachgezogen. Grund: 32-Bit-Rundung — s. GeoTransformer.recenter.
   const RECENTER_M = 2000
-  let _recentering = false
+  let _recentering = false, _lastRecenterAt = 0, _farChecks = 0
   const _maybeRecenter = () => {
     if (_recentering || !geo.origin || !player?.root) return
     const p = player.root.position
-    if (Math.hypot(p.x, p.z) < RECENTER_M) return
+    if (Math.hypot(p.x, p.z) < RECENTER_M) { _farChecks = 0; return }
+    // Zweimal hintereinander weit weg und höchstens alle 30 s: ein zwischen Dummy
+    // und echtem Fix pendelnder Standort darf die Kulisse nicht im Takt neu bauen.
+    if (++_farChecks < 2 || performance.now() - _lastRecenterAt < 30000) return
+    _lastRecenterAt = performance.now(); _farChecks = 0
     const w = geo.toWorld(p.x, 0, p.z)
     if (!Number.isFinite(w.lat) || !Number.isFinite(w.lon)) return
     _recentering = true

@@ -44,7 +44,7 @@ export class ArucoTracking {
     // Runtime knobs without rebuild (console): ajnaArucoCfg.maxHz = 10 …
     this.cfg = { radiusM: RADIUS_M, longEdge: 640, minSide: 20, maxHamming: 4, maxHz: 15, budgetMs: 8,
       snap: true, headingSign: 1, thetaOffsetDeg: 0, overlay: true, dict: 'ARUCO_MIP_36h12', worker: true,
-      cornerNoisePx: 2.5, relNoiseM: 0.012,    // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort)
+      cornerNoisePx: 1.5, relNoiseM: 0.0015,   // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort) — gemessen: 0,6 px / 0,2 mm
       stillPx: 1.5, stillMm: 1.0 }              // still(): ROHE Ecken/Vektor ruhiger als das → Telefon steht
     try { window.ajnaArucoCfg = this.cfg } catch {}
     this.enabled = false

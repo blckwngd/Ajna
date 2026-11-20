@@ -4843,13 +4843,13 @@ console.log('\n── ArUco-Marker im Client')
   const pass = src('../client/core/ArPassthrough.js')
   check('die Kamera wird mit 1920×1080 angefordert, damit der Ausschnitt weiter sieht', /width: \{ ideal: 1920 \}, height: \{ ideal: 1080 \}/.test(pass))
   check('die Gier-Korrektur friert nach dem Einschwingen ein (Hysterese 2°/3°)', /if \(medDeg < 2\) _markerYawSettled = true/.test(main) && /medDeg > 3/.test(main))
-  check('steht das Telefon laut Tag still, werden Blickrichtung und Position hart geglättet', /still\(\) \{/.test(aruco) && /this\._jit\.rawPx\.slice\(-3\)/.test(aruco) && /arucoStill \? Math\.min\(_headingStab\.factor\(\), 0\.03\)/.test(main) && /const k = arucoStill \? 0\.05 : 0\.2/.test(main))
+  check('steht das Telefon laut Tag still, werden Blickrichtung und Position hart geglättet', /still\(\) \{/.test(aruco) && /this\._jit\.rawPx\.slice\(-3\)/.test(aruco) && /arucoStill \? Math\.min\(_headingStab\.factor\(\), 0\.03\)/.test(main) && /at !== _snapAppliedAt/.test(main) && /rp\.set\(target\.x - _camBase\.x, target\.y - _camBase\.y, target\.z - _camBase\.z\)/.test(main))
   check('Zitter-Diagnose: window.ajnaJitter() und arucoTracking.jitter()', /window\.ajnaJitter = \(\) =>/.test(main) && /jitter\(\) \{/.test(aruco))
   check('ein toter Standard-Server blockiert beim Start nicht die übrigen Server',
     /try \{ await this\.defaultClient\.connect\(\) \}/.test(src('../client/core/AjnaManager.js')) && /if \(defaultError && this\.clients\.size <= 1\) throw defaultError/.test(src('../client/core/AjnaManager.js')))
   check('der Geo-Ursprung wandert zum Spieler (32-Bit-Rundung weit vom Ursprung)',
     /recenter\(lat, lon, altitude/.test(src('../client/core/GeoTransformer.js')) && /const RECENTER_M = 2000/.test(main) && /geo\.onOriginChange\(/.test(main) && /ajna:origin-changed/.test(main))
-  check('Ecken und Relativvektor sind bewegungsabhängig geglättet', /_smoothCorners\(key, m\.corners\)/.test(aruco) && /_smoothRel\(best\.key/.test(aruco) && /cornerNoisePx: 2\.5, relNoiseM: 0\.012/.test(aruco))
+  check('Ecken und Relativvektor sind bewegungsabhängig geglättet', /_smoothCorners\(key, m\.corners\)/.test(aruco) && /_smoothRel\(best\.key/.test(aruco) && /cornerNoisePx: 1\.5, relNoiseM: 0\.0015/.test(aruco))
   check('die Rückkamera ist wählbar: Einstellung, Stream-Wechsel, Rückfall auf die Vorgabe',
     /deviceId: \{ exact: id \}/.test(pass) && /async switchCamera\(\)/.test(pass) && /data-field="ar-camera"/.test(shell) && /ajna:ar-camera/.test(main))
   check('die SLAM-Projektion nimmt die Engine-Intrinsics unverändert (fovScale 1)', /_cfg\('slam\.fovscale', '1'\)/.test(main))
