@@ -619,7 +619,12 @@ async function init() {
     // Zitter-Diagnose je Bild: Spielerposition (mm) und Blickrichtung (°) — window.ajnaJitter()
     const _jit = { posMm: [], yawDeg: [], objMm: [], camMm: [], rootDeg: [], camLocalMm: [], last: null, lastObj: null, lastCam: null, lastRoot: null, lastCamLocal: null, lastOrigin: null, originShifts: 0,
       renderRootMm: [], hookVsRenderMm: [], renderCamMm: [], lastRenderRoot: null, lastRenderCam: null, hookRoot: null,
-      calcMm: [], viewMm: [], fovDeg: [], lastCalc: null, lastView: null, activeIsPlayer: null, projKey: null, projChanges: 0 }
+      calcMm: [], viewMm: [], fovDeg: [], lastCalc: null, lastView: null, activeIsPlayer: null, projKey: null, projChanges: 0,
+      calcVsGlobalMm: [], rootWorldVsPosMm: [], beforeCamMm: [], afterCamVsBeforeMm: [], lastBeforeCam: null, beforeCam: null }
+    // Innerhalb des Bilds: Weltposition der Kamera direkt vor und nach dem Zeichnen.
+    scene.onBeforeCameraRenderObservable.add(() => {
+      try { const gp = _playerCam?.globalPosition; if (gp) { if (_jit.lastBeforeCam) { _jit.beforeCamMm.push(BABYLON.Vector3.Distance(gp, _jit.lastBeforeCam) * 1000); if (_jit.beforeCamMm.length > 120) _jit.beforeCamMm.shift() } _jit.lastBeforeCam = gp.clone(); _jit.beforeCam = gp.clone() } } catch {}
+    })
     // Render-Zeitpunkt: schreibt jemand den Root ZWISCHEN Kamera-Hook und Render,
     // sieht man es hier (hookVsRender), und renderCam ist, was wirklich gezeichnet wird.
     scene.onAfterRenderObservable.add(() => {
@@ -635,6 +640,11 @@ async function init() {
           const calc = BABYLON.Vector3.TransformCoordinates(_playerCam.position, player.root.getWorldMatrix())
           if (_jit.lastCalc) { _jit.calcMm.push(BABYLON.Vector3.Distance(calc, _jit.lastCalc) * 1000); if (_jit.calcMm.length > 120) _jit.calcMm.shift() }
           _jit.lastCalc = calc
+          const gp = _playerCam.globalPosition
+          _jit.calcVsGlobalMm.push(BABYLON.Vector3.Distance(calc, gp) * 1000); if (_jit.calcVsGlobalMm.length > 120) _jit.calcVsGlobalMm.shift()
+          const rw = player.root.getWorldMatrix().getTranslation()
+          _jit.rootWorldVsPosMm.push(BABYLON.Vector3.Distance(rw, player.root.position) * 1000); if (_jit.rootWorldVsPosMm.length > 120) _jit.rootWorldVsPosMm.shift()
+          if (_jit.beforeCam) { _jit.afterCamVsBeforeMm.push(BABYLON.Vector3.Distance(gp, _jit.beforeCam) * 1000); if (_jit.afterCamVsBeforeMm.length > 120) _jit.afterCamVsBeforeMm.shift() }
           const vt = _playerCam.getWorldMatrix().getTranslation()
           if (_jit.lastView) { _jit.viewMm.push(BABYLON.Vector3.Distance(vt, _jit.lastView) * 1000); if (_jit.viewMm.length > 120) _jit.viewMm.shift() }
           _jit.lastView = vt.clone()
@@ -654,6 +664,10 @@ async function init() {
         renderRootMmP50: q(_jit.renderRootMm, 0.5), renderRootMmMax: q(_jit.renderRootMm, 1), hookVsRenderMmP50: q(_jit.hookVsRenderMm, 0.5), hookVsRenderMmMax: q(_jit.hookVsRenderMm, 1),
         renderCamMmP50: q(_jit.renderCamMm, 0.5), renderCamMmMax: q(_jit.renderCamMm, 1),
         calcMmP50: q(_jit.calcMm, 0.5), calcMmMax: q(_jit.calcMm, 1), viewMmP50: q(_jit.viewMm, 0.5), viewMmMax: q(_jit.viewMm, 1),
+        calcVsGlobalMmP50: q(_jit.calcVsGlobalMm, 0.5), calcVsGlobalMmMax: q(_jit.calcVsGlobalMm, 1), rootWorldVsPosMmP50: q(_jit.rootWorldVsPosMm, 0.5), rootWorldVsPosMmMax: q(_jit.rootWorldVsPosMm, 1),
+        beforeCamMmP50: q(_jit.beforeCamMm, 0.5), beforeCamMmMax: q(_jit.beforeCamMm, 1), afterCamVsBeforeMmP50: q(_jit.afterCamVsBeforeMm, 0.5), afterCamVsBeforeMmMax: q(_jit.afterCamVsBeforeMm, 1),
+        globalPos: _playerCam?.globalPosition ? [+_playerCam.globalPosition.x.toFixed(4), +_playerCam.globalPosition.y.toFixed(4), +_playerCam.globalPosition.z.toFixed(4)] : null,
+        rootPos: player?.root?.position ? [+player.root.position.x.toFixed(4), +player.root.position.y.toFixed(4), +player.root.position.z.toFixed(4)] : null,
         fovDegMin: _jit.fovDeg.length ? Math.min(..._jit.fovDeg) : null, fovDegMax: _jit.fovDeg.length ? Math.max(..._jit.fovDeg) : null,
         projChanges: _jit.projChanges, activeIsPlayer: _jit.activeIsPlayer, activeCamera: scene.activeCamera?.name || null, cameras: scene.cameras.map(c => c.name),
         rootParent: player?.root?.parent?.name || null, camParentIsRoot: _playerCam?.parent === player?.root, rootScaling: player?.root?.scaling ? [player.root.scaling.x, player.root.scaling.y, player.root.scaling.z] : null,
