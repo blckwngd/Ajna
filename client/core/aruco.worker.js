@@ -25,8 +25,9 @@ const detectors = new Map()
 let canvas = null, ctx = null
 let reader = null, loopGen = 0
 let lastAt = 0
-let roi = null, lastFull = 0   // follow window in source pixels
+let roi = null, lastFull = 0   // follow window in source pixels (stream path)
 let roiMisses = 0              // consecutive empty searches INSIDE the window
+let groi = null, glastFull = 0, groiMisses = 0   // same for the gray 'detect' path (engine pixel array)
 
 function detector(dict) {
   const key = `${dict}|${cfg.maxHamming}`
@@ -162,12 +163,37 @@ self.onmessage = (e) => {
   } else if (m.type === 'detect') {
     const t0 = performance.now()
     const data = new Uint8ClampedArray(m.buffer)
-    const markers = m.gray ? runGray(data, m.width, m.height, m.dicts || [cfg.dict]) : run({ width: m.width, height: m.height, data }, m.dicts || [cfg.dict])
+    const dicts = m.dicts || [cfg.dict]
+    let markers, usedRoi = false, procPx = m.width * m.height
+    if (m.gray) {
+      // Follow window on the gray frame: cut the rows out (cheap copy), detect
+      // there, map corners back. Measured without it: 127 ms per 640×480 frame
+      // in the worker — enough to starve the engine (13 → 6 fps).
+      const now = performance.now()
+      const w = m.width, h = m.height
+      const useRoi = !!groi && (now - glastFull < cfg.fullEveryMs) && groi.w * groi.h <= cfg.roiMaxFraction * w * h
+      if (useRoi) {
+        const { x, y, w: rw, h: rh } = groi
+        const crop = new Uint8ClampedArray(rw * rh)
+        for (let r = 0; r < rh; r++) crop.set(data.subarray((y + r) * w + x, (y + r) * w + x + rw), r * rw)
+        markers = runGray(crop, rw, rh, dicts)
+        for (const mk of markers) mk.corners = mk.corners.map(c => ({ x: c.x + x, y: c.y + y }))
+        usedRoi = true; procPx = rw * rh
+      } else {
+        markers = runGray(data, w, h, dicts)
+        glastFull = now
+      }
+      if (markers.length) { for (const mk of markers) mk.src = mk.corners; groi = nextRoi(markers, w, h); groiMisses = 0 }
+      else if (usedRoi) { if (++groiMisses >= 3) { groi = null; groiMisses = 0 } }
+      for (const mk of markers) delete mk.src
+    } else {
+      markers = run({ width: m.width, height: m.height, data }, dicts)
+    }
     self.postMessage({ type: 'result', seq: m.seq, markers, width: m.width, height: m.height, srcW: m.srcW, srcH: m.srcH,
-      kind: m.kind, grabMs: m.grabMs, detMs: performance.now() - t0, roi: false, pxScale: 1, procPx: m.width * m.height })
+      kind: m.kind, grabMs: m.grabMs, detMs: performance.now() - t0, roi: usedRoi, pxScale: 1, procPx })
   } else if (m.type === 'stop') {
     loopGen++
     try { reader && reader.cancel() } catch {}
-    reader = null; roi = null
+    reader = null; roi = null; groi = null
   }
 }

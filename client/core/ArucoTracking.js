@@ -46,6 +46,7 @@ export class ArucoTracking {
       snap: true, headingSign: 1, thetaOffsetDeg: 0, overlay: true, dict: 'ARUCO_MIP_36h12', worker: true,
       cornerNoisePx: 1.5, relNoiseM: 0.0015,   // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort) — gemessen: 0,6 px / 0,2 mm
       pixelRot: 0,                             // Drehung des Engine-Graubilds gegen die Anzeige (0/90/180/270), am Gerät prüfen
+      engineMaxHz: 8,                          // mit laufender Engine: Takt des Detektors (sie braucht die Kerne selbst)
       stillPx: 1.5, stillMm: 1.0 }              // still(): ROHE Ecken/Vektor ruhiger als das → Telefon steht
     try { window.ajnaArucoCfg = this.cfg } catch {}
     this.enabled = false
@@ -251,7 +252,7 @@ export class ArucoTracking {
     const px = this.tracker.pixels
     if (!px || px.seq === this._pixSeq || this._pending > 0) return
     const now = performance.now()
-    if (now - this._pixAt < 1000 / this.cfg.maxHz) return
+    if (now - this._pixAt < 1000 / Math.min(this.cfg.maxHz, this.cfg.engineMaxHz || this.cfg.maxHz)) return
     this._pixSeq = px.seq; this._pixAt = now
     const { rows, cols, rowBytes, pixels } = px
     const t0 = performance.now()

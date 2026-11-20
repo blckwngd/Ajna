@@ -4835,6 +4835,7 @@ console.log('\n── ArUco-Marker im Client')
   check('im Kompass-Pfad richtet der Tag auch die Blickrichtung — je Erkennung einmal, gegen das ungeglättete Ziel',
     /yawDelta\(_qTarget\)/.test(main) && /yd\.at !== _markerYawAt/.test(main) && /_markerYawHist\.push\(yd\.delta\)/.test(main) && /Math\.abs\(med\) > 0\.5 \* Math\.PI \/ 180/.test(main) && /_qTarget\.copyFrom\(q\)/.test(main) && /\+ _arNorthRad \+ _markerYawFix, -e\.x, -e\.z, q\)/.test(main))
   check('das Verfolgungsfenster überlebt eine leere Vollbildsuche', /if \(\+\+roiMisses >= 3\)/.test(worker))
+  check('auch das Engine-Graubild wird im Ausschnitt verfolgt, mit eigenem Takt', /groi = nextRoi\(markers, w, h\)/.test(worker) && /engineMaxHz: 8/.test(aruco))
   check('im SLAM-Pfad kommt die Tag-Nord-Ausrichtung gefiltert und je Erkennung einmal', /_slamThetaHist\.push\(d\)/.test(main) && /at !== _slamThetaAt/.test(main))
   // _slamOn setzt _slamThetaFirst zurück — die Deklaration muss VOR _slamOn im äußeren Scope stehen (ReferenceError am Gerät, 20.11.)
   check('die Nord-Ausrichtungs-Zustände sind vor _slamOn deklariert',
