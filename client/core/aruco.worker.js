@@ -18,7 +18,7 @@
 // care which path produced them; `pxScale` says how many processed pixels one
 // reported pixel had (for the minimum-size check).
 
-import { AR } from './vendor/js-aruco2/index.js'
+import { AR, CV } from './vendor/js-aruco2/index.js'
 
 const cfg = { dict: 'ARUCO_MIP_36h12', maxHamming: 4, longEdge: 640, maxHz: 15, fullEveryMs: 1000, roiLong: 320, roiMargin: 1.0, roiMaxFraction: 0.4 }
 const detectors = new Map()
@@ -43,6 +43,25 @@ function run(img, dicts) {
   const out = []
   for (const dict of dicts) {
     for (const m of detector(dict).detect(img)) out.push({ dict, id: m.id, corners: m.corners, hamming: m.hammingDistance })
+  }
+  return out
+}
+
+// Same pipeline as AR.Detector.detect, minus the RGBA→gray step: the engine's
+// CameraPixelArray already delivers luminance.
+function detectGray(det, gray, w, h) {
+  det.grey.width = w; det.grey.height = h; det.grey.data = gray
+  CV.adaptiveThreshold(det.grey, det.thres, 2, 7)
+  det.contours = CV.findContours(det.thres, det.binary)
+  det.candidates = det.findCandidates(det.contours, w * 0.01, 0.05, 10)
+  det.candidates = det.clockwiseCorners(det.candidates)
+  det.candidates = det.notTooNear(det.candidates, 10)
+  return det.findMarkers(det.grey, det.candidates, 49)
+}
+function runGray(gray, w, h, dicts) {
+  const out = []
+  for (const dict of dicts) {
+    for (const m of detectGray(detector(dict), gray, w, h)) out.push({ dict, id: m.id, corners: m.corners, hamming: m.hammingDistance })
   }
   return out
 }
@@ -142,8 +161,8 @@ self.onmessage = (e) => {
     if (reader) { loopGen++; loop(loopGen, m.dicts || [cfg.dict]) }
   } else if (m.type === 'detect') {
     const t0 = performance.now()
-    const img = { width: m.width, height: m.height, data: new Uint8ClampedArray(m.buffer) }
-    const markers = run(img, m.dicts || [cfg.dict])
+    const data = new Uint8ClampedArray(m.buffer)
+    const markers = m.gray ? runGray(data, m.width, m.height, m.dicts || [cfg.dict]) : run({ width: m.width, height: m.height, data }, m.dicts || [cfg.dict])
     self.postMessage({ type: 'result', seq: m.seq, markers, width: m.width, height: m.height, srcW: m.srcW, srcH: m.srcH,
       kind: m.kind, grabMs: m.grabMs, detMs: performance.now() - t0, roi: false, pxScale: 1, procPx: m.width * m.height })
   } else if (m.type === 'stop') {

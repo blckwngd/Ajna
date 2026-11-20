@@ -473,6 +473,7 @@ async function init() {
   function _slamOn() {
     if (worldTracker.active || worldTracker._starting) return
     _slamTheta = null; _slamOrigin = null; _slamIntrLogged = false
+    _slamThetaFirst = true; _slamThetaHist.length = 0
     if (slamCfg.translation) { const pg = player.getComponent(PlayerGPSComponent); if (pg) pg.paused = true }
     worldTracker.start({ worldTracking: SLAM_ENABLED }).catch(err => {
       console.warn('[slam] Start fehlgeschlagen, Fallback Kompass:', err?.message || err)
@@ -611,12 +612,14 @@ async function init() {
     let _compassSnapAt = 0   // letzter Marker-Snap im Kompass-Pfad (GPS-Resume)
     let _snapHoldAt = 0      // letzter ArUco-Snap im SLAM-Pfad ohne gemessene Skala: 2 s halten, dann GPS
     let _slamThetaAt = 0     // zuletzt eingerechnete ArUco-Erkennung im SLAM-Pfad
+    let _slamThetaFirst = true   // erste Tag-Messung der Nord-Ausrichtung: voll übernehmen
     const _slamThetaHist = []   // Residuen der Nord-Ausrichtung aus dem Tag (rad), Median gegen das Rauschen
     let _markerYawFix = 0    // Kompass-Pfad: Gier-Korrektur aus dem Tag (bleibt nach dem Verlust stehen — der Tag kalibriert den Kompass)
     let _markerYawAt = 0     // Zeitstempel der zuletzt eingerechneten Erkennung (je Erkennung EINMAL, sonst schwingt es)
     let _snapAppliedAt = 0   // Erkennung, deren Position zuletzt gesetzt wurde
     const _markerYawHist = []   // letzte Residuen (rad) — der Median wirft POSIT-Rauschen und Planar-Flips raus
     let _markerYawSettled = false   // eingeschwungen → Korrektur steht, bis der Median 3° übersteigt
+    let _markerYawFirst = true      // erste Messung voll übernehmen
     // Zitter-Diagnose je Bild: Spielerposition (mm) und Blickrichtung (°) — window.ajnaJitter()
     const _jit = { posMm: [], yawDeg: [], objMm: [], camMm: [], rootDeg: [], camLocalMm: [], last: null, lastObj: null, lastCam: null, lastRoot: null, lastCamLocal: null, lastOrigin: null, originShifts: 0,
       renderRootMm: [], hookVsRenderMm: [], renderCamMm: [], lastRenderRoot: null, lastRenderCam: null, hookRoot: null,
@@ -743,7 +746,12 @@ async function init() {
             _slamThetaHist.push(d); if (_slamThetaHist.length > 9) _slamThetaHist.shift()
             const sorted = [..._slamThetaHist].sort((a, b) => a - b)
             const med = sorted[Math.floor(sorted.length / 2)]
-            if (_slamThetaHist.length >= 3 && Math.abs(med) > 0.5 * Math.PI / 180) _slamTheta = _lerpAngle(_slamTheta, _slamTheta + med, 0.15)
+            // Erste Messung voll übernehmen (der Kompass-Startwert liegt um Dutzende
+            // Grad daneben, am Gerät 75°), danach 0,35 je Erkennung: die Welt soll in
+            // einer halben Sekunde stehen, nicht in fünf.
+            if (_slamThetaHist.length >= 3 && Math.abs(med) > 0.5 * Math.PI / 180) {
+              _slamTheta = _lerpAngle(_slamTheta, _slamTheta + med, _slamThetaFirst ? 1 : 0.35); _slamThetaFirst = false
+            }
           }
         } else {
           _slamTheta = _lerpAngle(_slamTheta, snap.theta, 0.15)
@@ -899,7 +907,10 @@ async function init() {
               const medDeg = Math.abs(med) * 180 / Math.PI
               if (_markerYawHist.length >= 3) {
                 if (medDeg < 2) _markerYawSettled = true
-                if (!_markerYawSettled ? medDeg > 0.5 : medDeg > 3) { _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + med, 0.15); if (medDeg > 3) _markerYawSettled = false }
+                if (!_markerYawSettled ? medDeg > 0.5 : medDeg > 3) {
+                  _markerYawFix = _lerpAngle(_markerYawFix, _markerYawFix + med, _markerYawFirst ? 1 : 0.35); _markerYawFirst = false
+                  if (medDeg > 3) _markerYawSettled = false
+                }
               }
             }
           }

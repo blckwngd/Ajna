@@ -68,8 +68,14 @@ export class WorldTracker {
   }
 
   get active() { return this._active }
-  /** The engine's camera canvas while running (frame source for the ArUco detector). */
+  /** The engine's camera canvas while running (fallback frame source for the ArUco detector). */
   get canvas() { return this._canvas }
+  /** Latest grayscale camera frame from the engine's own pipeline
+   *  ({ pixels: Uint8Array, rows, cols, rowBytes, seq }) — the cheap way to
+   *  feed the ArUco detector while the engine holds the camera. Reading the
+   *  WebGL canvas back instead cost the engine every frame (WebGL readback
+   *  warnings, 14 fps measured). */
+  get pixels() { return this._pixels || null }
   /** Rohe SLAM-Pose des letzten Frames (oder null). Abbildung macht der Aufrufer. */
   get reality() { return this._reality }
   get trackingStatus() { return this._reality?.trackingStatus || null }
@@ -142,9 +148,16 @@ export class WorldTracker {
       const cfg = { leftHandedAxes: false, scale: 'responsive' }
       if (!worldTracking) cfg.disableWorldTracking = true
       XR8.XrController.configure(cfg)
-      XR8.addCameraPipelineModules([
+      const modules = [
         XR8.GlTextureRenderer.pipelineModule(),   // Kamerabild → slam-camerafeed
         XR8.XrController.pipelineModule(),         // SLAM
+      ]
+      // Graustufenbild je Frame für den ArUco-Detektor (lange Kante 640).
+      try { if (XR8.CameraPixelArray?.pipelineModule) modules.push(XR8.CameraPixelArray.pipelineModule({ luminance: true, maxDimension: 640 })) }
+      catch (e) { console.warn('[worldtracker] CameraPixelArray:', e?.message || e) }
+      this._pixSeq = 0
+      XR8.addCameraPipelineModules([
+        ...modules,
         {
           name: 'ajna-worldtracker-pose',
           // Kamera-Projektion setzen → reality.intrinsics wird gültig befüllt. Erst
@@ -161,6 +174,8 @@ export class WorldTracker {
           onUpdate: ({ processCpuResult }) => {
             const r = processCpuResult && processCpuResult.reality
             if (r && r.position && r.rotation) this._reality = r
+            const px = processCpuResult && processCpuResult.camerapixelarray
+            if (px && px.pixels) this._pixels = { pixels: px.pixels, rows: px.rows, cols: px.cols, rowBytes: px.rowBytes || px.cols, seq: ++this._pixSeq }
           },
         },
       ])
@@ -185,6 +200,7 @@ export class WorldTracker {
     this.skybox?.setEnabled?.(true)
     if (this._origClear) this.scene.clearColor?.set?.(this._origClear.r, this._origClear.g, this._origClear.b, this._origClear.a)
     this._reality = null
+    this._pixels = null
     this._active = false
   }
 }

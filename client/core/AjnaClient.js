@@ -397,7 +397,20 @@ export class AjnaClient {
     // draussen (dieselbe Zeichenkette wie containers.LAZY_FILTER — hier
     // wiederholt, weil Agenten diesen Client ohne die Oberfläche laden);
     // loadChildren() holt sie, wenn der Spieler aufklappt.
-    const objects = await this.pb.collection('objects').getFullList({ requestKey: null, filter: LAZY_FILTER })
+    // Ein Server ohne die Sammelobjekt-Felder (älteres Schema) antwortet auf den
+    // Filter mit 400 — dann ohne Filter laden und es sich für diesen Client merken,
+    // sonst spammt jeder Catch-up-Poll den Fehler (in der App gegen den
+    // Produktionsserver gesehen, 20.11.).
+    let objects
+    try {
+      objects = await this.pb.collection('objects').getFullList(this._lazyFilterOk === false ? { requestKey: null } : { requestKey: null, filter: LAZY_FILTER })
+    } catch (err) {
+      if (err?.status === 400 && this._lazyFilterOk !== false) {
+        this._lazyFilterOk = false
+        console.warn(`[ajna:${this.id}] Server kennt die Sammelobjekt-Felder nicht — Abruf ohne Filter`)
+        objects = await this.pb.collection('objects').getFullList({ requestKey: null })
+      } else throw err
+    }
     this.objectMap.clear()
     for (const o of objects) {
       this._rewriteRecord(o)

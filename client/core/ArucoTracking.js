@@ -45,6 +45,7 @@ export class ArucoTracking {
     this.cfg = { radiusM: RADIUS_M, longEdge: 640, minSide: 20, maxHamming: 4, maxHz: 15, budgetMs: 8,
       snap: true, headingSign: 1, thetaOffsetDeg: 0, overlay: true, dict: 'ARUCO_MIP_36h12', worker: true,
       cornerNoisePx: 1.5, relNoiseM: 0.0015,   // unterhalb: Rauschen (langsam folgen), darüber: Bewegung (sofort) — gemessen: 0,6 px / 0,2 mm
+      pixelRot: 0,                             // Drehung des Engine-Graubilds gegen die Anzeige (0/90/180/270), am Gerät prüfen
       stillPx: 1.5, stillMm: 1.0 }              // still(): ROHE Ecken/Vektor ruhiger als das → Telefon steht
     try { window.ajnaArucoCfg = this.cfg } catch {}
     this.enabled = false
@@ -72,6 +73,8 @@ export class ArucoTracking {
     this._streamKey = null        // which track feeds the worker
     this._captured = null         // canvas.captureStream() we created, to stop later
     this._pending = 0             // grab mode: buffers in flight
+    this._pixSeq = 0              // engine pixel path: last frame handed to the worker
+    this._pixAt = 0
     this._sentCfg = ''
     this._dictsSent = ''
     this._timer = setInterval(() => this._tick(), TICK_MS)
@@ -159,8 +162,10 @@ export class ArucoTracking {
     if (c !== this._sentCfg) { w.postMessage({ type: 'config', cfg: JSON.parse(c) }); this._sentCfg = c }
   }
 
-  /** The track to detect on: passthrough camera, or the SLAM canvas via captureStream(). */
+  /** The track to detect on: passthrough camera, or the SLAM canvas via captureStream()
+   *  (only when the engine offers no pixel array — see _pumpPixels). */
   _trackSource() {
+    if (this.tracker?.active && this.tracker.pixels) { this._stopCaptured(); return null }
     if (this.tracker?.active && this.tracker.canvas) {
       const c = this.tracker.canvas
       if (!this._captured || this._captured.canvas !== c) {
@@ -217,6 +222,13 @@ export class ArucoTracking {
       if (this._last) { this._last = null; this._clearOverlay() }
       return
     }
+    // Engine läuft: ihr Graustufenbild je Frame (CameraPixelArray) statt Canvas-Readback.
+    if (this.tracker?.active && this.tracker.pixels) {
+      if (this._streamKey) this._stopStream()
+      this._mode = 'pixels'
+      this._pumpPixels(dicts)
+      return
+    }
     const canStream = this.cfg.worker && typeof MediaStreamTrackProcessor === 'function'
     if (canStream && this._ensureStream(dicts)) { this._mode = 'stream'; return }
     // Fallback: grab on the main thread, detect in the worker.
@@ -234,8 +246,38 @@ export class ArucoTracking {
       srcW: frame.srcW, srcH: frame.srcH, kind: frame.kind, grabMs: frame.grabMs, dicts }, [buffer])
   }
 
+  // Engine pixel path: hand the latest luminance frame to the worker, paced by maxHz.
+  _pumpPixels(dicts) {
+    const px = this.tracker.pixels
+    if (!px || px.seq === this._pixSeq || this._pending > 0) return
+    const now = performance.now()
+    if (now - this._pixAt < 1000 / this.cfg.maxHz) return
+    this._pixSeq = px.seq; this._pixAt = now
+    const { rows, cols, rowBytes, pixels } = px
+    const t0 = performance.now()
+    let data
+    if (rowBytes === cols) data = new Uint8ClampedArray(pixels)
+    else { data = new Uint8ClampedArray(rows * cols); for (let r = 0; r < rows; r++) data.set(pixels.subarray(r * rowBytes, r * rowBytes + cols), r * cols) }
+    this._syncWorkerCfg()
+    this._pending++
+    this._grabKind = 'pixels'
+    this._worker.postMessage({ type: 'detect', gray: true, seq: this._frameNo, buffer: data.buffer, width: cols, height: rows,
+      srcW: cols, srcH: rows, kind: 'pixels', grabMs: performance.now() - t0, dicts }, [data.buffer])
+  }
+
+  // Engine pixel frame → display orientation (cfg.pixelRot), corners and size.
+  _rotatePixelFrame(m) {
+    const rot = ((this.cfg.pixelRot % 360) + 360) % 360
+    if (!rot) return
+    const w = m.width, h = m.height
+    const f = rot === 90 ? (c) => ({ x: h - c.y, y: c.x }) : rot === 180 ? (c) => ({ x: w - c.x, y: h - c.y }) : (c) => ({ x: c.y, y: w - c.x })
+    for (const mk of (m.markers || [])) mk.corners = mk.corners.map(f)
+    if (rot !== 180) { m.width = h; m.height = w; m.srcW = h; m.srcH = w }
+  }
+
   _onWorker(m) {
     if (!m) return
+    if (m.kind === 'pixels') this._rotatePixelFrame(m)
     if (m.type === 'error') { console.warn('[aruco] worker:', m.message); return }
     if (m.type !== 'result') return
     if (m.seq != null) this._pending = Math.max(0, this._pending - 1)
@@ -268,6 +310,14 @@ export class ArucoTracking {
 
   _focal(frame) {
     const intr = this.tracker?.active ? this.tracker.reality?.intrinsics : null
+    if (intr && frame.kind === 'pixels' && this.tracker.canvas) {
+      // Intrinsics gelten für die Canvas (Cover-Ausschnitt des Kamerabilds);
+      // das Graubild ist das ganze Kamerabild → Brennweite durch den Cover-Faktor.
+      const c = this.tracker.canvas
+      const fCanvas = focalFromIntrinsics(intr, c.width, c.height)
+      const cover = Math.max(c.width / frame.srcW, c.height / frame.srcH)
+      if (fCanvas && cover > 0) return { f: fCanvas / cover * (frame.width / frame.srcW), source: 'engine' }
+    }
     const fi = intr ? focalFromIntrinsics(intr, frame.width, frame.height) : null
     if (fi) return { f: fi, source: 'engine' }
     const { fn, calibrated } = focalNorm()
@@ -422,8 +472,8 @@ export class ArucoTracking {
 
   stats() {
     const { fn, calibrated } = focalNorm()
-    const src = this.frames.source()
-    return { running: this.running, enabled: this.enabled, mode: this._mode, stride: this._mode === 'grab' ? this._stride : 1,
+    const src = this._mode === 'pixels' && this.tracker?.pixels ? { kind: 'pixels', w: this.tracker.pixels.cols, h: this.tracker.pixels.rows } : this.frames.source()
+    return { running: this.running, enabled: this.enabled, mode: this._mode, pixelRot: this.cfg.pixelRot, stride: this._mode === 'grab' ? this._stride : 1,
       maxHz: this.cfg.maxHz, grabMs: this._cost.grabMs, detMs: this._cost.detMs, roi: !!this._cost.roi, procPx: this._cost.procPx || 0,
       source: src ? `${src.kind} ${src.w}×${src.h}` : null, frame: this._last?.frame ? `${this._last.frame.width}×${this._last.frame.height}` : null,
       candidates: this._cands.size, anchoredObjects: this._anchored?.count ?? 0, nearestAnchoredM: this._anchored?.nearestM ?? null,

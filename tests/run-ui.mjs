@@ -4845,6 +4845,11 @@ console.log('\n── ArUco-Marker im Client')
   check('die Gier-Korrektur friert nach dem Einschwingen ein (Hysterese 2°/3°)', /if \(medDeg < 2\) _markerYawSettled = true/.test(main) && /medDeg > 3/.test(main))
   check('steht das Telefon laut Tag still, werden Blickrichtung und Position hart geglättet', /still\(\) \{/.test(aruco) && /this\._jit\.rawPx\.slice\(-3\)/.test(aruco) && /arucoStill \? Math\.min\(_headingStab\.factor\(\), 0\.03\)/.test(main) && /at !== _snapAppliedAt/.test(main) && /rp\.set\(target\.x - _camBase\.x, target\.y - _camBase\.y, target\.z - _camBase\.z\)/.test(main))
   check('Zitter-Diagnose: window.ajnaJitter() und arucoTracking.jitter()', /window\.ajnaJitter = \(\) =>/.test(main) && /jitter\(\) \{/.test(aruco))
+  check('mit Engine kommt das Graubild aus deren Pipeline, nicht aus der Canvas',
+    /CameraPixelArray\.pipelineModule\(\{ luminance: true, maxDimension: 640 \}\)/.test(src('../client/core/WorldTracker.js')) && /_pumpPixels\(dicts\)/.test(aruco) && /function detectGray\(det, gray, w, h\)/.test(worker)
+    && /if \(this\.tracker\?\.active && this\.tracker\.pixels\) \{ this\._stopCaptured\(\); return null \}/.test(aruco))
+  check('ein Server ohne Sammelobjekt-Felder wird ohne Filter geladen, einmal gemerkt',
+    /this\._lazyFilterOk = false/.test(src('../client/core/AjnaClient.js')) && /err\?\.status === 400 && this\._lazyFilterOk !== false/.test(src('../client/core/AjnaClient.js')))
   check('ein toter Standard-Server blockiert beim Start nicht die übrigen Server',
     /try \{ await this\.defaultClient\.connect\(\) \}/.test(src('../client/core/AjnaManager.js')) && /if \(defaultError && this\.clients\.size <= 1\) throw defaultError/.test(src('../client/core/AjnaManager.js')))
   check('der Geo-Ursprung wandert zum Spieler (32-Bit-Rundung weit vom Ursprung)',
