@@ -2240,6 +2240,11 @@ async function init() {
     const markedId = placingId()
     const markedRec = markedId ? ajnaManager.getObjectById(markedId) : null
     const marked = markedRec ? { name: markedRec.name || markedRec.id, hasAnchor: !!anchorOf(markedRec), locked: anchorLock.isLocked(markedRec.id) } : null
+    // Kameralage und (beim Erweitern) Objektlage JETZT festhalten: der Dialog
+    // dauert Sekunden, die Kamerahistorie reicht nur ~0,8 s zurück, und das
+    // Telefon wandert derweil. Die Ecken des Tags stammen ohnehin aus diesem Bild.
+    const cam = (_camWorldAt(u.capturedAt) || (_playerCam && (_playerCam.getViewMatrix(), _playerCam.getWorldMatrix())))?.clone() || null
+    const objectWorld = markedRec && anchorLock.isLocked(markedRec.id) ? objectMap.get(markedRec.id)?.root?.getWorldMatrix()?.clone() || null : null
     const res = await _tagBind.show({ id: u.id, dict: u.dict, marked })
     if (!_toast) _toast = new Toast()
     const say = (m) => _toast.show(m, { title: t('Marker') })
@@ -2247,7 +2252,6 @@ async function init() {
     if (res.action === 'ignore') { arucoTracking.ignore(u.key); return }
     const pf = arucoTracking.poseForUnknown(u, res.sizeM)
     if (!pf) { say(t('Tag nicht mehr im Bild')); return }
-    const cam = _camWorldAt(pf.capturedAt) || (_playerCam && (_playerCam.getViewMatrix(), _playerCam.getWorldMatrix()))
     if (!cam) { say(t('Keine Kameralage')); return }
     const tagWorld = tagInCamera(BABYLON, pf.pose).multiply(cam)
     const tag = { kind: 'aruco', dict: u.dict, id: u.id, sizeM: res.sizeM }
@@ -2262,9 +2266,8 @@ async function init() {
         state: { ...(markedRec.state || {}), anchor: { mode: 'fixed', tags: [tag] } } })
       say(t('„{name}“ an Tag {id} gebunden', { name: markedRec.name || markedRec.id, id: u.id }))
     } else if (res.action === 'extend' && markedRec) {
-      const go = objectMap.get(markedRec.id)
-      if (!go?.root || !anchorLock.isLocked(markedRec.id)) { say(t('Zum Erweitern einen bekannten Tag mit ins Bild nehmen.')); return }
-      const pose = tagPoseInObject(BABYLON, tagWorld, go.root.getWorldMatrix())
+      if (!objectWorld) { say(t('Zum Erweitern einen bekannten Tag mit ins Bild nehmen.')); return }
+      const pose = tagPoseInObject(BABYLON, tagWorld, objectWorld)
       await ajnaManager.addAnchorTag(markedRec.id, { ...tag, pose })
       say(t('Tag {id} zur Verankerung von „{name}“ hinzugefügt', { id: u.id, name: markedRec.name || markedRec.id }))
     }

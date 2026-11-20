@@ -4896,7 +4896,9 @@ console.log('\n── ArUco-Marker im Client')
     /searchHz: 4, showUnknown: true/.test(aruco) && /unknownDetections\(\)/.test(aruco) && /tapTest\(x, y/.test(aruco) && /ID \$\{u\.id\} · antippen/.test(aruco)
     && /arucoTracking\.tapTest\(scene\.pointerX, scene\.pointerY\)/.test(main) && /new TagBindDialog\(/.test(main))
   check('Antippen: neues Objekt, binden, erweitern — Lage aus Kamera × Pose, nicht aus GPS',
-    /anchorPlacementFromTagWorld\(BABYLON, tagWorld, geo\)/.test(main) && /tagPoseInObject\(BABYLON, tagWorld, go\.root\.getWorldMatrix\(\)\)/.test(main) && /ajnaManager\.addAnchorTag\(markedRec\.id/.test(main))
+    /anchorPlacementFromTagWorld\(BABYLON, tagWorld, geo\)/.test(main) && /tagPoseInObject\(BABYLON, tagWorld, objectWorld\)/.test(main) && /ajnaManager\.addAnchorTag\(markedRec\.id/.test(main))
+  check('Antippen: Kamera- und Objektlage werden VOR dem Dialog festgehalten (Historie reicht nur ~0,8 s)',
+    (() => { const i = main.indexOf('const cam = (_camWorldAt(u.capturedAt)'), j = main.indexOf('const res = await _tagBind.show('); return i > 0 && j > i && /u\.frame \|\| this\._last\?\.frame/.test(aruco) })())
   check('die Bibliothek führt die Verankerung: addAnchorTag, removeAnchorTag, setAnchorMode in Client und Manager',
     ['async addAnchorTag(id, tag)', 'async removeAnchorTag(id, index)', 'async setAnchorMode(id, mode)'].every(m => src('../client/core/AjnaClient.js').includes(m))
     && ['addAnchorTag(compositeId, tag)', 'removeAnchorTag(compositeId, index)', 'setAnchorMode(compositeId, mode)'].every(m => src('../client/core/AjnaManager.js').includes(m)))

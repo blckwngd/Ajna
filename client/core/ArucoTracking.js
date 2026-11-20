@@ -311,7 +311,7 @@ export class ArucoTracking {
     const known = new Set(detections.map(d => d.key))
     const unknown = this.enabled ? markers
       .filter(mk => !known.has(`${mk.dict}:${mk.id}`) && !this._ignored.has(`${mk.dict}:${mk.id}`) && sideOf(mk.corners) * (mk.pxScale || 1) >= this.cfg.minSide)
-      .map(mk => ({ key: `${mk.dict}:${mk.id}`, dict: mk.dict, id: mk.id, corners: mk.corners, side: sideOf(mk.corners), hamming: mk.hamming, capturedAt })) : []
+      .map(mk => ({ key: `${mk.dict}:${mk.id}`, dict: mk.dict, id: mk.id, corners: mk.corners, side: sideOf(mk.corners), hamming: mk.hamming, capturedAt, frame })) : []
     this._last = { at: performance.now(), capturedAt, frame, detections, unknown, snap: this._snapFrom(detections) }
     if (this.cfg.overlay) this._draw()
   }
@@ -524,12 +524,12 @@ export class ArucoTracking {
 
   /** Pose of an unknown tag for a given edge length: { pose: {bestRotation, bestTranslation, bestError}, capturedAt, f }. */
   poseForUnknown(u, sizeM) {
-    const l = this._last
-    if (!l?.frame) return null
-    const { f, source } = this._focal(l.frame)
-    const centred = centerCorners(u.corners, l.frame.width, l.frame.height)
+    const frame = u.frame || this._last?.frame   // the frame the corners came from — the dialog takes seconds
+    if (!frame) return null
+    const { f, source } = this._focal(frame)
+    const centred = centerCorners(u.corners, frame.width, frame.height)
     const r = solvePlanarPose(centred, sizeM * 1000, f, this._posit(sizeM * 1000, f))
-    return { pose: { bestRotation: r.R, bestTranslation: r.t, bestError: r.rms }, capturedAt: u.capturedAt ?? l.capturedAt, f, fSource: source, rms: r.rms }
+    return { pose: { bestRotation: r.R, bestTranslation: r.t, bestError: r.rms }, capturedAt: u.capturedAt ?? this._last?.capturedAt, f, fSource: source, rms: r.rms }
   }
 
   /** True while a fresh tag is in view and its corners have not moved for the
