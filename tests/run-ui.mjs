@@ -4887,7 +4887,7 @@ console.log('\n── ArUco-Marker im Client')
   check('GPS wird nach dem Snap nur freigegeben, wenn sein Fix zur Tag-Lage passt',
     /const GPS_PLAUSIBLE_M = 1000/.test(main) && (main.match(/_releaseGps\(\)/g) || []).length >= 2)
   check('die ebene Posen-Zweideutigkeit wird über die Stetigkeit der Normale aufgelöst, die Sperre glättet',
-    /_resolveAmbiguity\(key, pose, centred/.test(aruco) && /refinePose\(pose\.bestRotation/.test(aruco) && /pose\.alternativeRotation/.test(aruco) && /_smoothMatrix\(d\.objId, M\)/.test(src('../client/core/AnchorLock.js')))
+    /_resolveAmbiguity\(key, null, centred/.test(aruco) && /solvePlanarPose\(centred, sizeMm, f, posit/.test(aruco) && /_smoothMatrix\(d\.objId, M\)/.test(src('../client/core/AnchorLock.js')))
   check('Schritt 4: Objekt und Kinder hängen an der erkannten Pose, mit Rückfall nach 400 ms',
     /new AnchorLock\(\{/.test(main) && /anchorLock\.update\(arucoTracking\.running && arucoTracking\.enabled \? arucoTracking\.detections\(\) : \[\]\)/.test(main)
     && /inv\.multiply\(tagInCamera\(B, positPose\)\)\.multiply\(cameraWorld\)/.test(src('../client/core/AnchorLock.js')) && /holdMs = 400/.test(src('../client/core/AnchorLock.js')))
