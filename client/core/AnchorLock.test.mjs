@@ -67,8 +67,10 @@ test('children follow the parent frame: east is +x, north is +z, heading turns a
 })
 
 test('AnchorLock pauses the object while seen, places children, releases after the hold', () => {
+  // getWorldMatrix() behaves like Babylon's cache: it returns the matrix from BEFORE
+  // the lock (stale) — children must not be placed from it.
   const mkRoot = () => ({ position: new B.Vector3(99, 99, 99), rotation: new B.Vector3(0, 0, 0), rotationQuaternion: null, parent: null,
-    getWorldMatrix() { return B.Matrix.Compose(B.Vector3.One(), this.rotationQuaternion || B.Quaternion.RotationYawPitchRoll(this.rotation.y, this.rotation.x, this.rotation.z), this.position) } })
+    getWorldMatrix() { return B.Matrix.Translation(99, 99, 99) } })
   const objs = { rack: { root: mkRoot(), transformPaused: false }, srv: { root: mkRoot(), transformPaused: false }, far: { root: mkRoot(), transformPaused: false } }
   const kids = { rack: [{ id: 'srv', local: { east: 0, north: 0, up: -1, heading: 0 } }, { id: 'far', local: null }] }
   const lock = new AnchorLock({ B, getCameraWorld: () => B.Matrix.Identity(), getObject: id => objs[id], childrenOf: id => kids[id] || [], holdMs: 400 })

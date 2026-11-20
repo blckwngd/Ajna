@@ -66,6 +66,7 @@ function applyWorld(B, root, M) {
   root.position.copyFrom(pos)
   if (!root.rotationQuaternion) root.rotationQuaternion = new B.Quaternion()
   root.rotationQuaternion.copyFrom(rot)
+  try { root.computeWorldMatrix?.(true) } catch {}   // Cache sofort nachziehen, falls doch jemand die Knotenmatrix liest
 }
 
 function releaseRoot(root) {
@@ -115,7 +116,10 @@ export class AnchorLock {
     const ids = [d.objId]
     go.transformPaused = true
     applyWorld(B, go.root, M)
-    this._placeChildren(d.objId, go.root.getWorldMatrix(), ids, 1)
+    // Kinder bekommen die hier berechnete Matrix, nicht root.getWorldMatrix():
+    // die ist innerhalb desselben Bilds noch der Cache von vorher — am Gerät
+    // sprangen die Kinder bei jeder Bewegung erratisch.
+    this._placeChildren(d.objId, M, ids, 1)
     this._locked.set(d.objId, { at: now, ids })
   }
 
@@ -129,7 +133,7 @@ export class AnchorLock {
       const M = childWorldFromLocal(this.B, parentWorld, c.local)
       applyWorld(this.B, cgo.root, M)
       ids.push(c.id)
-      this._placeChildren(c.id, cgo.root.getWorldMatrix(), ids, depth + 1)
+      this._placeChildren(c.id, M, ids, depth + 1)
     }
   }
 
