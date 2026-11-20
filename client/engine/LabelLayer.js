@@ -275,6 +275,10 @@ class LabelLayer {
    * @returns {{mesh: object, tip: object}|null}
    */
   _buildPole(gameObject) {
+    // Verankerte Objekte (Marker) hängen am erkannten Tag, nicht am Boden: ein
+    // Tag in der Hand oder am Roboter bekäme eine Säule bis zum Erdboden, die
+    // nur stört (am Gerät 20.11.). Ihr Schild hängt direkt am Objekt.
+    if (gameObject._anchor) return null
     const geoComp = gameObject.components?.find(c => c.geo && Number.isFinite(c.lat))
     if (!geoComp) return null
     const rootY = gameObject.root?.position?.y

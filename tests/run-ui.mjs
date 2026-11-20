@@ -4398,7 +4398,7 @@ console.log('\n── Erweiterte Funktionen')
   const erwartet = [
     ['InventoryUI', '../client/core/InventoryUI.js', 'inventory', 'i'],
     ['Minimap', '../client/core/Minimap.js', 'minimap', 'm'],
-    ['QuestPanel', '../client/core/QuestPanel.js', 'quests', 'a'],
+    ['QuestPanel', '../client/core/QuestPanel.js', 'quests', 'q'],   // Q wie Quest (A gehört der WASD-Steuerung, 20.11.)
     // „Chat (C)" seit 22.10. — das Fenster ist das Gespräch, der Verlauf ein Reiter.
     ['MessageLogPanel', '../client/core/MessageLogPanel.js', 'log', 'c'],
   ]
@@ -4868,6 +4868,7 @@ console.log('\n── ArUco-Marker im Client')
   check('bei verankerten Objekten ist heading die Drehung, der Gizmo schreibt es mit',
     /if \(this\._anchor\) data = \{ \.\.\.data, rotation: \{ x: 0, y: -this\._heading \* Math\.PI \/ 180, z: 0 \} \}/.test(go)
     && /const heading = \(\(-rot\.y \* 180 \/ Math\.PI\) % 360 \+ 360\) % 360/.test(main) && /scale: scl, heading \}\)/.test(main))
+  check('verankerte Objekte bekommen keine Boden-Säule unter dem Schild', /if \(gameObject\._anchor\) return null/.test(src('../client/engine/LabelLayer.js')))
   check('der Platzhalter eines verankerten Objekts ist der Tag in Originalgröße mit Rahmen, kein Würfel',
     /this\._anchor = anchorOf\(data\)/.test(go) && /drawTag\(tex\.getContext\(\), tag\.dict, tag\.id, 256\)/.test(go) && /tagOuterSize\(tag\.dict, tag\.sizeM\)/.test(go) && /CreateLines\(`\$\{phName\}_frame/.test(go))
   check('Brennweite aus den Engine-Intrinsics, sonst aus der Blatt-Kalibrierung',

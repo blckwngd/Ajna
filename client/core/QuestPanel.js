@@ -296,7 +296,7 @@ export class QuestPanel {
     this._badgeEl = b.querySelector('.qp-badge')
     this._fabDrag = makeDraggable(b, { key: 'ajna.quests.fab', onClick: () => this.toggle() })
     this._fabUnreg = getFabBar().register({
-      id: 'quests', el: b, label: 'Aufträge', hotkey: 'a',
+      id: 'quests', el: b, label: 'Aufträge', hotkey: 'q',   // Q wie Quest — A gehört der WASD-Steuerung
       toggle: () => this.toggle(), close: () => this.close(),
     })
     this._updateBadge()
