@@ -243,8 +243,11 @@ Nutzdaten.
 4b. **Erweitern/Scannen** — ein Ablauf ab null Tags: Relativlagen aus dem
    Abfahren mit der Kamera, Bestätigen-Dialog, Nachmessen, Entfernen,
    Warnung bei beweglichen Tags.
-5. **Danach** — Gyro+Flow-Brücke zwischen Markern; Mobil ohne Telemetrie mit
-   `move` (Client und Kamera-Agent).
+5. **Mobil** — *Grundgerüst 20.11.* (`MobileAnchorWriter.js`): mobile Tags
+   setzen den Spieler nicht; wer den Tag sieht, schreibt die Objektlage
+   (1 Hz, nur bei ≥ 5 cm / 3°, 60 s Pause bei Ablehnung). Offen: Frische der
+   Telemetrie (Agent überstimmt Beobachter), `move` am Server durchsetzen,
+   Kamera-Agent, Gyro+Flow-Brücke zwischen Markern.
 
 ## Spike-Ergebnis (06.11.2026, Notebook-Webcam 1280×720, Chrome)
 
@@ -439,7 +442,12 @@ Sperre ist `transformPaused` gesetzt (wie beim Gizmo), die Kinder bekommen
 `local = {east, north, up, heading}` im Rahmen des Elternteils (+x rechts,
 +y oben, +z Blick). Gegen die echte POSIT und Babylons Matrizen getestet
 (frontal, versetzt, gegiert, gedrehte Kamera, Tag-Versatz, Kinder, Halten
-und Freigeben). Am Gerät offen: Deckung ohne Verzug, Kinder am Rack.
+und Freigeben). Am Gerät: Kinder sprangen zuerst (Babylon-Matrix-Cache im
+selben Bild → Kinder aus der berechneten Elternmatrix), dann „klebte es fast":
+die Erkennung (15 Hz) wurde gegen die aktuelle Kamera (60 Hz) gesetzt →
+jetzt stempelt der Worker die Aufnahmezeit (Epoche − `cameraLatencyMs` 40),
+main.js hält 48 Kameramatrizen vor, die Sperre nimmt die passende. Offen am
+Gerät: Kleben beim Schwenken, Latenzwert.
 
 ## Offen
 

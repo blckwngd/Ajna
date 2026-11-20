@@ -112,10 +112,10 @@ das Objekt folgt dem Tag.
   — ein Spieler oder eine **fest montierte Kamera als Agent**, die ihren
   eigenen Ort kennt. Dafür braucht der Beobachter das Recht `move` am Objekt.
 
-> **Noch nicht gebaut.** Der Modus wird gespeichert, aber heute noch nicht
-> ausgewertet: ein mobiler Tag verhält sich wie ein fester, der Spieler würde
-> an die **zuletzt bekannte** Lage des Roboters gesetzt. Bis Schritt 5 steht,
-> mobile Objekte also nicht verankern.
+> **Stand 20.11.:** Mobile Tags setzen den Spieler nicht mehr. Wer den Tag
+> sieht und das Objekt bewegen darf, schreibt seine Lage, höchstens einmal pro
+> Sekunde und nur bei Änderung. Noch offen: Vorrang eigener Telemetrie des
+> Roboters, und die feste Kamera als Beobachter.
 
 ## Fall 4 · Konstellationen aus mehreren Tags
 
