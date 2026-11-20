@@ -67,6 +67,7 @@ export class ArucoTracking {
     this._cands = new Map()       // "dict:id" → [{objId, lat, lon, alt, headingDeg, tag, d}] nearest first
     this._anchored = null
     this._ignored = new Set()     // "dict:id" für diese Sitzung ausgeblendet (Antippen → Ignorieren)
+    this.telemetryFresh = null    // (objId) => boolean, vom MobileAnchorWriter gesetzt
     this._raf = 0
     this._frameNo = 0
     this._stride = 1
@@ -418,7 +419,9 @@ export class ArucoTracking {
   _snapFrom(detections) {
     // Mobile Tags (Roboter, Wagen) sind keine Referenz für den Spieler — sie
     // folgen dem Objekt, nicht umgekehrt (docs/marker.md, Fixiert/Mobil).
-    detections = (detections || []).filter(d => d.cand?.mode !== 'mobile')
+    // Ausnahme: frische Telemetrie — dann steht das Objekt dort, wo sein Agent
+    // es meldet, und der Tag darf den Spieler setzen wie ein fester.
+    detections = (detections || []).filter(d => d.cand?.mode !== 'mobile' || this.telemetryFresh?.(d.objId))
     if (!this.cfg.snap || !detections.length) return null
     const best = detections.reduce((a, b) => (b.side > a.side ? b : a))
     const B = (typeof window !== 'undefined' && window.BABYLON) || null
@@ -465,7 +468,7 @@ export class ArucoTracking {
     if (!l || !l.detections?.length || performance.now() - l.at > SNAP_MAX_AGE_MS) return null
     const B = (typeof window !== 'undefined' && window.BABYLON) || null
     if (!B || !q) return null
-    const fixed = l.detections.filter(d => d.cand?.mode !== 'mobile')
+    const fixed = l.detections.filter(d => d.cand?.mode !== 'mobile' || this.telemetryFresh?.(d.objId))
     if (!fixed.length) return null
     const best = fixed.reduce((a, b) => (b.side > a.side ? b : a))
     const n = facingNormalCam(best.pose.bestRotation)

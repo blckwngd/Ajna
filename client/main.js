@@ -2276,6 +2276,8 @@ async function init() {
     getRecord: (id) => ajnaManager.getObjectById?.(id) || null,
   })
   window.mobileAnchorWriter = mobileWriter
+  // Frische Telemetrie (Agent schreibt die Roboterlage) macht den mobilen Tag zur Referenz.
+  arucoTracking.telemetryFresh = (id) => mobileWriter.telemetryFresh(id)
   scene.onBeforeRenderObservable.add(() => {
     anchorLock.update(arucoTracking.running && arucoTracking.enabled ? arucoTracking.detections() : [])
     mobileWriter.update()

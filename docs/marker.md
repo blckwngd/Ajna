@@ -186,8 +186,8 @@ entscheidet, **wem geglaubt wird**, wenn beides nicht zusammenpasst.
 | **Mobil mit Telemetrie** (Roboter, dessen Agent die Lage schreibt) | der Marker, solange der Datensatz frisch ist | wie Fixiert, mit Frischeprüfung (`updated` bzw. `state.motion`). |
 | **Mobil ohne Telemetrie** (Tracker auf Wagen, Gegenstand) | der Beobachter | das Objekt wird dorthin geschrieben, wo es gesehen wird — mit `move`-Recht, entprellt. |
 
-Der dritte Fall ist der erste echte Nutzer des bisher nirgends durchgesetzten
-`move`-Rechts. Ein Beobachter muss kein Spieler sein: eine **fest montierte
+Der dritte Fall ist der erste echte Nutzer des `move`-Rechts (am Server
+durchgesetzt seit 22.10.2026, `docs/permissions.md`). Ein Beobachter muss kein Spieler sein: eine **fest montierte
 Kamera** (Überwachungskamera mit bekannter Lage und Kalibrierung) als Agent
 sieht Tags und schreibt Roboter- oder Gegenstandslagen laufend in die Welt —
 derselbe Detektor in Node (`js-aruco2` läuft dort, Bilder aus FFMPEG), dieselbe
@@ -246,9 +246,13 @@ Nutzdaten.
    Warnung bei beweglichen Tags.
 5. **Mobil** — *Grundgerüst 20.11.* (`MobileAnchorWriter.js`): mobile Tags
    setzen den Spieler nicht; wer den Tag sieht, schreibt die Objektlage
-   (1 Hz, nur bei ≥ 5 cm / 3°, 60 s Pause bei Ablehnung). Offen: Frische der
-   Telemetrie (Agent überstimmt Beobachter), `move` am Server durchsetzen,
-   Kamera-Agent, Gyro+Flow-Brücke zwischen Markern.
+   (1 Hz, nur bei ≥ 5 cm / 3°, 60 s Pause bei Ablehnung). *Telemetrie 20.11.:*
+   ändert sich der Datensatz ohne eigenes Schreiben (Agent, anderer
+   Beobachter), schweigt der Beobachter 10 s und der Tag setzt derweil den
+   Spieler wie ein fester (`telemetryFresh`). `move` wirkt am Server seit
+   22.10. (`moveNurPosition`, erlaubt lat/lon/altitude/rotation/local/heading
+   — genau die Felder des Beobachters). Offen: Kamera-Agent, Gyro+Flow-Brücke
+   zwischen Markern.
 
 ## Spike-Ergebnis (06.11.2026, Notebook-Webcam 1280×720, Chrome)
 
@@ -509,7 +513,8 @@ im `AjnaManager`. Beim Entfernen des letzten Tags verschwinden `anchor` und
   Schritt 2 messbar.
 * Wörterbuch: MIP_36h12 (250 IDs, robust) als Vorgabe; ob ARUCO 7×7 (1023 IDs)
   als zweites angeboten wird, hängt an der Erkennungsrate bei kleinen Tags.
-* Mehrere Beobachter im Mobil-Modus; Frischeschwelle für Telemetrie.
+* Mehrere Beobachter im Mobil-Modus: heute „wer zuletzt schrieb, hat 10 s
+  Ruhe" — ohne Gewichtung nach Abstand oder Kalibrierung.
 * **Unauffällige Tags** (Idee 06.11.2026): Tags aus Polarisationsfolie
   (Zellen um 90° gedreht bzw. links-/rechtszirkular wie Kino-3D-Brillen,
   Verzögerungsschicht nach außen) sind fürs Auge gleichmäßig grau, für eine
