@@ -443,6 +443,12 @@ export class AjnaManager {
   childrenOf(compositeId) { return this._clientFor(compositeId).childrenOf(compositeId) }
   descendantsOf(compositeId) { return this._clientFor(compositeId).descendantsOf(compositeId) }
 
+  // Verankerung (Marker-Tags) — s. AjnaClient
+  anchorOf(compositeId) { return this._clientFor(compositeId).anchorOf(compositeId) }
+  async addAnchorTag(compositeId, tag) { return this._clientFor(compositeId).addAnchorTag(compositeId, tag) }
+  async removeAnchorTag(compositeId, index) { return this._clientFor(compositeId).removeAnchorTag(compositeId, index) }
+  async setAnchorMode(compositeId, mode) { return this._clientFor(compositeId).setAnchorMode(compositeId, mode) }
+
   async setAnimation(compositeId, state) {
     return this._clientFor(compositeId).setAnimation(compositeId, state)
   }

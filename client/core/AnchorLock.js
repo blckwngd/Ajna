@@ -55,6 +55,36 @@ export function childWorldFromLocal(B, parentWorld, local) {
   return m.multiply(parentWorld)
 }
 
+/**
+ * Record fields for an object placed AT a tag whose world matrix is `M`
+ * (tag frame: +z out of the face). heading follows rotation.y = −heading.
+ * @returns {{lat:number, lon:number, altitude:number, heading:number}}
+ */
+export function anchorPlacementFromTagWorld(B, M, geo, altitudeRef = 'ground') {
+  const p = M.getTranslation()
+  const w = geo.toWorld(p.x, 0, p.z)
+  // same rule as the gizmo save: 'msl' counts from the origin altitude, 'ground' from the terrain below
+  const ground = altitudeRef === 'msl'
+    ? -(Number.isFinite(geo.groundAltitude) ? geo.groundAltitude : (geo.origin?.altitude || 0))
+    : (geo.terrainHeightAt?.(w.lat, w.lon) || 0)
+  const facing = B.Vector3.TransformNormal(new B.Vector3(0, 0, 1), M)
+  const yaw = Math.atan2(facing.x, facing.z)
+  const heading = ((-yaw * 180 / Math.PI) % 360 + 360) % 360
+  return { lat: w.lat, lon: w.lon, altitude: p.y - ground, heading }
+}
+
+/** Pose entry ({x,y,z,rx,ry,rz}) of a tag with world matrix `tagWorld` for an
+ *  object whose world matrix is `objectWorld` — the inverse of tagInObject(). */
+export function tagPoseInObject(B, tagWorld, objectWorld) {
+  const rel = tagWorld.multiply(B.Matrix.Invert(objectWorld))
+  const pos = new B.Vector3(), rot = new B.Quaternion(), scl = new B.Vector3()
+  rel.decompose(scl, rot, pos)
+  const e = rot.toEulerAngles()
+  const d = 180 / Math.PI
+  const r = (v) => +(v * d).toFixed(2)
+  return { x: +pos.x.toFixed(4), y: +pos.y.toFixed(4), z: +pos.z.toFixed(4), rx: r(e.x), ry: r(-e.y), rz: r(e.z) }
+}
+
 function applyWorld(B, root, M) {
   const pos = new B.Vector3(), rot = new B.Quaternion(), scl = new B.Vector3()
   M.decompose(scl, rot, pos)

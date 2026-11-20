@@ -1,4 +1,5 @@
 import PocketBase, { LocalAuthStore } from 'pocketbase'
+import { anchorOf } from './anchors.js'
 
 // Resilience: proaktiver Token-Refresh und Catch-up nach Realtime-Reconnect.
 // PB-Default-Token-Exp ist 7 Tage; 1h-Heartbeat lässt sehr viel Puffer und
@@ -431,6 +432,41 @@ export class AjnaClient {
     this.objectMap.set(obj.id, obj)
     this._emitObjectsChanged()
     return obj
+  }
+
+  // ── Verankerung (docs/marker.md): Tag-Liste am Objekt ─────────────────
+  /** Current anchor as stored (normalised), or an empty one. */
+  anchorOf(id) {
+    const rec = this.getObjectById(id)
+    return anchorOf(rec) || { mode: 'fixed', tags: [], legacy: null }
+  }
+
+  /** Add a tag ({kind, dict, id, sizeM, pose?}) to the object's anchor. */
+  async addAnchorTag(id, tag) {
+    const rec = this.getObjectById(id)
+    const a = anchorOf(rec) || { mode: 'fixed', tags: [] }
+    const tags = [...a.tags, tag]
+    return this.updateObject(id, { state: { ...(rec?.state || {}), anchor: { mode: a.mode, tags } } })
+  }
+
+  /** Remove the tag at `index` — the others keep their poses (the object frame is the reference). */
+  async removeAnchorTag(id, index) {
+    const rec = this.getObjectById(id)
+    const a = anchorOf(rec)
+    if (!a) return rec
+    const tags = a.tags.filter((_, i) => i !== index)
+    const state = { ...(rec?.state || {}) }
+    if (tags.length) state.anchor = { mode: a.mode, tags }
+    else { delete state.anchor; delete state.marker }
+    return this.updateObject(id, { state })
+  }
+
+  /** 'fixed' (player snaps to the tag) or 'mobile' (object follows the tag). */
+  async setAnchorMode(id, mode) {
+    const rec = this.getObjectById(id)
+    const a = anchorOf(rec)
+    if (!a) throw new Error('Objekt hat keine Verankerung')
+    return this.updateObject(id, { state: { ...(rec?.state || {}), anchor: { mode: mode === 'mobile' ? 'mobile' : 'fixed', tags: a.tags } } })
   }
 
   async updateObject(id, data) {

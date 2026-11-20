@@ -232,9 +232,10 @@ Nutzdaten.
 1. **Spike am Gerät** — `client/poc/marker/` (README dort). Entscheidet
    js-aruco2 gegen OpenCV.js. Braucht Telefon, Kalibrierblatt und einen Tag.
 2. **Marker-Pfad im Client** — *gebaut 10.11.*, siehe „Stand Schritt 2".
-3. **Anlegen per Antippen** — Detektor immer an, unbekannte Tags grau,
-   Tipp → Größe → binden / anlegen / erweitern; Bibliotheksmethoden für die
-   Verankerung; Editor: Liste mit Entfernen, Bild hochladen, Fixiert/Mobil.
+3. **Anlegen per Antippen** — *gebaut 20.11.*, siehe „Stand Schritt 3":
+   Detektor immer an, unbekannte Tags grau, Tipp → Größe → anlegen / binden /
+   erweitern; Bibliotheksmethoden für die Verankerung. Offen: Editor-Liste
+   mit Entfernen und Fixiert/Mobil, Bild hochladen.
 4. **Marker-relatives Rendern** — *gebaut 20.11.* (`AnchorLock.js`): Objekt
    und Sammelobjekt-Kinder mit `local` hängen an der erkannten Pose, solange
    ein Tag sichtbar ist (größter Tag zählt); Rückfall auf die Geo-Lage nach
@@ -449,7 +450,39 @@ jetzt stempelt der Worker die Aufnahmezeit (Epoche − `cameraLatencyMs` 40),
 main.js hält 48 Kameramatrizen vor, die Sperre nimmt die passende. Offen am
 Gerät: Kleben beim Schwenken, Latenzwert.
 
+## Stand Schritt 3 (20.11.2026)
+
+`ArucoTracking` sucht jetzt immer im Vorgabe-Wörterbuch (`cfg.dict`), ohne
+Kandidaten im Umkreis mit `searchHz` 4 statt 15 Hz; Tags ohne verankertes
+Objekt landen in `unknownDetections()` und werden dünn grau mit „ID n ·
+antippen" gezeichnet (`showUnknown`). `tapTest(x, y)` prüft den Tipp gegen die
+Bildschirm-Vierecke (14 px Rand), `poseForUnknown(u, sizeM)` löst die Pose
+erst nach der Größenabfrage (`solvePlanarPose`). `ignore(key)` blendet einen
+Tag für die Sitzung aus.
+
+`TagBindDialog.js` fragt Kante (Vorgabe 60 mm) und Name ab und bietet je nach
+Zustand: *Neues Objekt an diesem Tag*, *An „X" binden* (vorgemerktes Objekt
+ohne Verankerung) oder *Verankerung von „X" erweitern* (vorgemerkt, verankert
+und gerade gesperrt — `anchorLock.isLocked`). Vormerken ist der Menüpunkt
+„📌 Zum Platzieren vormerken" aus den Sammelobjekten (`placingId()`).
+
+Die Lage kommt aus `tagInCamera(pose) · cameraWorldAt(capturedAt)` — die
+Kameramatrix zur Aufnahmezeit, nicht die aktuelle und nicht GPS.
+`anchorPlacementFromTagWorld` macht daraus lat/lon/altitude/heading (Heading
+aus der Tag-Normale, `rotation.y = −heading`; Höhe nach `altitudeRef` wie beim
+Gizmo-Speichern), `tagPoseInObject` die relative Pose `{x,y,z,rx,ry,rz}` beim
+Erweitern (`tagWorld · inv(objectWorld)`, `ry = −yaw°`). Beide in
+`AnchorLock.js`, gegen Babylon getestet (Roundtrip durch `tagInObject`).
+
+Bibliothek: `AjnaClient.addAnchorTag / removeAnchorTag / setAnchorMode`
+(schicken den **ganzen** `state` mit, PATCH ersetzt JSON-Felder), durchgereicht
+im `AjnaManager`. Beim Entfernen des letzten Tags verschwinden `anchor` und
+`marker`. Am Gerät noch nicht abgenommen.
+
 ## Offen
+
+* **Editor-Verankerungsliste:** Tags mit Entfernen, Fixiert/Mobil-Schalter,
+  Bild-Marker hochladen. Heute nur über *State (JSON)*.
 
 * **Start-Trägheit:** der Ursprung kommt vom Dummy-Fix, der echte Fix löst
   dann den Floating-Origin-Umzug samt Kulisse/Gelände-Neubau aus (5–10 s

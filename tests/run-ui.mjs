@@ -4889,9 +4889,19 @@ console.log('\n── ArUco-Marker im Client')
     /const GPS_PLAUSIBLE_M = 1000/.test(main) && (main.match(/_releaseGps\(\)/g) || []).length >= 2)
   check('die ebene Posen-Zweideutigkeit wird über die Stetigkeit der Normale aufgelöst, die Sperre glättet',
     /_resolveAmbiguity\(key, null, centred/.test(aruco) && /solvePlanarPose\(centred, sizeMm, f, posit/.test(aruco) && /_smoothMatrix\(d\.objId, M\)/.test(src('../client/core/AnchorLock.js')))
+  check('Schritt 3: unbekannte Tags werden gesucht, grau gezeigt und beim Antippen angeboten',
+    /searchHz: 4, showUnknown: true/.test(aruco) && /unknownDetections\(\)/.test(aruco) && /tapTest\(x, y/.test(aruco) && /ID \$\{u\.id\} · antippen/.test(aruco)
+    && /arucoTracking\.tapTest\(scene\.pointerX, scene\.pointerY\)/.test(main) && /new TagBindDialog\(/.test(main))
+  check('Antippen: neues Objekt, binden, erweitern — Lage aus Kamera × Pose, nicht aus GPS',
+    /anchorPlacementFromTagWorld\(BABYLON, tagWorld, geo\)/.test(main) && /tagPoseInObject\(BABYLON, tagWorld, go\.root\.getWorldMatrix\(\)\)/.test(main) && /ajnaManager\.addAnchorTag\(markedRec\.id/.test(main))
+  check('die Bibliothek führt die Verankerung: addAnchorTag, removeAnchorTag, setAnchorMode in Client und Manager',
+    ['async addAnchorTag(id, tag)', 'async removeAnchorTag(id, index)', 'async setAnchorMode(id, mode)'].every(m => src('../client/core/AjnaClient.js').includes(m))
+    && ['addAnchorTag(compositeId, tag)', 'removeAnchorTag(compositeId, index)', 'setAnchorMode(compositeId, mode)'].every(m => src('../client/core/AjnaManager.js').includes(m)))
   check('Schritt 4: Objekt und Kinder hängen an der erkannten Pose, mit Rückfall nach 400 ms',
     /new AnchorLock\(\{/.test(main) && /anchorLock\.update\(arucoTracking\.running && arucoTracking\.enabled \? arucoTracking\.detections\(\) : \[\]\)/.test(main)
     && /inv\.multiply\(tagInCamera\(B, positPose\)\)\.multiply\(cameraWorld\)/.test(src('../client/core/AnchorLock.js')) && /holdMs = 400/.test(src('../client/core/AnchorLock.js')))
+  check('Doku und Wiki beschreiben das Anlegen per Antippen (Schritt 3)',
+    src('../docs/marker.md').includes('## Stand Schritt 3') && src('../wiki/Marker.md').includes('Verankerung von „…" erweitern'))
   check('die Doku beschreibt Schritt 2',
     /## Stand Schritt 2/.test(src('../docs/marker.md')) && /Kamera-Kalibrierung/.test(src('../wiki/Die-App.md')))
   const guide = src('../wiki/Marker.md')

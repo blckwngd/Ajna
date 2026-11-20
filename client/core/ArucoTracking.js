@@ -49,6 +49,7 @@ export class ArucoTracking {
       engineMaxHz: 8,                          // mit laufender Engine: Takt des Detektors (sie braucht die Kerne selbst)
       cameraLatencyMs: 40,                     // Kamerabild ist älter als sein Abholen: Aufnahmezeit = Abholen − das hier
       ambiguousPx: 0.3,                        // Reprojektionsfehler beider Lösungen näher als das → Stetigkeit entscheidet
+      searchHz: 4, showUnknown: true,          // ohne bekannte Tags im Umkreis: langsam suchen, Unbekannte grau zeigen
       enginePixels: false,                     // Graubild aus der Engine (CameraPixelArray) statt Canvas — kostete die Engine ~6 fps, s. WorldTracker
       stillPx: 1.5, stillMm: 1.0 }              // still(): ROHE Ecken/Vektor ruhiger als das → Telefon steht
     try { if (localStorage.getItem('ajna.aruco.enginePixels') === '1') this.cfg.enginePixels = true } catch {}
@@ -65,6 +66,7 @@ export class ArucoTracking {
     this._objects = []
     this._cands = new Map()       // "dict:id" → [{objId, lat, lon, alt, headingDeg, tag, d}] nearest first
     this._anchored = null
+    this._ignored = new Set()     // "dict:id" für diese Sitzung ausgeblendet (Antippen → Ignorieren)
     this._raf = 0
     this._frameNo = 0
     this._stride = 1
@@ -148,7 +150,14 @@ export class ArucoTracking {
 
   _dicts() {
     if (this._calib) return [this._calib.dict]
-    return [...new Set([...this._cands.keys()].map(k => k.split(':')[0]))]
+    // immer suchen: das Vorgabe-Wörterbuch plus die der Kandidaten
+    return [...new Set([this.cfg.dict, ...[...this._cands.keys()].map(k => k.split(':')[0])])]
+  }
+
+  /** Effective detector rate: full when something is anchored nearby, slow search otherwise. */
+  _rate() {
+    const base = this._cands.size ? this.cfg.maxHz : Math.min(this.cfg.maxHz, this.cfg.searchHz)
+    return this.tracker?.active ? Math.min(base, this.cfg.engineMaxHz || base) : base
   }
 
   // ── worker plumbing ──────────────────────────────────────────────────────
@@ -163,7 +172,7 @@ export class ArucoTracking {
 
   _syncWorkerCfg() {
     const w = this._ensureWorker()
-    const c = JSON.stringify({ dict: this.cfg.dict, maxHamming: this.cfg.maxHamming, longEdge: this.cfg.longEdge, maxHz: this.cfg.maxHz })
+    const c = JSON.stringify({ dict: this.cfg.dict, maxHamming: this.cfg.maxHamming, longEdge: this.cfg.longEdge, maxHz: this._rate() })
     if (c !== this._sentCfg) { w.postMessage({ type: 'config', cfg: JSON.parse(c) }); this._sentCfg = c }
   }
 
@@ -222,11 +231,6 @@ export class ArucoTracking {
     this._frameNo++
     if (!this.enabled && !this._calib) return
     const dicts = this._dicts()
-    if (!dicts.length) {   // nothing anchored nearby and no calibration: no work at all
-      if (this._streamKey) this._stopStream()
-      if (this._last) { this._last = null; this._clearOverlay() }
-      return
-    }
     // Engine läuft: ihr Graustufenbild je Frame (CameraPixelArray) statt Canvas-Readback.
     if (this.tracker?.active && this.tracker.pixels) {
       if (this._streamKey) this._stopStream()
@@ -256,7 +260,7 @@ export class ArucoTracking {
     const px = this.tracker.pixels
     if (!px || px.seq === this._pixSeq || this._pending > 0) return
     const now = performance.now()
-    if (now - this._pixAt < 1000 / Math.min(this.cfg.maxHz, this.cfg.engineMaxHz || this.cfg.maxHz)) return
+    if (now - this._pixAt < 1000 / this._rate()) return
     this._pixSeq = px.seq; this._pixAt = now
     const { rows, cols, rowBytes, pixels } = px
     const t0 = performance.now()
@@ -302,7 +306,12 @@ export class ArucoTracking {
     // minus Kameralatenz; im Hauptthread-Grab die eigene Abholzeit.
     const capturedAt = m.atEpoch ? (m.atEpoch - performance.timeOrigin - this.cfg.cameraLatencyMs) : (m.mainAt || performance.now())
     for (const d of detections) d.capturedAt = capturedAt
-    this._last = { at: performance.now(), capturedAt, frame, detections, snap: this._snapFrom(detections) }
+    // Unbekannte Tags (kein verankertes Objekt dazu im Umkreis): zum Antippen anbieten.
+    const known = new Set(detections.map(d => d.key))
+    const unknown = this.enabled ? markers
+      .filter(mk => !known.has(`${mk.dict}:${mk.id}`) && !this._ignored.has(`${mk.dict}:${mk.id}`) && sideOf(mk.corners) * (mk.pxScale || 1) >= this.cfg.minSide)
+      .map(mk => ({ key: `${mk.dict}:${mk.id}`, dict: mk.dict, id: mk.id, corners: mk.corners, side: sideOf(mk.corners), hamming: mk.hamming, capturedAt })) : []
+    this._last = { at: performance.now(), capturedAt, frame, detections, unknown, snap: this._snapFrom(detections) }
     if (this.cfg.overlay) this._draw()
   }
 
@@ -476,6 +485,50 @@ export class ArucoTracking {
     return l && performance.now() - l.at <= SNAP_MAX_AGE_MS ? l.detections : []
   }
 
+  /** Fresh tags without an anchored object: { key, dict, id, corners, side }. */
+  unknownDetections() {
+    const l = this._last
+    return l && performance.now() - l.at <= 1500 ? (l.unknown || []) : []
+  }
+
+  /** Hide a tag for this session (dict:id). */
+  ignore(key) { this._ignored.add(key) }
+
+  /** Which tag (known or unknown) lies under a screen point (CSS px of the AR view)? */
+  tapTest(x, y, marginPx = 14) {
+    const l = this._last
+    if (!l || performance.now() - l.at > 1500) return null
+    const c = this._canvas
+    const viewW = c?.clientWidth || window.innerWidth, viewH = c?.clientHeight || window.innerHeight
+    const inside = (corners) => {
+      const P = corners.map(p => this.frames.toScreen(l.frame, p.x, p.y, viewW, viewH))
+      // point in convex quad with margin: inside if left of every edge (either winding) — test both
+      let pos = 0, neg = 0
+      for (let i = 0; i < 4; i++) {
+        const a = P[i], b = P[(i + 1) % 4]
+        const cross = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+        const dist = cross / len
+        if (dist >= -marginPx) pos++
+        if (dist <= marginPx) neg++
+      }
+      return pos === 4 || neg === 4
+    }
+    for (const d of l.detections || []) if (inside(d.corners)) return { kind: 'known', det: d }
+    for (const u of l.unknown || []) if (inside(u.corners)) return { kind: 'unknown', det: u }
+    return null
+  }
+
+  /** Pose of an unknown tag for a given edge length: { pose: {bestRotation, bestTranslation, bestError}, capturedAt, f }. */
+  poseForUnknown(u, sizeM) {
+    const l = this._last
+    if (!l?.frame) return null
+    const { f, source } = this._focal(l.frame)
+    const centred = centerCorners(u.corners, l.frame.width, l.frame.height)
+    const r = solvePlanarPose(centred, sizeM * 1000, f, this._posit(sizeM * 1000, f))
+    return { pose: { bestRotation: r.R, bestTranslation: r.t, bestError: r.rms }, capturedAt: u.capturedAt ?? l.capturedAt, f, fSource: source, rms: r.rms }
+  }
+
   /** True while a fresh tag is in view and its corners have not moved for the
    *  last few detections: the tag says "the phone is still" more reliably than
    *  the orientation sensor, whose noise (0.2°/frame measured) is what makes a
@@ -508,6 +561,7 @@ export class ArucoTracking {
       candidates: this._cands.size, anchoredObjects: this._anchored?.count ?? 0, nearestAnchoredM: this._anchored?.nearestM ?? null,
       nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this.cfg.radiusM,
       fn, calibrated, fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
+      unknown: (this._last?.unknown || []).map(u => u.key), rateHz: this._rate(),
       calibrating: !!this._calib, headingSign: this.cfg.headingSign, thetaOffsetDeg: this.cfg.thetaOffsetDeg,
       yaw: this._lastYaw || null, yawFixDeg: typeof this.getYawFix === 'function' ? this.getYawFix() : null,
       jitter: this.jitter(), still: this.still() }
@@ -566,7 +620,8 @@ export class ArucoTracking {
   _draw() {
     const l = this._last
     const dets = l?.detections || []
-    if (!dets.length) { this._clearOverlay(); return }
+    const unknown = this.cfg.showUnknown ? (l?.unknown || []) : []
+    if (!dets.length && !unknown.length) { this._clearOverlay(); return }
     const c = this._ensureCanvas(), ctx = c.getContext('2d')
     // The AR area is the overlay's own box (the tab bar makes it smaller than the
     // window); sizes from the window would stretch x — measured on the device.
@@ -591,6 +646,8 @@ export class ArucoTracking {
       }
     }
     for (const d of dets) draw(d.corners, '#ffcf6f', `${this.getRecordName(d.objId)} · ${d.distM.toFixed(2)} m`)
+    ctx.lineWidth = 1.5 * dpr
+    for (const u of unknown) draw(u.corners, 'rgba(200,210,220,0.8)', `ID ${u.id} · antippen`)
   }
 
   dispose() {

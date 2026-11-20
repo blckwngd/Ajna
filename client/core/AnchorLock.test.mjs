@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as B from '@babylonjs/core/Maths/math.vector.js'
-import { tagInCamera, tagInObject, objectWorldFromDetection, childWorldFromLocal, AnchorLock } from './AnchorLock.js'
+import { tagInCamera, tagInObject, objectWorldFromDetection, childWorldFromLocal, AnchorLock, anchorPlacementFromTagWorld, tagPoseInObject } from './AnchorLock.js'
 import { facingNormalCam } from './ArucoPose.js'
 import { POS } from './vendor/js-aruco2/index.js'
 
@@ -89,4 +89,23 @@ test('AnchorLock pauses the object while seen, places children, releases after t
   assert.equal(objs.rack.transformPaused, false)
   assert.equal(objs.rack.root.rotationQuaternion, null)
   assert.equal(objs.srv.transformPaused, false)
+})
+
+test('a tag world matrix becomes record fields: position, altitude above ground, heading from the facing', () => {
+  const geo = { toWorld: (x, y, z) => ({ lat: 50 + z / 111320, lon: 7 + x / 71000 }), terrainHeightAt: () => 0.5 }
+  // tag at (10, 1.7, 5) facing +x (east)
+  const M = B.Matrix.Compose(B.Vector3.One(), B.Quaternion.RotationYawPitchRoll(Math.PI / 2, 0, 0), new B.Vector3(10, 1.7, 5))
+  const r = anchorPlacementFromTagWorld(B, M, geo)
+  near(r.altitude, 1.2)
+  near(r.lon, 7 + 10 / 71000, 1e-9); near(r.lat, 50 + 5 / 111320, 1e-9)
+  // facing yaw +90° → rotation.y = −heading convention → heading 270
+  near(r.heading, 270, 1e-6)
+})
+
+test('the pose of a second tag relative to the object round-trips through tagInObject', () => {
+  const objectWorld = B.Matrix.Compose(B.Vector3.One(), B.Quaternion.RotationYawPitchRoll(0.4, 0, 0), new B.Vector3(3, 1, -2))
+  const pose = { x: 0.5, y: -1, z: 0.1, rx: 0, ry: 30, rz: 0 }
+  const tagWorld = tagInObject(B, pose).multiply(objectWorld)
+  const back = tagPoseInObject(B, tagWorld, objectWorld)
+  near(back.x, 0.5, 1e-3); near(back.y, -1, 1e-3); near(back.z, 0.1, 1e-3); near(back.ry, 30, 1e-2); near(back.rx, 0, 1e-2)
 })

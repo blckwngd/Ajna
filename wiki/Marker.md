@@ -59,8 +59,12 @@ steht dann relativ dazu richtig.
    Gizmo (Objekt antippen → Pfeile verschieben, Ring dreht): die Tafel wandert
    live mit, und beim Loslassen werden Koordinaten, Höhe und Ausrichtung
    gespeichert. Höhe über dem Boden ist das Feld **Höhe** des Objekts.
-3. Im Feld **State (JSON)** die Verankerung eintragen; `sizeM` ist die Kante
-   des schwarzen Quadrats in Metern:
+3. Entweder in der AR-Ansicht den Tag **antippen** (er erscheint grau mit
+   „antippen", sobald die Kamera ihn sieht), die Kantenlänge bestätigen und
+   *Neues Objekt an diesem Tag* wählen — Lage, Höhe und Ausrichtung kommen
+   dann aus der Messung. Oder von Hand im Feld **State (JSON)** die
+   Verankerung eintragen; `sizeM` ist die Kante des schwarzen Quadrats in
+   Metern:
 
    ```json
    { "anchor": { "mode": "fixed", "tags": [ { "kind": "aruco", "id": 17, "sizeM": 0.06 } ] } }
@@ -139,11 +143,15 @@ Kein Tag ist ausgezeichnet. **Entfernen** heißt Eintrag löschen, die übrigen
 bleiben richtig — auch der erste. Ein Tag, der nur als Startpunkt in einer
 Zimmerecke klebte, kann nach dem Einrichten wieder weg.
 
-> **Heute:** die Posen von Hand eintragen (Maßband). **Geplant (Schritt 3):**
-> Der Detektor liest ständig alle Tags, unbekannte erscheinen grau. Antippen
-> fragt die Größe und bietet an: *Neues Objekt an diesem Tag*, *An vorgemerktes
-> Objekt binden* oder — wenn gerade ein bekannter Tag desselben Objekts im Bild
-> ist — *Verankerung erweitern*; dann misst die App die Pose selbst.
+> **Ohne Maßband:** Das Objekt im Menü **📌 Zum Platzieren vormerken**. In
+> der AR-Ansicht liest der Detektor ständig alle Tags, unbekannte erscheinen
+> grau mit „antippen". Antippen fragt die Kantenlänge und bietet an: *Neues
+> Objekt an diesem Tag*, *An „…" binden* (das vorgemerkte Objekt hat noch
+> keine Verankerung; es wandert an die gemessene Tag-Lage) oder — wenn gerade
+> ein bekannter Tag desselben Objekts im Bild ist und das Objekt daran hängt —
+> *Verankerung von „…" erweitern*; dann misst die App die relative Pose selbst.
+> *Ignorieren* blendet einen fremden Tag für diese Sitzung aus. Entfernen und
+> Fixiert/Mobil gehen bis zur Editor-Liste weiter über *State (JSON)*.
 
 ## Einschränkungen und Fallen
 

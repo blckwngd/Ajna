@@ -79,7 +79,9 @@ import { MarkerPreview } from "./core/MarkerPreview.js"
 import { MarkerTracking } from "./core/MarkerTracking.js"
 import { ArucoTracking } from "./core/ArucoTracking.js"
 import { ArucoCalibrationHud } from "./core/ArucoCalibrationHud.js"
-import { AnchorLock } from "./core/AnchorLock.js"
+import { AnchorLock, tagInCamera, anchorPlacementFromTagWorld, tagPoseInObject } from "./core/AnchorLock.js"
+import { TagBindDialog } from "./core/TagBindDialog.js"
+import { placingId } from "./core/containers.js"
 import { MobileAnchorWriter } from "./core/MobileAnchorWriter.js"
 import { anchorOf } from "./core/anchors.js"
 import { ArFovCalibration } from "./core/ArFovCalibration.js"
@@ -423,6 +425,7 @@ async function init() {
   const _slamThetaHist = []    // Residuen der Nord-Ausrichtung aus dem Tag (rad), Median gegen das Rauschen
   let markerTracking = null   // wird nach player/geo-Setup instanziiert (braucht Spieler-Position)
   let arucoTracking = null, arucoCalib = null   // ArUco-Detektor + Kalibrier-Panel, ebenfalls nach dem Setup
+  let _tagBind = null, _bindTag = null           // Anlegen per Antippen (nach dem Setup)
   let _markerYawFixRef = null                    // Diagnose: Gier-Korrektur aus dem Tag in Grad (gesetzt im Kamera-Hook)
   // Anker der marker-verankerten Koppelnavigation: letzter Snap (Geo-Position der
   // Kamera, SLAM-Position, gemessene Skala u/m, Zeitstempel). SLAM trägt die
@@ -1811,6 +1814,12 @@ async function init() {
       return
     }
 
+    // Unbekannten ArUco-Tag angetippt? → anlegen / binden / erweitern (Schritt 3).
+    if (arucoTracking?.enabled && !_tagBind?.open) {
+      const hit = arucoTracking.tapTest(scene.pointerX, scene.pointerY)
+      if (hit?.kind === 'unknown') { _bindTag(hit.det).catch(err => console.warn('[marker] binden:', err?.message || err)); return }
+    }
+
     // Wenn der Tap einen In-World-Button getroffen hat: hier nichts mehr
     // tun. InWorldActionMenu setzt skipNextObservers, aber wir prüfen
     // zusätzlich den raw-Pick, falls Observer-Reihenfolge mal wechselt.
@@ -2221,6 +2230,45 @@ async function init() {
     childrenOf: (id) => { try { return ajnaManager.childrenOf?.(id) || [] } catch { return [] } },
   })
   window.anchorLock = anchorLock   // Konsole: anchorLock.enabled = false zum Vergleich
+
+  // Anlegen per Antippen (docs/marker.md, Schritt 3): ein unbekannter Tag wird
+  // zum Objekt, bindet das vorgemerkte Objekt oder erweitert dessen Verankerung.
+  // Die Tag-Lage ist Kameralage (zur Aufnahmezeit) × erkannte Pose — der Snap
+  // rückwärts, nicht die GPS-Position.
+  _tagBind = new TagBindDialog({ parent: arRoot })
+  _bindTag = async (u) => {
+    const markedId = placingId()
+    const markedRec = markedId ? ajnaManager.getObjectById(markedId) : null
+    const marked = markedRec ? { name: markedRec.name || markedRec.id, hasAnchor: !!anchorOf(markedRec), locked: anchorLock.isLocked(markedRec.id) } : null
+    const res = await _tagBind.show({ id: u.id, dict: u.dict, marked })
+    if (!_toast) _toast = new Toast()
+    const say = (m) => _toast.show(m, { title: t('Marker') })
+    if (res.action === 'cancel') return
+    if (res.action === 'ignore') { arucoTracking.ignore(u.key); return }
+    const pf = arucoTracking.poseForUnknown(u, res.sizeM)
+    if (!pf) { say(t('Tag nicht mehr im Bild')); return }
+    const cam = _camWorldAt(pf.capturedAt) || (_playerCam && (_playerCam.getViewMatrix(), _playerCam.getWorldMatrix()))
+    if (!cam) { say(t('Keine Kameralage')); return }
+    const tagWorld = tagInCamera(BABYLON, pf.pose).multiply(cam)
+    const tag = { kind: 'aruco', dict: u.dict, id: u.id, sizeM: res.sizeM }
+    if (res.action === 'new') {
+      const place = anchorPlacementFromTagWorld(BABYLON, tagWorld, geo)
+      const created = await ajnaManager.createObject({ name: res.name, type: 'default', lat: place.lat, lon: place.lon, altitude: place.altitude, heading: place.heading,
+        state: { anchor: { mode: 'fixed', tags: [tag] } } })
+      say(t('„{name}“ am Tag {id} angelegt', { name: created?.name || res.name, id: u.id }))
+    } else if (res.action === 'bind' && markedRec) {
+      const place = anchorPlacementFromTagWorld(BABYLON, tagWorld, geo, objectMap.get(markedRec.id)?.getComponent?.(GeospatialComponent)?.altitudeRef || 'ground')
+      await ajnaManager.updateObject(markedRec.id, { lat: place.lat, lon: place.lon, altitude: place.altitude, heading: place.heading,
+        state: { ...(markedRec.state || {}), anchor: { mode: 'fixed', tags: [tag] } } })
+      say(t('„{name}“ an Tag {id} gebunden', { name: markedRec.name || markedRec.id, id: u.id }))
+    } else if (res.action === 'extend' && markedRec) {
+      const go = objectMap.get(markedRec.id)
+      if (!go?.root || !anchorLock.isLocked(markedRec.id)) { say(t('Zum Erweitern einen bekannten Tag mit ins Bild nehmen.')); return }
+      const pose = tagPoseInObject(BABYLON, tagWorld, go.root.getWorldMatrix())
+      await ajnaManager.addAnchorTag(markedRec.id, { ...tag, pose })
+      say(t('Tag {id} zur Verankerung von „{name}“ hinzugefügt', { id: u.id, name: markedRec.name || markedRec.id }))
+    }
+  }
   // Schritt 5, Grundgerüst: mobile Objekte — wer den Tag sieht, schreibt die Lage.
   const mobileWriter = new MobileAnchorWriter({
     geo, manager: ajnaManager, lock: anchorLock, anchorOf,
