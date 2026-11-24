@@ -122,7 +122,7 @@ export class MobileShell {
     // AKTIVE Ansicht, der Knopf wirkt also in Karte UND AR, und keine der
     // beiden streitet mit der anderen um dieselbe Kennung.
     this._filterFab = getFabBar().createLauncher({
-      id: 'filter', label: 'Inhaltsfilter', emoji: '🗂', hotkey: 'f',
+      id: 'filter', label: 'Inhaltsfilter', emoji: '🧩', hotkey: 'f',
       onClick: () => {
         const dlg = this.getUI?.()?.filterDialog
         if (!dlg?.open) { console.warn('[mobile] filterDialog nicht verfuegbar'); return }
