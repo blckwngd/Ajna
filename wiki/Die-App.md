@@ -65,9 +65,9 @@ In Listen erscheint nur die Warnung — sonst ginge sie in Häkchen unter. Gewö
 ## ⚙️ Einstellungen
 
 Alle Einstellungen gelten **pro Gerät** und liegen lokal im Browser. Die
-Abschnitte lassen sich **einzeln auf- und zuklappen** (Überschrift antippen);
-anfangs ist nur **Konto** offen, der Rest bleibt so, wie du ihn zuletzt
-gelassen hast.
+Abschnitte lassen sich **auf- und zuklappen** (Überschrift antippen); offen
+ist immer nur einer, anfangs **Konto**. Welcher zuletzt offen war, merkt sich
+das Gerät.
 
 | Abschnitt | Inhalt |
 |---|---|

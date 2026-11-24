@@ -162,27 +162,35 @@ html, body {
   font-size: 11px; color: #f1c40f;
   text-transform: uppercase; letter-spacing: 0.06em;
 }
-/* Einklappbare Abschnitte der Einstellungen: große Überschrift als Zeile zum
-   Antippen, Pfeil rechts; offen ist anfangs nur „Konto" (MobileShell._fold). */
-details.settings-fold { padding: 0; }
-details.settings-fold > summary {
-  list-style: none; cursor: pointer; user-select: none;
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 16px; min-height: 48px; box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
+/* Einklappbare Abschnitte der Einstellungen (Akkordeon, MobileShell._fold):
+   große Überschrift als Kopfzeile zum Antippen, ein Pfeil rechts, offen ist
+   immer nur ein Abschnitt. Am Desktop begrenzt die Spalte die Breite, damit
+   Schieberegler nicht über den ganzen Bildschirm laufen. */
+.settings-fold { padding: 0; }
+.settings-fold-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; box-sizing: border-box; padding: 14px 16px; min-height: 54px;
+  background: none; border: 0; color: var(--fg); font: inherit; text-align: left;
+  cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
 }
-details.settings-fold > summary::-webkit-details-marker { display: none; }
-details.settings-fold > summary h3 {
-  margin: 0; font-size: 17px; font-weight: 600; color: var(--fg);
+.settings-fold-head:hover { background: rgba(255,255,255,0.03); }
+.settings-fold-head:focus-visible { outline: 2px solid #f1c40f; outline-offset: -2px; border-radius: 8px; }
+.settings-fold .settings-fold-head h3 {
+  margin: 0; font-size: 19px; font-weight: 600; color: var(--fg);
   text-transform: none; letter-spacing: 0;
 }
-details.settings-fold[open] > summary h3 { color: #f1c40f; }
+.settings-fold.open .settings-fold-head h3 { color: #f1c40f; }
 .settings-fold-chevron {
-  color: var(--fg-muted); font-size: 22px; line-height: 1;
+  color: var(--fg-muted); font-size: 26px; line-height: 1;
   transition: transform 0.15s ease; transform: rotate(0deg);
 }
-details.settings-fold[open] .settings-fold-chevron { transform: rotate(90deg); }
+.settings-fold.open .settings-fold-chevron { transform: rotate(90deg); }
 .settings-fold-body { padding: 0 16px 14px; }
+.settings-fold-body[hidden] { display: none; }
+@media (min-width: 860px) {
+  .settings-view { align-items: center; }
+  .settings-view > * { width: 100%; max-width: 720px; }
+}
 .settings-subhead {
   margin: 16px 0 6px; font-size: 11px; color: #f1c40f;
   text-transform: uppercase; letter-spacing: 0.06em;

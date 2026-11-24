@@ -1167,32 +1167,50 @@ export class MobileShell {
 `
   }
 
-  // ── Einklappbare Abschnitte ───────────────────────────────────────────
-  // Jeder Abschnitt ist ein <details>; offen ist anfangs nur „Konto". Was der
-  // Nutzer auf- oder zuklappt, bleibt pro Gerät gemerkt — auch über den
+  // ── Einklappbare Abschnitte (Akkordeon) ───────────────────────────────
+  // Jeder Abschnitt hat eine Kopfzeile zum Antippen; offen ist immer höchstens
+  // EINER, anfangs „Konto". Welcher, bleibt pro Gerät gemerkt — auch über den
   // Neuaufbau des Panels hinweg, den jedes Wand-/UWB-Ereignis auslöst.
+  // Eigene Kopfzeile statt <details>: der native Pfeil ist je nach Browser
+  // nicht wegzubekommen und stünde neben dem eigenen.
   static OPEN_KEY = 'ajna.settings.open'
-  static DEFAULT_OPEN = ['account']
-  _openSections() {
-    if (this._openSet) return this._openSet
-    let list = null
-    try { const v = JSON.parse(localStorage.getItem(MobileShell.OPEN_KEY) || 'null'); if (Array.isArray(v)) list = v } catch {}
-    this._openSet = new Set(list || MobileShell.DEFAULT_OPEN)
-    return this._openSet
+  static DEFAULT_OPEN = 'account'
+  _openSection() {
+    if (this._openId !== undefined) return this._openId
+    let id = MobileShell.DEFAULT_OPEN
+    try {
+      const v = JSON.parse(localStorage.getItem(MobileShell.OPEN_KEY) || 'null')
+      if (Array.isArray(v)) id = v[0] ?? null          // older builds stored a list
+      else if (v === null || typeof v === 'string') id = v
+    } catch {}
+    this._openId = id
+    return id
   }
   _setSectionOpen(id, open) {
-    const set = this._openSections()
-    if (open) set.add(id); else set.delete(id)
-    try { localStorage.setItem(MobileShell.OPEN_KEY, JSON.stringify([...set])) } catch {}
+    this._openId = open ? id : (this._openSection() === id ? null : this._openSection())
+    try { localStorage.setItem(MobileShell.OPEN_KEY, JSON.stringify(this._openId)) } catch {}
+  }
+  /** Accordion: open `id` (closing the others) or close it if it is the open one. */
+  _toggleSection(root, id) {
+    const willOpen = this._openSection() !== id
+    this._setSectionOpen(id, willOpen)
+    for (const sec of root.querySelectorAll('.settings-fold')) {
+      const on = sec.dataset.section === this._openId
+      sec.classList.toggle('open', on)
+      const body = sec.querySelector(':scope > .settings-fold-body')
+      if (body) body.hidden = !on
+      sec.querySelector(':scope > .settings-fold-head')?.setAttribute('aria-expanded', String(on))
+    }
+    if (willOpen) root.querySelector(`.settings-fold[data-section="${id}"]`)?.scrollIntoView({ block: 'nearest' })
   }
   /** One collapsible settings section. `body` is trusted template HTML. */
   _fold(id, title, body) {
-    const open = this._openSections().has(id)
+    const open = this._openSection() === id
     return `
-      <details class="settings-section settings-fold" data-section="${id}" ${open ? 'open' : ''}>
-        <summary><h3>${escapeHtml(title)}</h3><span class="settings-fold-chevron" aria-hidden="true">›</span></summary>
-        <div class="settings-fold-body">${body}</div>
-      </details>`
+      <section class="settings-section settings-fold${open ? ' open' : ''}" data-section="${id}">
+        <button type="button" class="settings-fold-head" aria-expanded="${open}"><h3>${escapeHtml(title)}</h3><span class="settings-fold-chevron" aria-hidden="true">›</span></button>
+        <div class="settings-fold-body"${open ? '' : ' hidden'}>${body}</div>
+      </section>`
   }
 
   _renderSettings() {
@@ -1488,9 +1506,10 @@ export class MobileShell {
       `)}
     `
 
-    // Auf-/Zuklappen merken (und nicht beim Neuaufbau verlieren).
-    for (const d of root.querySelectorAll('details.settings-fold')) {
-      d.addEventListener('toggle', () => this._setSectionOpen(d.dataset.section, d.open))
+    // Akkordeon: Kopfzeile antippen öffnet den Abschnitt und schließt den
+    // bisherigen; der Zustand überlebt den Neuaufbau des Panels.
+    for (const head of root.querySelectorAll('.settings-fold-head')) {
+      head.addEventListener('click', () => this._toggleSection(root, head.closest('.settings-fold').dataset.section))
     }
 
     this._wireSettingsEvents(root)
