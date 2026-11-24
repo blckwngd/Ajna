@@ -21,7 +21,6 @@
 // `onAction` meldet, was der Spieler ausgelöst hat, `onReload` holt nach.
 // Übersetzt wird in core/questMapping.js, nicht hier.
 
-import { makeDraggable } from './draggable.js'
 import { getFabBar } from './FabBar.js'
 import { t } from './i18n.js'
 import { klickDaneben } from './klickDaneben.js'
@@ -294,7 +293,7 @@ export class QuestPanel {
     this.parent.appendChild(b)
     this.fab = b
     this._badgeEl = b.querySelector('.qp-badge')
-    this._fabDrag = makeDraggable(b, { key: 'ajna.quests.fab', onClick: () => this.toggle() })
+    b.addEventListener('click', () => this.toggle())
     this._fabUnreg = getFabBar().register({
       id: 'quests', el: b, label: 'Aufträge', hotkey: 'q',   // Q wie Quest — A gehört der WASD-Steuerung
       toggle: () => this.toggle(), close: () => this.close(),

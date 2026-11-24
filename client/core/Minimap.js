@@ -371,7 +371,7 @@ export class Minimap {
     this.fab.title = 'Minimap'
     this.fab.textContent = '🧭'
     this.container.appendChild(this.fab)
-    this._fabDrag = makeDraggable(this.fab, { key: 'ajna.minimap.fab', onClick: () => this.toggle() })
+    this.fab.addEventListener('click', () => this.toggle())
     // Erneutes Anmelden unter derselben Kennung ersetzt den Eintrag — _buildDom
     // läuft beim An- und Abdocken wieder, und ein toter Knopf darf nicht als
     // Tastenziel zurückbleiben.

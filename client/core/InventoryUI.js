@@ -15,7 +15,6 @@
 // und injiziert eigenes CSS. Der Host reicht nur Callbacks herein.
 
 import { iconOf } from './Appearance.js'
-import { makeDraggable } from './draggable.js'
 import { getFabBar } from './FabBar.js'
 import { t } from './i18n.js'
 import { klickDaneben } from './klickDaneben.js'
@@ -108,9 +107,8 @@ export class InventoryUI {
     this.fab.title = 'Inventar'
     this.fab.textContent = '🎒'
     this.container.appendChild(this.fab)
-    // Verschiebbar (Position gemerkt); Tap ohne Bewegung öffnet/schließt.
-    this._dragCleanup = makeDraggable(this.fab, { key: 'ajna.inv.pos', onClick: () => this.toggle() })
-    // Gemeinsam mit den übrigen schwebenden Knöpfen ein- und ausblendbar.
+    this.fab.addEventListener('click', () => this.toggle())
+    // In der Leiste am rechten Rand, mit den übrigen Knöpfen (FabBar).
     this._fabUnreg = getFabBar().register({
       id: 'inventory', el: this.fab, label: 'Inventar', hotkey: 'i',
       toggle: () => this.toggle(), close: () => this.close(),

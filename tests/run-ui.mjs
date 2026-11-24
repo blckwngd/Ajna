@@ -4380,49 +4380,42 @@ console.log('\n── Erweiterte Funktionen')
     /import \{ isAdvanced, setAdvanced \} from '\.\/advancedMode\.js'/.test(shell))
 }
 
-// ─── Schwebende Knöpfe als EINE Leiste (FabBar) ──────────────────────────
+// ─── Die Knöpfe als EINE Leiste am rechten Rand (FabBar) ─────────────────
 // Die Tastenregel selbst steht in client/core/FabBar.test.mjs; hier geht es um
-// die Verdrahtung, die nur am Quelltext zu sehen ist.
+// die Verdrahtung, die nur am Quelltext zu sehen ist. Seit 24.11.: Leiste
+// statt verstreuter Knöpfe — Griff am Rand, anheftbar, Langdruck zeigt den
+// Titel, schließt nach dem Antippen oder einem Tipp daneben.
 {
   const bar = readFileSync(new URL('../client/core/FabBar.js', import.meta.url), 'utf8')
 
-  check('ausgeblendet wird per Klasse mit !important, nicht per style.display',
-    /body\.\$\{OFF_CLASS\} \.\$\{FAB_CLASS\} \{ display: none !important/.test(bar))
-
-  // Das ist der Grund für die Klasse: Minimap und QuestPanel schreiben
-  // style.display selbst. Ohne !important könnte ein ausgeblendeter Knopf von
-  // dort zurückgeholt werden — lautlos und schwer zu finden.
-  for (const [datei, pfad] of [
-    ['Minimap', '../client/core/Minimap.js'],
-    ['QuestPanel', '../client/core/QuestPanel.js'],
-  ]) {
+  check('jeder angemeldete Knopf wandert in die Leiste',
+    /this\._items\.appendChild\(entry\.el\)/.test(bar) && /className = 'ajna-fab-dock'/.test(bar))
+  check('die Leiste sitzt rechts, vertikal zentriert, und fährt animiert heraus (160 ms)',
+    /\.ajna-fab-dock \{[^}]*right: 0; top: 50%/.test(bar) && /transform: translate\(100%, -50%\)/.test(bar)
+    && /transition: transform 160ms/.test(bar) && /\.ajna-fab-dock\.open \{ transform: translate\(0, -50%\); \}/.test(bar))
+  check('die Knöpfe in der Leiste sind größer (56 px, Symbol 27 px) und überstimmen ihr eigenes CSS',
+    /\.ajna-fab-dock \.\$\{FAB_CLASS\} \{[^}]*position: relative !important[^}]*width: 56px !important[^}]*font-size: 27px !important/.test(bar))
+  check('ein Griff am Rand öffnet und schließt die Leiste, auch per Taste H',
+    /class="ajna-fab-handle"/.test(bar)
+    && /this\._handle\.addEventListener\('click', \(\) => this\.toggleVisible\(\)\)/.test(bar)
+    && /if \(key === TOGGLE_KEY\)/.test(bar))
+  check('angeheftet bleibt die Leiste offen, sonst schließt sie nach Antippen oder Tipp daneben',
+    /const STORE_PINNED = 'ajna\.fabs\.pinned'/.test(bar) && /const next = !!on \|\| this\._pinned/.test(bar)
+    && /if \(ev\.target\.closest\(`\.\$\{FAB_CLASS\}`\) && !this\._pinned\) this\.setVisible\(false\)/.test(bar)
+    && /if \(this\._dock\.contains\(ev\.target\)\) return/.test(bar))
+  check('langer Druck zeigt den Titel statt zu drücken',
+    /export const LONG_PRESS_MS = 450/.test(bar) && /this\._suppressClick = true/.test(bar)
+    && /this\._showTip\(btn\)/.test(bar) && /addEventListener\('contextmenu', \(ev\) => ev\.preventDefault\(\)\)/.test(bar))
+  check('die Tasten wirken auch bei geschlossener Leiste',
+    !/if \(!this\._visible\) return\n/.test(bar))
+  check('Anheften überlebt den Reload',
+    /localStorage\.setItem\(key, on \? '1' : '0'\)/.test(bar) && /this\._pinned = readFlag\(STORE_PINNED, false\)/.test(bar))
+  // Die Knöpfe werden nicht mehr gezogen — die Leiste bestimmt ihren Platz.
+  for (const pfad of ['../client/core/InventoryUI.js', '../client/core/Minimap.js', '../client/core/QuestPanel.js', '../client/core/MessageLogPanel.js', '../client/core/FabBar.js']) {
     const src = readFileSync(new URL(pfad, import.meta.url), 'utf8')
-    check(`${datei} setzt weiterhin style.display — deshalb braucht es !important`,
-      /fab\.style\.display = on \? '' : 'none'/.test(src))
+    check(`${pfad.split('/').pop()} zieht seinen Knopf nicht mehr frei herum`,
+      !/makeDraggable\((this\.fab|b|btn|el), \{ key: 'ajna\.(inv\.pos|minimap\.fab|quests\.fab|msglog\.pos|fab\.)/.test(src))
   }
-
-  // DER GRIFF MUSS STEHENBLEIBEN. Trüge er die Marker-Klasse oder meldete er
-  // sich an, würde er sich mit allem anderen ausblenden — und dann gäbe es im
-  // Browser keinen Weg zurück ausser der Taste H und in der App gar keinen.
-  {
-    // Auf die DEFINITION ankern, nicht auf den ersten Treffer: `_ensureHandle()`
-    // wird in register() auch nur aufgerufen, und ein dort beginnender
-    // Ausschnitt nähme createLauncher samt dessen register()-Aufruf mit.
-    const griff = bar.slice(bar.indexOf('\n  _ensureHandle() {'), bar.indexOf('// ── Tasten'))
-    check('der Randgriff meldet sich NICHT als ausblendbarer Knopf an',
-      griff.length > 100 && !/this\.register\(/.test(griff))
-    check('der Randgriff trägt die Marker-Klasse nicht',
-      /className = 'ajna-fab-handle'/.test(griff) && !/classList\.add\(FAB_CLASS\)/.test(griff))
-  }
-
-  check('eine ausgeblendete Leiste reagiert nicht auf die Einzeltasten',
-    /if \(!this\._visible\) return/.test(bar))
-  check('die Umschalt-Taste wirkt auch ausgeblendet',
-    bar.indexOf('if (key === TOGGLE_KEY)') < bar.indexOf('if (!this._visible) return'))
-  check('Ausblenden schliesst auch die offenen Fenster',
-    /if \(!next\) for \(const e of this\.entries\.values\(\)\) \{ try \{ e\.close\?\.\(\)/.test(bar))
-  check('der Zustand überlebt den Reload',
-    /localStorage\.setItem\(key, on \? '1' : '0'\)/.test(bar))
 
   // Alle vier bestehenden Knöpfe melden sich an, mit eigener Taste.
   const erwartet = [
@@ -4713,14 +4706,10 @@ console.log('\n── Start ohne Abbruch')
   // `.then` gefragt — „AimDevices.then() is not implemented".
   check('das Plugin reist in einer Schachtel, nie als Rückgabewert einer async-Funktion',
     /return \{ plugin: /.test(dev) && /\(await aimPlugin\(\)\)\.plugin/.test(dev) && !/return registerPlugin\(/.test(dev))
-  // The friends button had `position:relative` (for its badge) — that beat the
-  // bar's `fixed`, and once dragged it sat below the screen.
-  const { readdirSync } = await import('node:fs')
-  const verschoben = readdirSync(new URL('../client/core/', import.meta.url))
-    .filter(n => n.endsWith('.js'))
-    .filter(n => /\.ajna-fab-[a-z]+\s*\{[^}]*position\s*:\s*(relative|static|absolute)/.test(
-      readFileSync(new URL(`../client/core/${n}`, import.meta.url), 'utf8')))
-  check('kein Knopf der Leiste überschreibt ihr position:fixed', verschoben.length === 0, verschoben.join(' | '))
+  // The badges (friends, quests, chat) hang absolutely on their button — the
+  // dock therefore forces `position: relative`, never `static`.
+  check('die Leiste lässt den Knöpfen ihr Abzeichen (position relative, nicht static)',
+    (() => { const bar = readFileSync(new URL('../client/core/FabBar.js', import.meta.url), 'utf8'); return /position: relative !important/.test(bar) && !/position: static !important/.test(bar) })())
 }
 
 // ── Zeigepfad ohne schnelle Zeitgeber (gemessen 27.10.) ──────────────────

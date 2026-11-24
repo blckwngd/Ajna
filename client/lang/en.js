@@ -608,6 +608,13 @@ export const texte = {
   'ab Karma 3': 'karma 3 and up',
   'ab Karma 4': 'karma 4 and up',
   'ab Karma 5': 'karma 5 and up',
+  // Leiste der Knöpfe am rechten Rand (FabBar)
+  'Leiste öffnen': 'Open bar',
+  'Leiste schließen': 'Close bar',
+  'Leiste öffnen oder schließen': 'Open or close the bar',
+  'Leiste anheften': 'Pin the bar',
+  'Leiste anheften — bleibt offen': 'Pin the bar — it stays open',
+  'Leiste lösen — schließt nach dem Antippen wieder': 'Unpin the bar — it closes after a tap',
 }
 
 export default texte

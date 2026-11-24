@@ -8,7 +8,6 @@
 // (MessageLog/localStorage), das Fenster ist nur die Ansicht.
 
 import { messageLog, CATS } from './MessageLog.js'
-import { makeDraggable } from './draggable.js'
 import { getFabBar } from './FabBar.js'
 import { Toast } from './Toast.js'
 import { t } from './i18n.js'
@@ -264,8 +263,7 @@ export class MessageLogPanel {
     this.parent.appendChild(btn)
     this._launcher = btn
     this._badge = btn.querySelector('.mlg-badge')
-    // Verschiebbar (Position gemerkt); Tap ohne Bewegung öffnet/schließt.
-    this._dragCleanup = makeDraggable(btn, { key: 'ajna.msglog.pos', onClick: () => this.toggle() })
+    btn.addEventListener('click', () => this.toggle())
     // „Chat (C)" — das Fenster ist in erster Linie das Gespräch, der Verlauf
     // steckt als Reiter darin. Die Taste schaltet es an und aus.
     this._fabUnreg = getFabBar().register({
