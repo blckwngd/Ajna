@@ -381,6 +381,15 @@ export const texte = {
   'Kein Kompass — Peilen nicht möglich': 'No compass — pointing unavailable',
   'Objekt': 'Object',
 
+  // ── Einstellungen: Abschnitte ──────────────────────────────────────────
+  'Konto': 'Account',
+  'Privatsphäre': 'Privacy',
+  'Sprache & Audio': 'Language & audio',
+  'AR-Ansicht': 'AR view',
+  'Tracking': 'Tracking',
+  'Geräte': 'Devices',
+  'Woran sich die AR-Ansicht ausrichtet: Kamera, Bewegungs-Tracking (SLAM) und Marker.': 'What the AR view aligns to: camera, motion tracking (SLAM) and markers.',
+
   // ── Marker: Anlegen per Antippen, Verankerung ──────────────────────────
   'Unbekannter Tag': 'Unknown tag',
   'Abbrechen': 'Cancel',

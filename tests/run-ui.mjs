@@ -4344,6 +4344,24 @@ console.log('\n── Erweiterte Funktionen')
 
   check('der Schalter selbst ist immer sichtbar',
     /data-action="advanced-toggle"/.test(shell))
+
+  // Einklappbare Abschnitte: große Überschrift, nur „Konto" anfangs offen,
+  // Zustand pro Gerät gemerkt und beim Neuaufbau des Panels wiederhergestellt.
+  check('die Einstellungen bestehen aus einklappbaren Abschnitten',
+    /_fold\(id, title, body\)/.test(shell) && /<details class="settings-section settings-fold" data-section="\$\{id\}"/.test(shell)
+    && /<summary><h3>\$\{escapeHtml\(title\)\}<\/h3>/.test(shell))
+  check('anfangs ist nur „Konto" aufgeklappt',
+    /static DEFAULT_OPEN = \['account'\]/.test(shell) && /_fold\('account', t\('Konto'\)/.test(shell))
+  check('Auf- und Zuklappen wird pro Gerät gemerkt',
+    /static OPEN_KEY = 'ajna\.settings\.open'/.test(shell) && /addEventListener\('toggle', \(\) => this\._setSectionOpen\(d\.dataset\.section, d\.open\)\)/.test(shell))
+  check('die Gliederung: Konto, Privatsphäre, Sprache & Audio, Sichtweite, AR-Ansicht, Tracking, Geräte, System, Debug, Hilfe',
+    ['account','privacy','display','range','ar','tracking','devices','system','debug','help'].every(id => new RegExp(`_fold\\('${id}', `).test(shell)))
+  check('Tracking (Kamera, SLAM, Marker, Kalibrierung) hat einen eigenen Abschnitt',
+    (() => { const i = shell.indexOf("_fold('tracking'"), j = shell.indexOf("_fold('system'"); const blk = shell.slice(i, j); return /data-field="ar-camera"/.test(blk) && /data-field="track-slam"/.test(blk) && /data-field="track-marker"/.test(blk) && /data-action="aruco-calibrate"/.test(blk) })())
+  check('Hintergrund, Standort und Erweitert sind zu „System" zusammengelegt',
+    (() => { const i = shell.indexOf("_fold('system'"), j = shell.indexOf("_fold('help'"); const blk = shell.slice(i, j); return /data-field="bg-service"/.test(blk) && /data-field="real-gps"/.test(blk) && /data-action="advanced-toggle"/.test(blk) })())
+  check('die Überschrift der Abschnitte ist groß, die alte Kapitälchen-Zeile bleibt den Geräte-Fenstern',
+    (() => { const html = readFileSync(new URL('../client/index.html', import.meta.url), 'utf8'); return /details\.settings-fold > summary h3 \{\s*margin: 0; font-size: 17px/.test(html) && /\.settings-section h3 \{\s*margin: 0 0 10px;\s*font-size: 11px/.test(html) })())
   check('das Umlegen rendert neu, statt nur einzublenden',
     /advanced-toggle[\s\S]{0,300}setAdvanced\(e\.target\.checked\)[\s\S]{0,120}_renderSettings\(\)/.test(shell))
   check('advancedMode wird importiert, nicht nachgebaut',

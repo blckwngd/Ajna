@@ -1092,8 +1092,7 @@ export class MobileShell {
       <!-- Geräte: nur Verbinden + Status + Tür zu den geräte-spezifischen
            Einstellungen (alles, was nur mit verbundenem Gerät sinnvoll ist,
            liegt im jeweiligen Modal). -->
-      <section class="settings-section">
-        <h3>Geräte</h3>
+      ${this._fold('devices', t('Geräte'), `
         <div class="settings-row">
           <div class="label">
             <div>Zauberstab</div>
@@ -1133,15 +1132,14 @@ export class MobileShell {
           </div>
           <button class="settings-btn-inline" data-action="aim-settings">Einstellungen</button>
         </div>
-      </section>
+      `)}
 `
   }
 
   /** Abschnitt „Debug" samt Ereignis-Protokoll — ebenfalls nur erweitert. */
   _renderDebugSektion() {
     return `
-      <section class="settings-section">
-        <h3>Debug</h3>
+      ${this._fold('debug', t('Debug'), `
         <div class="settings-row">
           <div class="label">GPS</div>
           <div class="meta" data-role="debug-gps">—</div>
@@ -1158,18 +1156,43 @@ export class MobileShell {
           <div class="label">UWB</div>
           <div class="meta" data-role="debug-uwb">—</div>
         </div>
-      </section>
-
-      <section class="settings-section">
-        <details>
-          <summary>Debug-Log (Events)</summary>
+        <details style="margin-top:10px">
+          <summary class="meta">Debug-Log (Events)</summary>
           <div style="display:flex;justify-content:flex-end;margin:6px 0">
             <button class="settings-btn secondary" data-action="debug-log-clear" style="width:auto;padding:2px 10px">Leeren</button>
           </div>
           <pre data-role="debug-log" style="max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:11px ui-monospace,Menlo,Consolas,monospace;background:rgba(0,0,0,0.25);padding:8px;border-radius:6px;margin:0">${escapeHtml(this._debugLogText())}</pre>
         </details>
-      </section>
+      `)}
 `
+  }
+
+  // ── Einklappbare Abschnitte ───────────────────────────────────────────
+  // Jeder Abschnitt ist ein <details>; offen ist anfangs nur „Konto". Was der
+  // Nutzer auf- oder zuklappt, bleibt pro Gerät gemerkt — auch über den
+  // Neuaufbau des Panels hinweg, den jedes Wand-/UWB-Ereignis auslöst.
+  static OPEN_KEY = 'ajna.settings.open'
+  static DEFAULT_OPEN = ['account']
+  _openSections() {
+    if (this._openSet) return this._openSet
+    let list = null
+    try { const v = JSON.parse(localStorage.getItem(MobileShell.OPEN_KEY) || 'null'); if (Array.isArray(v)) list = v } catch {}
+    this._openSet = new Set(list || MobileShell.DEFAULT_OPEN)
+    return this._openSet
+  }
+  _setSectionOpen(id, open) {
+    const set = this._openSections()
+    if (open) set.add(id); else set.delete(id)
+    try { localStorage.setItem(MobileShell.OPEN_KEY, JSON.stringify([...set])) } catch {}
+  }
+  /** One collapsible settings section. `body` is trusted template HTML. */
+  _fold(id, title, body) {
+    const open = this._openSections().has(id)
+    return `
+      <details class="settings-section settings-fold" data-section="${id}" ${open ? 'open' : ''}>
+        <summary><h3>${escapeHtml(title)}</h3><span class="settings-fold-chevron" aria-hidden="true">›</span></summary>
+        <div class="settings-fold-body">${body}</div>
+      </details>`
   }
 
   _renderSettings() {
@@ -1216,8 +1239,7 @@ export class MobileShell {
     }
 
     root.innerHTML = `
-      <section class="settings-section">
-        <h3>Zugang</h3>
+      ${this._fold('account', t('Konto'), `
         ${loggedIn ? `
           <div class="settings-row">
             <div class="label">
@@ -1246,17 +1268,13 @@ export class MobileShell {
           <button class="settings-btn" data-action="login">Login</button>
           <div class="meta" data-role="login-status" style="margin-top:6px"></div>
         `}
-      </section>
-
-      <section class="settings-section">
-        <h3>${t('Verwaltung')}</h3>
+        <div class="settings-subhead">${t('Verwaltung')}</div>
         <button class="settings-btn secondary" data-action="server">Server</button>
         <button class="settings-btn secondary" data-action="profile" ${loggedIn ? '' : 'disabled'}>Profil</button>
         <button class="settings-btn secondary" data-action="filter" ${loggedIn ? '' : 'disabled'}>Inhaltsfilter</button>
-      </section>
+      `)}
 
-      <section class="settings-section">
-        <h3>Privatsphäre</h3>
+      ${this._fold('privacy', t('Privatsphäre'), `
         <div class="meta" style="display:flex;align-items:center;gap:4px">
           <span>Standort-Freigabe für neue Server</span>
           <span data-role="privacy-info"></span>
@@ -1266,28 +1284,22 @@ export class MobileShell {
         </select>
         <div class="meta" data-role="privacy-overrides" style="margin-top:6px"></div>
         <button class="settings-btn secondary" data-action="privacy-apply-all" style="margin-top:6px">Auf alle Server anwenden</button>
-      </section>
+      `)}
 
-      <section class="settings-section">
-        <h3>${t('Sprache')}</h3>
+      ${this._fold('display', t('Sprache & Audio'), `
         <select data-field="sprache" class="settings-select">
           ${SPRACHEN.map(s => `<option value="${s.code}">${s.label}</option>`).join('')}
         </select>
         <div class="meta" style="margin-top:6px">
           ${t('Nur die Oberfläche — die Ansicht lädt dabei neu. Auftragstexte und Namen bleiben, wie ihre Verfasser sie geschrieben haben.')}
         </div>
-      </section>
-
-      <section class="settings-section">
-        <h3>${t('Audio')}</h3>
-        <label class="meta" style="display:flex;align-items:center;gap:8px">
+        <label class="meta" style="display:flex;align-items:center;gap:8px;margin-top:12px">
           <input type="checkbox" data-field="wand-audio" ${WandAudioFeedback.isEnabled() ? 'checked' : ''}>
           Audio-Hinweise (Name/Aktion vorlesen)
         </label>
-      </section>
+      `)}
 
-      <section class="settings-section">
-        <h3>${t('Sichtweite')}</h3>
+      ${this._fold('range', t('Sichtweite'), `
         <div class="meta" style="margin-bottom:10px">
           Begrenzt, was die 3D-/AR-Ansicht zeichnet. Kleinere Werte = flüssigeres Bild.
           Wirkt sofort, pro Gerät gespeichert.
@@ -1321,10 +1333,9 @@ export class MobileShell {
           Ab hier stehen Figuren still. Große Figuren werden entsprechend weiter
           animiert. Ganz rechts = unbegrenzt.
         </div>
-      </section>
+      `)}
 
-      <section class="settings-section">
-        <h3>AR-Ansicht</h3>
+      ${this._fold('ar', t('AR-Ansicht'), `
         <label class="meta" style="display:flex;align-items:center;gap:10px">
           <span style="white-space:nowrap">Blickfeld (FOV)</span>
           <input type="range" data-field="ar-fov" min="0.5" max="2.0" step="0.02" value="${arFovFactor}" style="flex:1">
@@ -1345,45 +1356,6 @@ export class MobileShell {
         </label>
         <div class="meta" style="margin-top:6px">
           Falls Objekte im AR spiegelverkehrt liegen (Süd erscheint als Nord): auf 180 setzen (oder Button). Pro Gerät gespeichert.
-        </div>
-        <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:12px">
-          <span style="white-space:nowrap">Kamera</span>
-          <select data-field="ar-camera" class="settings-input" style="width:auto;margin:0;padding:6px 10px;max-width:60%">
-            <option value="" ${arCameraId ? '' : 'selected'}>Automatisch (Rückkamera)</option>
-          </select>
-        </label>
-        <div class="meta" style="margin-top:6px">
-          Welche Rückkamera die AR-Ansicht nutzt. Die Hauptkamera sieht Tags weiter als die Weitwinkel. Nach dem Wechsel neu kalibrieren.
-        </div>
-        <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:12px">
-          <span style="white-space:nowrap">Tracking: SLAM</span>
-          <select data-field="track-slam" class="settings-input" style="width:auto;margin:0;padding:6px 10px">
-            <option value="off" ${trackSlam === 'off' ? 'selected' : ''}>Aus (nur Kompass)</option>
-            <option value="rotation" ${trackSlam === 'rotation' ? 'selected' : ''}>Rotation (Anti-Schwimmen)</option>
-            <option value="full" ${trackSlam === 'full' ? 'selected' : ''}>Voll (Rotation + Position)</option>
-          </select>
-        </label>
-        <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:8px">
-          <span style="white-space:nowrap">Tracking: Marker</span>
-          <select data-field="track-marker" class="settings-input" style="width:auto;margin:0;padding:6px 10px">
-            <option value="0" ${trackMarker === '0' ? 'selected' : ''}>Aus</option>
-            <option value="aruco" ${trackMarker === 'aruco' ? 'selected' : ''}>ArUco-Tags</option>
-            <option value="1" ${trackMarker === '1' ? 'selected' : ''}>Bild-Marker + ArUco-Tags</option>
-          </select>
-        </label>
-        <div class="meta" style="margin-top:6px">
-          Wirkt sofort, auch in laufender AR-Ansicht. ArUco-Tags brauchen weder
-          Tracking-Engine noch Bewegungssensoren; Bild-Marker laufen über die Engine.
-        </div>
-        <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:8px">
-          <span style="white-space:nowrap">Kamera-Kalibrierung</span>
-          <span data-field="aruco-fn" style="flex:1">${arucoFn ? `Brennweite ${arucoFn.toFixed(3)} × Bildkante` : 'nicht kalibriert (Vorgabe 0,78)'}</span>
-          <button type="button" class="settings-btn-inline" data-action="aruco-calibrate" style="width:auto;padding:2px 10px">Kalibrieren…</button>
-        </label>
-        <div class="meta" style="margin-top:6px">
-          Für genaue Abstände zu ArUco-Tags. Das Tag-Blatt
-          <a href="/poc/marker/print.html?ids=0-11&amp;mm=30" target="_blank" rel="noopener">IDs 0–11</a>
-          drucken und in der AR-Ansicht schräg zeigen.
         </div>
         <label class="meta" style="display:flex;align-items:center;gap:8px;margin-top:12px">
           <input type="checkbox" data-field="ar-abs-yaw" ${arAbsYaw ? 'checked' : ''}>
@@ -1433,12 +1405,56 @@ export class MobileShell {
         <div class="meta" style="margin-top:6px">
           Nur Objekte innerhalb dieser Distanz zeigen einen Call-Out — kleiner = weniger visuelles Rauschen.
         </div>
-      </section>
+      `)}
+
+      ${this._fold('tracking', t('Tracking'), `
+        <div class="meta" style="margin-bottom:10px">
+          ${t('Woran sich die AR-Ansicht ausrichtet: Kamera, Bewegungs-Tracking (SLAM) und Marker.')}
+        </div>
+        <label class="meta" style="display:flex;align-items:center;gap:10px">
+          <span style="white-space:nowrap">Kamera</span>
+          <select data-field="ar-camera" class="settings-input" style="width:auto;margin:0;padding:6px 10px;max-width:60%">
+            <option value="" ${arCameraId ? '' : 'selected'}>Automatisch (Rückkamera)</option>
+          </select>
+        </label>
+        <div class="meta" style="margin-top:6px">
+          Welche Rückkamera die AR-Ansicht nutzt. Die Hauptkamera sieht Tags weiter als die Weitwinkel. Nach dem Wechsel neu kalibrieren.
+        </div>
+        <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:12px">
+          <span style="white-space:nowrap">Tracking: SLAM</span>
+          <select data-field="track-slam" class="settings-input" style="width:auto;margin:0;padding:6px 10px">
+            <option value="off" ${trackSlam === 'off' ? 'selected' : ''}>Aus (nur Kompass)</option>
+            <option value="rotation" ${trackSlam === 'rotation' ? 'selected' : ''}>Rotation (Anti-Schwimmen)</option>
+            <option value="full" ${trackSlam === 'full' ? 'selected' : ''}>Voll (Rotation + Position)</option>
+          </select>
+        </label>
+        <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:8px">
+          <span style="white-space:nowrap">Tracking: Marker</span>
+          <select data-field="track-marker" class="settings-input" style="width:auto;margin:0;padding:6px 10px">
+            <option value="0" ${trackMarker === '0' ? 'selected' : ''}>Aus</option>
+            <option value="aruco" ${trackMarker === 'aruco' ? 'selected' : ''}>ArUco-Tags</option>
+            <option value="1" ${trackMarker === '1' ? 'selected' : ''}>Bild-Marker + ArUco-Tags</option>
+          </select>
+        </label>
+        <div class="meta" style="margin-top:6px">
+          Wirkt sofort, auch in laufender AR-Ansicht. ArUco-Tags brauchen weder
+          Tracking-Engine noch Bewegungssensoren; Bild-Marker laufen über die Engine.
+        </div>
+        <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:8px">
+          <span style="white-space:nowrap">Kamera-Kalibrierung</span>
+          <span data-field="aruco-fn" style="flex:1">${arucoFn ? `Brennweite ${arucoFn.toFixed(3)} × Bildkante` : 'nicht kalibriert (Vorgabe 0,78)'}</span>
+          <button type="button" class="settings-btn-inline" data-action="aruco-calibrate" style="width:auto;padding:2px 10px">Kalibrieren…</button>
+        </label>
+        <div class="meta" style="margin-top:6px">
+          Für genaue Abstände zu ArUco-Tags. Das Tag-Blatt
+          <a href="/poc/marker/print.html?ids=0-11&amp;mm=30" target="_blank" rel="noopener">IDs 0–11</a>
+          drucken und in der AR-Ansicht schräg zeigen.
+        </div>
+      `)}
 
       ${erweitert ? this._renderGeraeteSektion() : ''}
 
-      <section class="settings-section">
-        <h3>Hintergrund</h3>
+      ${this._fold('system', t('System'), `
         <label class="meta" style="display:flex;align-items:center;gap:8px;cursor:pointer">
           <input type="checkbox" data-field="bg-service" ${MobileShell._bgServiceOn() ? 'checked' : ''}>
           App im Hintergrund ausführen (dauerhafte Benachrichtigung)
@@ -1448,20 +1464,12 @@ export class MobileShell {
           Steuerung bei gesperrtem Bildschirm aktiv bleiben. Die Benachrichtigung
           zeigt den Verbindungszustand — auch ohne verbundenen Stab.
         </div>
-      </section>
-
-      <section class="settings-section">
-        <h3>Standort</h3>
+        <div style="margin-top:12px"></div>
         <label class="meta" style="display:flex;align-items:center;gap:8px;cursor:pointer">
           <input type="checkbox" data-field="real-gps" ${this.gps && !this.gps.isDummyMode() ? 'checked' : ''}>
           Echtes GPS verwenden (sonst Dummy-Position)
         </label>
-      </section>
-
-      ${erweitert ? this._renderDebugSektion() : ''}
-
-      <section class="settings-section">
-        <h3>${t('Erweitert')}</h3>
+        <div style="margin-top:12px"></div>
         <label class="settings-row" style="cursor:pointer">
           <div class="label">
             <div>${t('Erweiterte Funktionen')}</div>
@@ -1469,15 +1477,21 @@ export class MobileShell {
           </div>
           <input type="checkbox" data-action="advanced-toggle" ${erweitert ? 'checked' : ''}>
         </label>
-      </section>
+      `)}
 
-      <section class="settings-section">
-        <h3>${t('Hilfe')}</h3>
+      ${erweitert ? this._renderDebugSektion() : ''}
+
+      ${this._fold('help', t('Hilfe'), `
         <a class="settings-btn secondary" href="/manual/" target="_blank" rel="noopener"
            style="display:block;text-align:center;text-decoration:none">${t('Handbuch öffnen')}</a>
         <div class="meta" style="margin-top:6px">${t('Anleitung für Benutzung, Betrieb und Entwicklung — liegt auf diesem Server.')}</div>
-      </section>
+      `)}
     `
+
+    // Auf-/Zuklappen merken (und nicht beim Neuaufbau verlieren).
+    for (const d of root.querySelectorAll('details.settings-fold')) {
+      d.addEventListener('toggle', () => this._setSectionOpen(d.dataset.section, d.open))
+    }
 
     this._wireSettingsEvents(root)
     this._updateDebugInfo()

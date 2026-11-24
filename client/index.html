@@ -162,6 +162,31 @@ html, body {
   font-size: 11px; color: #f1c40f;
   text-transform: uppercase; letter-spacing: 0.06em;
 }
+/* Einklappbare Abschnitte der Einstellungen: große Überschrift als Zeile zum
+   Antippen, Pfeil rechts; offen ist anfangs nur „Konto" (MobileShell._fold). */
+details.settings-fold { padding: 0; }
+details.settings-fold > summary {
+  list-style: none; cursor: pointer; user-select: none;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; min-height: 48px; box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+details.settings-fold > summary::-webkit-details-marker { display: none; }
+details.settings-fold > summary h3 {
+  margin: 0; font-size: 17px; font-weight: 600; color: var(--fg);
+  text-transform: none; letter-spacing: 0;
+}
+details.settings-fold[open] > summary h3 { color: #f1c40f; }
+.settings-fold-chevron {
+  color: var(--fg-muted); font-size: 22px; line-height: 1;
+  transition: transform 0.15s ease; transform: rotate(0deg);
+}
+details.settings-fold[open] .settings-fold-chevron { transform: rotate(90deg); }
+.settings-fold-body { padding: 0 16px 14px; }
+.settings-subhead {
+  margin: 16px 0 6px; font-size: 11px; color: #f1c40f;
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
 .settings-row {
   display: flex; align-items: center; gap: 12px;
   padding: 8px 0;

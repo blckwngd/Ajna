@@ -64,20 +64,23 @@ In Listen erscheint nur die Warnung — sonst ginge sie in Häkchen unter. Gewö
 
 ## ⚙️ Einstellungen
 
-Alle Einstellungen gelten **pro Gerät** und liegen lokal im Browser.
+Alle Einstellungen gelten **pro Gerät** und liegen lokal im Browser. Die
+Abschnitte lassen sich **einzeln auf- und zuklappen** (Überschrift antippen);
+anfangs ist nur **Konto** offen, der Rest bleibt so, wie du ihn zuletzt
+gelassen hast.
 
 | Abschnitt | Inhalt |
 |---|---|
-| **Zugang** | Anmelden, abmelden, Server verwalten (mehrere gleichzeitig möglich) |
-| **Verwaltung** | Gruppen, Profil, Standard-Rechte für neue Objekte |
+| **Konto** | Anmelden, abmelden; darunter *Verwaltung*: Server (mehrere gleichzeitig möglich), Profil, Inhaltsfilter |
 | **Privatsphäre** | Standort-Freigabe je Server, siehe [Privatsphäre](Privatsphaere.md) |
-| **Audio** | Namen und Aktionen vorlesen lassen |
-| **Sichtweite** | Wie weit Objekte, Kulisse und Gelände gezeichnet werden |
-| **AR-Ansicht** | Blickfeld, Nord-Offset, Augenhöhe, Kompass-Anzeige, Objekt-Aura, Tracking |
-| **Geräte** | Zauberstab und UWB-Module verbinden |
-| **Hintergrund** | Verhalten der mobilen App im Hintergrund |
-| **Standort** | Quelle der Position, Testmodus |
-| **Debug** | Ebenen ein-/ausblenden, Diagnose |
+| **Sprache & Audio** | Sprache der Oberfläche; Namen und Aktionen vorlesen lassen |
+| **Sichtweite** | Wie weit Objekte, Kulisse, Gelände und Animationen gezeichnet werden |
+| **AR-Ansicht** | Blickfeld, Nord-Offset, Augenhöhe, Kompass-Anzeige, Objekt-Aura, Karten-Kompass |
+| **Tracking** | Kamera, Bewegungs-Tracking (SLAM), Marker, Kamera-Kalibrierung |
+| **Geräte** | Zauberstab, UWB-Module und „Zeigen unterwegs" (nur mit *Erweiterte Funktionen*) |
+| **System** | App im Hintergrund, echtes GPS oder Testposition, erweiterte Funktionen einblenden |
+| **Debug** | Diagnose und Ereignis-Protokoll (nur mit *Erweiterte Funktionen*) |
+| **Hilfe** | Handbuch |
 
 ### Sichtweite
 
