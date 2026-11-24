@@ -1661,16 +1661,17 @@ async function init() {
   // Schwebender Knopf für den Inhaltsfilter — er wird oft gebraucht, und der
   // Weg über Einstellungen → Verwaltung sind drei Antipper. Der Dialog hat
   // keine eigene Panel-Klasse, deshalb baut die Leiste den Knopf selbst.
-  // 🧩 statt einer Lupe: die Lupe ist in Ajna die Adress-Lupe, und der Filter
-  // wählt Teile des Inhalts, er sucht nicht. (🗂 war es bis 24.11. — unter
-  // Windows nur schwarz-weiß und kaum zu erkennen.)
+  // 👓 statt einer Lupe: die Lupe ist in Ajna die Adress-Lupe, und der Filter
+  // bestimmt, was man zu sehen bekommt, er sucht nicht. (🗂 war es bis 24.11.
+  // — unter Windows nur schwarz-weiß und kaum zu erkennen. Einen Trichter
+  // gibt es als Emoji nicht.)
   //
   // Nur im Alleinbetrieb, dieselbe Regel wie beim Inventar: in der Shell meldet
   // die Shell den Knopf an und leitet an die AKTIVE Ansicht weiter — täte es
   // jede Ansicht selbst, stritten Karte und AR um dieselbe Kennung.
   if (!_inShell) {
     getFabBar().createLauncher({
-      id: 'filter', label: 'Inhaltsfilter', emoji: '🧩', hotkey: 'f',
+      id: 'filter', label: 'Inhaltsfilter', emoji: '👓', hotkey: 'f',
       onClick: () => filterDialog.open(),
     })
   }
