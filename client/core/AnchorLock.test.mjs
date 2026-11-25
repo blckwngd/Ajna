@@ -91,6 +91,39 @@ test('AnchorLock pauses the object while seen, places children, releases after t
   assert.equal(objs.srv.transformPaused, false)
 })
 
+test('after the hold the object glides back to its geo pose instead of jumping', () => {
+  const mkRoot = () => ({ position: new B.Vector3(0, 0, 0), rotation: new B.Vector3(0, 0, 0), rotationQuaternion: null, parent: null,
+    getWorldMatrix() { return B.Matrix.Identity() } })
+  const objs = { rack: { root: mkRoot(), transformPaused: false } }
+  const lock = new AnchorLock({ B, getCameraWorld: () => B.Matrix.Identity(), getObject: id => objs[id], childrenOf: () => [], holdMs: 1500, fadeMs: 800 })
+  const det = { objId: 'rack', side: 50, pose: frontal, cand: { tag: { pose: { x: 0, y: 0, z: 0 } } } }
+  lock.update([det], 1000)
+  nearV(objs.rack.root.position, [0, 0, -0.42])            // locked at the detected pose
+  lock.update([], 2000)                                     // gone for 1 s: still held
+  assert.ok(lock.isLocked('rack'))
+  lock.update([], 2600)                                     // 1.6 s: released, glide starts
+  assert.ok(!lock.isLocked('rack') && lock.isFading('rack'))
+  assert.equal(objs.rack.transformPaused, false)
+  // The engine now writes the geo pose each frame (10 m east); the lock blends.
+  objs.rack.root.position.set(10, 0, 0)
+  lock.update([], 3000)                                     // 400 ms of 800: halfway
+  const p = objs.rack.root.position
+  assert.ok(p.x > 4 && p.x < 6, `x ${p.x}`); assert.ok(p.z < 0 && p.z > -0.42, `z ${p.z}`)
+  objs.rack.root.position.set(10, 0, 0)
+  lock.update([], 3500)                                     // 900 ms: done, the engine's pose stands
+  assert.ok(!lock.isFading('rack'))
+  nearV(objs.rack.root.position, [10, 0, 0])
+  // Seen again while gliding: the lock takes over at once, no glide left.
+  lock.update([det], 3600); lock.update([], 3700)
+  objs.rack.root.position.set(10, 0, 0)
+  lock.update([det], 3800)
+  assert.ok(lock.isLocked('rack') && !lock.isFading('rack'))
+  nearV(objs.rack.root.position, [0, 0, -0.42])
+  // releaseAll lets go at once (tracking switched off): no glide.
+  lock.releaseAll()
+  assert.ok(!lock.isLocked('rack') && !lock.isFading('rack'))
+})
+
 test('a tag world matrix becomes record fields: position, altitude above ground, heading from the facing', () => {
   const geo = { toWorld: (x, y, z) => ({ lat: 50 + z / 111320, lon: 7 + x / 71000 }), terrainHeightAt: () => 0.5 }
   // tag at (10, 1.7, 5) facing +x (east)

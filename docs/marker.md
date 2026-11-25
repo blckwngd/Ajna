@@ -454,6 +454,13 @@ die Erkennung (15 Hz) wurde gegen die aktuelle Kamera (60 Hz) gesetzt →
 jetzt stempelt der Worker die Aufnahmezeit (Epoche − `cameraLatencyMs` 40),
 main.js hält 48 Kameramatrizen vor, die Sperre nimmt die passende. Offen am
 Gerät: Kleben beim Schwenken, Latenzwert.
+Aussetzer (Hand vor dem Tag, Bewegungsunschärfe, Bildrand beim Nahsehen):
+die Sperre hält die letzte Lage 1,5 s (`holdMs`) — das IST der Ort — und
+gleitet danach in 0,8 s (`fadeMs`) zur Geo-Lage zurück, statt zu springen;
+ein Sprung liest sich als „weg". Taucht der Tag währenddessen wieder auf,
+übernimmt die Sperre sofort. Beide Werte über `window.anchorLock` stellbar.
+Die Nah-Clip-Ebene der Kameras liegt bei 0,1 m (SLAM-Projektion 0,01 m) —
+was beim Nahsehen „abgeschnitten" wirkt, ist meist der Tag am Bildrand.
 
 ## Stand Schritt 3 (20.11.2026)
 

@@ -107,9 +107,9 @@ function releaseRoot(root) {
 export class AnchorLock {
   /**
    * @param {{B:object, getCameraWorld:()=>object, getObject:(id:string)=>object|null,
-   *          childrenOf:(id:string)=>object[], holdMs?:number, maxDepth?:number}} o
+   *          childrenOf:(id:string)=>object[], holdMs?:number, fadeMs?:number, maxDepth?:number}} o
    */
-  constructor({ B, getCameraWorld, getCameraWorldAt, getObject, childrenOf, holdMs = 400, maxDepth = 3 }) {
+  constructor({ B, getCameraWorld, getCameraWorldAt, getObject, childrenOf, holdMs = 1500, fadeMs = 800, maxDepth = 3 }) {
     this.B = B
     this.getCameraWorld = getCameraWorld
     // Kameralage zum AUFNAHMEZEITPUNKT der Erkennung: die Erkennung kommt 15-mal
@@ -118,11 +118,18 @@ export class AnchorLock {
     this.getCameraWorldAt = getCameraWorldAt || null
     this.getObject = getObject
     this.childrenOf = childrenOf || (() => [])
+    // A tag drops out for a few frames all the time: a hand in front of it,
+    // motion blur, the edge of the picture when one leans in. The object stays
+    // at its last detected pose for holdMs (that IS where it is), and when the
+    // hold runs out it glides back to its geo pose over fadeMs instead of
+    // jumping — a jump reads as "it vanished". Both tunable: window.anchorLock.
     this.holdMs = holdMs
+    this.fadeMs = fadeMs
     this.maxDepth = maxDepth
     this.enabled = true
     this._locked = new Map()   // objId → { at, ids: [objId, ...childIds] }
     this._lastM = new Map()    // objId → { pos, rot } der zuletzt gesetzten Lage (Glättung)
+    this._fading = new Map()   // id (object or child) → { from: {pos, rot}, at } gliding back after release
     this.smoothPosM = 0.03     // kleinere Änderungen werden halb übernommen, größere sofort
     this.smoothRotDeg = 12
   }
@@ -135,14 +142,43 @@ export class AnchorLock {
       for (const d of detections || []) { const b = best.get(d.objId); if (!b || d.side > b.side) best.set(d.objId, d) }
       for (const d of best.values()) { seen.add(d.objId); this._lock(d, now) }
     }
-    for (const [id, l] of this._locked) if (!seen.has(id) && now - l.at > this.holdMs) this._release(id)
+    for (const [id, l] of this._locked) if (!seen.has(id) && now - l.at > this.holdMs) this._release(id, now)
+    this._fade(now)
   }
 
   /** Is this object currently drawn at a detected pose? */
   isLocked(id) { return this._locked.has(id) }
   lockedIds() { return [...this._locked.keys()] }
+  /** Is this object (or child) still gliding back after a release? */
+  isFading(id) { return this._fading.has(id) }
 
-  releaseAll() { for (const id of [...this._locked.keys()]) this._release(id) }
+  /** Drop every lock at once, no glide — tracking is being switched off. */
+  releaseAll() { for (const id of [...this._locked.keys()]) this._release(id, null); this._fading.clear() }
+
+  // Runs every frame AFTER the engine wrote the geo pose (GameObject.update
+  // precedes scene.render, this hook runs inside it): what is in root now is
+  // the target, the remembered locked pose is the start — blend between them.
+  _fade(now) {
+    if (!this._fading.size) return
+    const B = this.B
+    const lockedNow = new Set()
+    for (const l of this._locked.values()) for (const oid of l.ids) lockedNow.add(oid)
+    for (const [oid, f] of this._fading) {
+      const go = this.getObject(oid)
+      const t = this.fadeMs > 0 ? (now - f.at) / this.fadeMs : 1
+      if (lockedNow.has(oid) || !go?.root || t >= 1) { this._fading.delete(oid); continue }
+      const k = t * t * (3 - 2 * t)   // smoothstep: no kick at either end
+      const root = go.root
+      const targetRot = root.rotationQuaternion
+        ? root.rotationQuaternion.clone()
+        : B.Quaternion.RotationYawPitchRoll(root.rotation.y, root.rotation.x, root.rotation.z)
+      const pos = B.Vector3.Lerp(f.from.pos, root.position, k)
+      const rot = B.Quaternion.Slerp(f.from.rot, targetRot, k)
+      root.position.copyFrom(pos)
+      if (root.rotationQuaternion) root.rotationQuaternion.copyFrom(rot)
+      else root.rotation.copyFrom(rot.toEulerAngles())
+    }
+  }
 
   _lock(d, now) {
     const B = this.B
@@ -194,15 +230,25 @@ export class AnchorLock {
     }
   }
 
-  _release(id) {
+  /** `now` null: let go at once (switching off); a number: glide back from here. */
+  _release(id, now) {
     const l = this._locked.get(id)
     this._locked.delete(id)
     this._lastM.delete(id)
     for (const oid of l?.ids || []) {
       const go = this.getObject(oid)
       if (!go?.root) continue
+      const root = go.root
+      if (now != null && this.fadeMs > 0) {
+        const rot = root.rotationQuaternion
+          ? root.rotationQuaternion.clone()
+          : this.B.Quaternion.RotationYawPitchRoll(root.rotation.y, root.rotation.x, root.rotation.z)
+        this._fading.set(oid, { from: { pos: root.position.clone(), rot }, at: now })
+      } else {
+        this._fading.delete(oid)
+      }
       go.transformPaused = false
-      releaseRoot(go.root)
+      releaseRoot(root)
     }
   }
 }

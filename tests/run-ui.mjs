@@ -4990,9 +4990,9 @@ console.log('\n── ArUco-Marker im Client')
   check('die Bibliothek führt die Verankerung: addAnchorTag, removeAnchorTag, setAnchorMode in Client und Manager',
     ['async addAnchorTag(id, tag)', 'async removeAnchorTag(id, index)', 'async setAnchorMode(id, mode)'].every(m => src('../client/core/AjnaClient.js').includes(m))
     && ['addAnchorTag(compositeId, tag)', 'removeAnchorTag(compositeId, index)', 'setAnchorMode(compositeId, mode)'].every(m => src('../client/core/AjnaManager.js').includes(m)))
-  check('Schritt 4: Objekt und Kinder hängen an der erkannten Pose, mit Rückfall nach 400 ms',
+  check('Schritt 4: Objekt und Kinder hängen an der erkannten Pose; ein Tag-Aussetzer hält 1,5 s, danach gleitet es in 0,8 s zurück',
     /new AnchorLock\(\{/.test(main) && /anchorLock\.update\(arucoTracking\.running && arucoTracking\.enabled \? arucoTracking\.detections\(\) : \[\]\)/.test(main)
-    && /inv\.multiply\(tagInCamera\(B, positPose\)\)\.multiply\(cameraWorld\)/.test(src('../client/core/AnchorLock.js')) && /holdMs = 400/.test(src('../client/core/AnchorLock.js')))
+    && /inv\.multiply\(tagInCamera\(B, positPose\)\)\.multiply\(cameraWorld\)/.test(src('../client/core/AnchorLock.js')) && /holdMs = 1500, fadeMs = 800/.test(src('../client/core/AnchorLock.js')) && /_fade\(now\)/.test(src('../client/core/AnchorLock.js')))
   check('Editor: Verankerungsliste mit Modus und Entfernen schreibt in das State-JSON',
     (() => { const ed = src('../client/core/EditorUI.js'); return /id="markerAnchorFields"/.test(ed) && /id="anchorMode"/.test(ed) && /_editAnchor\(a => \{ a\.tags\.splice\(i, 1\) \}\)/.test(ed) && /delete state\.marker/.test(ed) && /import \{ anchorOf \} from '\.\/anchors\.js'/.test(ed) })())
   check('Doku und Wiki beschreiben das Anlegen per Antippen (Schritt 3)',
