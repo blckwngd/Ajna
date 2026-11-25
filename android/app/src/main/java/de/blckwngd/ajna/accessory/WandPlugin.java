@@ -133,6 +133,13 @@ public class WandPlugin extends Plugin implements WandBridge.Listener {
         call.resolve();
     }
 
+    /** The notification's main line (nearest object, count) — see nearbyStatus.js. */
+    @PluginMethod
+    public void setStatus(PluginCall call) {
+        AccessoryBleService.setAppStatus(call.getString("text", ""));
+        call.resolve();
+    }
+
     @PluginMethod
     public void isConnected(PluginCall call) {
         JSObject ret = new JSObject();

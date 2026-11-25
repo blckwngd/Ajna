@@ -44,6 +44,7 @@ import { getFabBar } from './FabBar.js'
 import { getAimSession } from './aim/AimSession.js'
 import { ACTIONS, ACTION_LABELS } from './aim/inputMapping.js'
 import { runProbe, describeProbe } from './aim/probe.js'
+import { nearbyStatusText } from './nearbyStatus.js'
 
 // Wie lange auf eine Antwort gewartet wird, bevor der Hinweis doch erscheint.
 // Vier Sekunden: lang genug, dass ein laufender Agent zuerst da ist (gemessen
@@ -93,14 +94,11 @@ export class MobileShell {
     this.uwb = null           // shared UwbManager (from AccessoryHub)
     this.uwbConnected = false
     this._arLoaded = false    // AR (Babylon) bundle injected lazily on first open
-    this._xrSupported = undefined  // immersive WebXR available in THIS context?
-    this._arPreview = false    // user chose the in-app 3D preview despite no XR
   }
 
   init() {
     this._wireTabs()
     this._wireAccessories()
-    this._wireArHint()
     this._renderSettings()
     // Chat-/Verlaufsfenster: schwebender Auslöser (💬) in jeder View. Der Verlauf
     // selbst ist persistent (MessageLog); hier nur die Ansicht.
@@ -377,6 +375,7 @@ export class MobileShell {
     // Apply the persisted "run in background" preference — starts the foreground
     // service + persistent notification so the app stays usable with the screen off.
     if (MobileShell._bgServiceOn()) this.wand.setBackgroundService(true)
+    this._startBackgroundStatus()
 
     this._unsubs.push(
       this.wand.onStatusChange((connected) => { this.wandConnected = connected; this._renderSettings(); this._refreshDeviceModal() }),
@@ -411,6 +410,47 @@ export class MobileShell {
 
   /** "Run in background" preference (persisted). */
   static _bgServiceOn() { try { return localStorage.getItem('ajna_bg_service') === '1' } catch { return false } }
+
+  // ── Die Zeile der dauerhaften Benachrichtigung ─────────────────────────
+  // „Nächstes: Laterne (12 m) · 3 Objekte im Umkreis" statt „UWB 2/3": was in
+  // der Nähe ist, interessiert unterwegs; der Gerätestand steht klein darunter.
+  // Neu gerechnet bei Bewegung und Objektänderungen, höchstens alle 5 s, und
+  // nur an den Dienst geschickt, wenn er läuft (Hintergrund an oder ein Gerät
+  // verbunden) und sich der Text geändert hat.
+  static STATUS_MIN_MS = 5000
+  _startBackgroundStatus() {
+    this._bgStatusText = ''
+    const bump = () => this._pushBackgroundStatus()
+    this._unsubs.push(
+      this.positionSource?.onPosition?.(bump) || (() => {}),
+      this.ajna.onObjectsChanged?.(bump) || (() => {}),
+    )
+    try { window.agentFilters?.onChange?.(bump) } catch {}
+    const timer = setInterval(bump, 30000)
+    this._unsubs.push(() => clearInterval(timer))
+    bump()
+  }
+  _pushBackgroundStatus(force = false) {
+    const now = Date.now()
+    if (!force && now - (this._bgStatusAt || 0) < MobileShell.STATUS_MIN_MS) {
+      if (!this._bgStatusTimer) this._bgStatusTimer = setTimeout(() => { this._bgStatusTimer = null; this._pushBackgroundStatus() }, MobileShell.STATUS_MIN_MS)
+      return
+    }
+    this._bgStatusAt = now
+    if (!(MobileShell._bgServiceOn() || this.wandConnected || this.uwbConnected)) return
+    let text = ''
+    try {
+      text = nearbyStatusText({
+        objects: this.ajna.getObjectList?.() || [],
+        pos: this.positionSource?.getWorldPosition?.() || null,
+        filters: window.agentFilters || null,
+        selfId: this.ajna.currentUser?.()?.id || '',
+      })
+    } catch (e) { console.warn('[shell] Benachrichtigungstext:', e?.message || e); return }
+    if (!force && text === this._bgStatusText) return
+    this._bgStatusText = text
+    this.wand?.setStatusText?.(text)
+  }
 
   // Minimal "selected object" popup (body overlay, visible across tabs). The lock
   // itself + interactions work fully without it (screen-off via wand + TTS).
@@ -537,9 +577,8 @@ export class MobileShell {
     if (this._peilLeiste) this._peilLeiste.hidden = tabId !== 'nearby'
     if (this._peilStand && tabId !== 'nearby') this._peilStand.hidden = true
     this._peilStatus()
-    // AR-View: nur wenn immersives WebXR hier unterstützt wird (Headset/Quest-
-    // Browser/Android XR), die Babylon-Szene direkt im Tab laden. Sonst Hinweis
-    // „in Chrome öffnen". Render-Loop nur aktiv, solange der AR-Tab offen ist.
+    // AR-View: die Babylon-Szene direkt im Tab laden. Render-Loop nur aktiv,
+    // solange der AR-Tab offen ist.
     if (tabId === 'ar') {
       this._onArTab()
     } else {
@@ -550,104 +589,13 @@ export class MobileShell {
     this._nearby?.setActive(tabId === 'nearby')
   }
 
-  async _onArTab() {
-    const root = document.querySelector('.shell-view[data-view="ar"]')
-    const hint = root?.querySelector('[data-role="ar-hint"]')
-    if (this._xrSupported === undefined) this._xrSupported = await xrSupported()
-
-    if (this._xrSupported || this._arPreview) {
-      if (hint) hint.hidden = true
-      this._ensureAr()
-      requestAnimationFrame(() => window.arResume?.())
-    } else {
-      // No immersive XR in this WebView → offer to continue in Chrome.
-      if (hint) hint.hidden = false
-    }
-  }
-
-  _wireArHint() {
-    const root = document.querySelector('.shell-view[data-view="ar"]')
-    if (!root) return
-    root.querySelector('[data-action="ar-open-chrome"]')
-      ?.addEventListener('click', () => this._openXrInChrome())
-    root.querySelector('[data-action="ar-preview"]')
-      ?.addEventListener('click', () => {
-        this._arPreview = true
-        const hint = root.querySelector('[data-role="ar-hint"]')
-        if (hint) hint.hidden = true
-        this._ensureAr()
-        requestAnimationFrame(() => window.arResume?.())
-      })
-  }
-
-  // Open the AR page in the external browser (Chrome, where WebXR + ARCore
-  // work), carrying the login token + filter config so work continues there.
-  //
-  // Bevorzugt wird die im APK GEBÜNDELTE AR-Seite über einen lokalen Loopback-
-  // Server (LocalServer-Plugin) an Chrome gegeben: http://localhost gilt als
-  // secure context → WebXR funktioniert, und die aktuelle Web-App muss NICHT
-  // erst auf den Server deployt werden. Die API/Auth bleibt der entfernte
-  // Server (payload.base). Ohne lokalen Server (z. B. Desktop) Fallback auf den
-  // Server-Deep-Link (lädt die Seite vom entfernten Server → Deploy nötig).
-  async _openXrInChrome() {
-    const meta = document.querySelector('[data-role="ar-hint"] .meta')
-    const apiBase = this._arWebBase()   // entfernter Ajna-Server (API + Auth)
-    if (!apiBase) {
-      if (meta) meta.textContent =
-        t('Kein erreichbarer Server konfiguriert — bitte zuerst unter Einstellungen → Verwaltung → Server eintragen.')
-      return
-    }
-    let pageBase = apiBase
-    try {
-      const { Capacitor, registerPlugin } = await import('@capacitor/core')
-      if (Capacitor?.isNativePlatform?.()) {
-        const LocalServer = registerPlugin('LocalServer')
-        const { url } = await LocalServer.start()
-        if (url) pageBase = url   // z. B. http://localhost:43219 (gebündelte Assets)
-      }
-    } catch (err) {
-      console.warn('[xr] lokaler Server nicht verfügbar, nutze Server-Deploy:', err?.message || err)
-    }
-    const url = this._buildArDeepLink(pageBase, apiBase)
-    if (!url) return
-    window.open(url, '_blank')
-  }
-
-  _arWebBase() {
-    // The Chrome page must be served by the backend (same-origin → API + WebXR).
-    const isLocal = (u) => !u || /localhost|127\.0\.0\.1|capacitor/i.test(u)
-    const servers = this.ajna?.getServers?.() || []
-    const real = servers.map(s => s.url).find(u => !isLocal(u))
-    if (real) return real
-    const def = this.ajna?.defaultClient?.url
-    return isLocal(def) ? null : def
-  }
-
-  // pageBase: von wo Chrome die SEITE lädt (lokaler Loopback-Server ODER der
-  // entfernte Server). apiBase: das API-/Auth-Backend, das im Payload landet
-  // (immer der ENTFERNTE Server — auch wenn die Seite von localhost kommt).
-  _buildArDeepLink(pageBase = null, apiBase = null) {
-    const base = apiBase || this._arWebBase()  // API-Backend (entfernt)
-    if (!base) return null
-    const page = pageBase || base               // wo die Seite ausgeliefert wird
-    // Carry the ENTIRE multi-server setup verbatim so EVERY connected server
-    // stays logged in in Chrome: the server registry + each server's PocketBase
-    // auth blob (`ajna_auth_<id>`). Copying the raw localStorage strings avoids
-    // any coupling to PB's auth format.
-    const auth = {}
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)
-      if (k && k.startsWith('ajna_auth_')) auth[k] = localStorage.getItem(k)
-    }
-    const payload = {
-      v: 2,
-      base,
-      registry: localStorage.getItem('ajna.servers.v1') || '',
-      auth,
-      filters: localStorage.getItem('ajna.layer_filters') || '',
-      align: localStorage.getItem(ALIGN_KEY) || ''
-    }
-    return `${page.replace(/\/+$/, '')}/index-ar.html#ajna=${b64url(JSON.stringify(payload))}`
+  // Bis 25.11. stand hier eine Weiche: ohne immersives WebXR im WebView bot
+  // der Tab „In Chrome öffnen" an (Deep-Link mit Anmeldung und Filtern) und
+  // nur auf Wunsch die Szene in der App. Das Kamera-AR („Switch Camera") läuft
+  // aber längst in der App selbst; der Umweg über Chrome hat keinen Zweck mehr.
+  _onArTab() {
+    this._ensureAr()
+    requestAnimationFrame(() => window.arResume?.())
   }
 
   // Inject the AR (Babylon) bundle once, the first time it is needed. It renders
@@ -2201,6 +2149,7 @@ export class MobileShell {
       const on = bgToggle.checked
       try { localStorage.setItem('ajna_bg_service', on ? '1' : '0') } catch {}
       this.wand?.setBackgroundService(on)
+      if (on) this._pushBackgroundStatus(true)
     })
 
     // Echtes GPS ↔ Dummy. An: Dummy aus (echtes GPS). Aus: Dummy an, an der
@@ -2413,24 +2362,6 @@ export class MobileShell {
       }
     }
   }
-}
-
-// Is an immersive WebXR session available in THIS context? True on headsets /
-// the Quest browser / Android XR / desktop Chrome with a headset; false in the
-// Android System WebView (no WebXR).
-async function xrSupported() {
-  try {
-    if (!navigator.xr?.isSessionSupported) return false
-    if (await navigator.xr.isSessionSupported('immersive-ar')) return true
-    if (await navigator.xr.isSessionSupported('immersive-vr')) return true
-    return false
-  } catch { return false }
-}
-
-// URL-safe base64 of a UTF-8 string (for the handoff fragment).
-function b64url(str) {
-  return btoa(unescape(encodeURIComponent(str)))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
 function escapeHtml(s) {

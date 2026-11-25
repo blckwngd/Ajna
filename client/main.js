@@ -2292,6 +2292,22 @@ async function init() {
   })
   arucoTracking.getYawFix = () => (typeof _markerYawFixRef === 'function' ? _markerYawFixRef() : null)   // Diagnose in stats()
 
+  // ── Am Telefon gleich in den Kamera-Modus ────────────────────────────────
+  // Die freie Kamera (WASD, Maus) ist ein Werkzeug für den Schreibtisch; am
+  // Telefon gibt es dafür keine Steuerung, und wer den AR-Tab öffnet, will
+  // das Kamerabild. Deshalb dort direkt „Switch Camera" — der Knopf bleibt,
+  // um zurück in die freie Kamera zu kommen. Telefon = natives Capacitor oder
+  // grober Zeiger mit Touch; ein Laptop mit Touchscreen hat einen feinen Zeiger.
+  const _phoneLike = (() => {
+    try {
+      if (window.Capacitor?.isNativePlatform?.()) return true
+      return !!(window.matchMedia?.('(pointer: coarse)').matches && navigator.maxTouchPoints > 0)
+    } catch { return false }
+  })()
+  if (_phoneLike && _debugCam?.activeMode !== 'player') {
+    setArMode(true).catch((e) => console.warn('[ar] Kamera-Modus beim Start:', e?.message || e))
+  }
+
   // ── Distanz-basierter Perf-Pass („LOD light") ────────────────────────────
   // Alle 2 s: Schattenwurf und Skelett-Animationen nur für NAHE Objekte —
   // beides sind die teuersten Posten pro Figur (Shadow-Map-Renderpass bzw.

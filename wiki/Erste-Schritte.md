@@ -36,7 +36,7 @@ Für alle, die Ajna **benutzen** wollen. Einen eigenen Server brauchst du dafür
 | Alles steht am selben Fleck | Kein Standort-Fix. Standortfreigabe im Browser prüfen; in Gebäuden dauert der erste Fix. |
 | Die Szene startet am falschen Ort und springt später | Normal: bis der erste Fix da ist, beginnt Ajna an der **zuletzt gesehenen** Position (Anzeige „GPS (zuletzt)“). Kommt der Fix, ziehen Kamera, Kulisse und Figuren nach. Springt es weit, war das Gerät zwischenzeitlich woanders. |
 | Keine Gebäude und Straßen | Die Kulisse kommt aus öffentlichen OpenStreetMap-Diensten. Sind die überlastet, meldet der Verlauf „Gebäude und Straßen fehlen“; sobald sie wieder antworten, baut sich die Kulisse von selbst auf. |
-| AR zeigt kein Kamerabild | Kein immersives WebXR in diesem Browser. In Chrome öffnen (die App bietet den Wechsel an und nimmt Anmeldung und Filter mit). |
+| AR zeigt kein Kamerabild | Die Kamerafreigabe fehlt oder der Kamera-Modus ist aus. Am Telefon startet der AR-Tab direkt mit Kamerabild; „Switch Camera" unten links schaltet zwischen Kamera und freier 3D-Kamera. |
 | Welt ist nord-süd verdreht | Kompass-Versatz. *Einstellungen → AR-Ansicht → Nord-Offset*, Knopf „↺ 180°". |
 | Objekte liegen schräg im Bild | *Einstellungen → AR-Ansicht → Blickfeld (FOV)* nachziehen. Der Wert gilt pro Gerät. |
 | Es ruckelt | *Einstellungen → Sichtweite*: Kulisse und Gelände kleiner stellen. |

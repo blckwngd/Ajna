@@ -4380,6 +4380,44 @@ console.log('\n── Erweiterte Funktionen')
     /import \{ isAdvanced, setAdvanced \} from '\.\/advancedMode\.js'/.test(shell))
 }
 
+// ─── Bedienung unterwegs (25.11.) ────────────────────────────────────────
+// AR-Tab direkt in die Szene, am Telefon gleich mit Kamerabild; die Karte
+// zeigt keinen uralten Punkt; die Benachrichtigung nennt die Nähe.
+console.log('\n── Bedienung unterwegs')
+{
+  const shell = readFileSync(new URL('../client/core/MobileShell.js', import.meta.url), 'utf8')
+  const html = readFileSync(new URL('../client/index.html', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../client/main.js', import.meta.url), 'utf8')
+  const gpsc = readFileSync(new URL('../client/core/MapGpsControl.js', import.meta.url), 'utf8')
+  const svc = readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/accessory/AccessoryBleService.java', import.meta.url), 'utf8')
+  const plugin = readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/accessory/WandPlugin.java', import.meta.url), 'utf8')
+  const wand = readFileSync(new URL('../client/core/WandManager.js', import.meta.url), 'utf8')
+
+  check('der AR-Tab lädt die Szene direkt — keine Weiche „In Chrome öffnen" mehr',
+    /_onArTab\(\) \{\s*this\._ensureAr\(\)/.test(shell) && !/ar-open-chrome|_openXrInChrome|_buildArDeepLink|xrSupported\(/.test(shell)
+    && !/ar-hint|In Chrome öffnen/.test(html))
+  check('am Telefon startet die AR-Ansicht im Kamera-Modus (wie „Switch Camera")',
+    /const _phoneLike = /.test(main) && /pointer: coarse/.test(main) && /isNativePlatform/.test(main.slice(main.indexOf('const _phoneLike')))
+    && /if \(_phoneLike && _debugCam\?\.activeMode !== 'player'\) \{\s*setArMode\(true\)/.test(main))
+  check('die Karte setzt keinen Punkt aus der gemerkten Startposition (Quelle last)',
+    /const usable = \(p\) => p && Number\.isFinite\(p\.lat\) && \(p\.source !== 'last'\)/.test(gpsc)
+    && /if \(usable\(seed\)\) applyFix/.test(gpsc) && /if \(usable\(p\)\) applyFix/.test(gpsc))
+  check('bis zum ersten Fix steht „Standort wird gesucht …" auf der Karte',
+    /Standort wird gesucht …/.test(gpsc) && /function showWaiting\(on\)/.test(gpsc)
+    && /function applyFix\(latlng, accuracy\) \{\s*showWaiting\(false\)/.test(gpsc))
+  check('die Benachrichtigung nennt das nächste Objekt und die Anzahl im Umkreis (50 m, Filter beachtet)',
+    /import \{ nearbyStatusText \} from '\.\/nearbyStatus\.js'/.test(shell) && /filters: window\.agentFilters \|\| null/.test(shell)
+    && /this\.wand\?\.setStatusText\?\.\(text\)/.test(shell)
+    && /export const NEARBY_RADIUS_M = 50/.test(readFileSync(new URL('../client/core/nearbyStatus.js', import.meta.url), 'utf8')))
+  check('die App-Zeile ist die Hauptzeile, der Gerätestand (UWB x/y) rückt in die Unterzeile',
+    /if \(!appStatus\.isEmpty\(\)\) return appStatus;/.test(svc) && /\.setSubText\(sub\)/.test(svc)
+    && /public static void setAppStatus\(String text\)/.test(svc)
+    && /public void setStatus\(PluginCall call\)/.test(plugin) && /Wand\.setStatus\(\{ text: String\(text \|\| ''\) \}\)/.test(wand))
+  check('der Text geht nur an einen laufenden Dienst und nur bei Änderung',
+    /if \(!\(MobileShell\._bgServiceOn\(\) \|\| this\.wandConnected \|\| this\.uwbConnected\)\) return/.test(shell)
+    && /if \(!force && text === this\._bgStatusText\) return/.test(shell))
+}
+
 // ─── Die Knöpfe als EINE Leiste am rechten Rand (FabBar) ─────────────────
 // Die Tastenregel selbst steht in client/core/FabBar.test.mjs; hier geht es um
 // die Verdrahtung, die nur am Quelltext zu sehen ist. Seit 24.11.: Leiste

@@ -77,9 +77,26 @@ public class AccessoryBleService extends Service {
     private boolean aimKeepAlive = false;
     private PowerManager.WakeLock wakeLock;
 
+    // What the app wants the notification to say (nearest object, count within
+    // 50 m — client/core/nearbyStatus.js). Set from JS via WandPlugin.setStatus;
+    // the device state (wand/UWB/watch) moves to the small sub-line, it only
+    // matters when something is NOT connected.
+    private static volatile AccessoryBleService instance;
+    private String appStatus = "";
+
+    public static void setAppStatus(String text) {
+        AccessoryBleService s = instance;
+        if (s == null) return;
+        String t = text == null ? "" : text.trim();
+        if (t.equals(s.appStatus)) return;
+        s.appStatus = t;
+        if (s.isAnyActive()) s.refreshNotification();
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
         createChannel();
         wand = new WandGatt(this, wandListener);
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -276,6 +293,7 @@ public class AccessoryBleService extends Service {
 
     @Override
     public void onDestroy() {
+        instance = null;
         if (wand != null) wand.close();
         for (UwbGatt n : uwbNodes.values()) n.close();
         uwbNodes.clear();
@@ -317,7 +335,21 @@ public class AccessoryBleService extends Service {
 
     // --- notification --------------------------------------------------------
 
+    /** Main line: the app's status if it sent one, else the device summary. */
     private String statusText() {
+        if (!appStatus.isEmpty()) return appStatus;
+        return deviceText();
+    }
+
+    /** Device summary ("Stab: verbunden · UWB 2/3"); null when nothing is configured. */
+    private String deviceText() {
+        String d = deviceSummary();
+        if (d != null) return d;
+        if (aimKeepAlive) return "Zeigen unterwegs aktiv";
+        return keepAlive ? "Bereit – kein Gerät verbunden" : "aktiv";
+    }
+
+    private String deviceSummary() {
         StringBuilder sb = new StringBuilder();
         if (wandActive) sb.append("Stab: ").append(wandConnected ? "verbunden" : "verbinde …");
         if (!uwbNodes.isEmpty()) {
@@ -332,9 +364,7 @@ public class AccessoryBleService extends Service {
             if (sb.length() > 0) sb.append(" · ");
             sb.append("Uhr ").append(up).append('/').append(nusDevices.size());
         }
-        if (sb.length() > 0) return sb.toString();
-        if (aimKeepAlive) return "Zeigen unterwegs aktiv";
-        return keepAlive ? "Bereit – kein Gerät verbunden" : "aktiv";
+        return sb.length() > 0 ? sb.toString() : null;
     }
 
     private void createChannel() {
@@ -367,9 +397,13 @@ public class AccessoryBleService extends Service {
 
     private Notification buildNotification(String text) {
         PendingIntent quit = quitIntent();
+        // Devices go to the sub-line only while the app's own line is shown —
+        // otherwise they ARE the line.
+        String sub = (!appStatus.isEmpty()) ? deviceSummary() : null;
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("Ajna läuft im Hintergrund")
                 .setContentText(text)
+                .setSubText(sub)
                 .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
                 .setContentIntent(contentIntent())   // tap → back to the app
                 .addAction(android.R.drawable.ic_lock_power_off, "Beenden", quit)

@@ -12,6 +12,7 @@
 // pulse-Aussehen ist reines CSS.
 
 import { compassHeadingDeg } from './compassHeading.js'
+import { BOOT_SOURCES } from './nearbyStatus.js'
 
 const STYLE_ID = 'ajnaMapGpsStyles'
 
@@ -115,12 +116,21 @@ export function setupMapGps(map, { onError, positionSource, onActivate } = {}) {
     if (positionSource) {
       // Drive the marker from the shared GPS/UWB source.
       onActivate?.()
+      // KEIN MARKER AUS DER STARTPOSITION. GPSProvider meldet vor dem ersten
+      // Fix die zuletzt gesehene Position (Quelle 'last') — die kann Tage alt
+      // sein, und ein blauer Punkt dort behauptet „hier bist du". Die Karte
+      // darf dort BEGINNEN (map.js zentriert sie so), der Punkt kommt erst mit
+      // einem echten Fix; bis dahin steht „Standort wird gesucht …". Eine von
+      // Hand gesetzte Dummy-Position ist dagegen eine Ansage und zählt.
+      const usable = (p) => p && Number.isFinite(p.lat) && (p.source !== 'last')
       const seed = positionSource.getWorldPosition?.()
-      if (seed && Number.isFinite(seed.lat)) applyFix(window.L.latLng(seed.lat, seed.lon), seed.accuracy ?? 5)
+      if (usable(seed)) applyFix(window.L.latLng(seed.lat, seed.lon), seed.accuracy ?? 5)
+      else showWaiting(true)
       posUnsub = positionSource.onPosition(p => {
-        if (p && Number.isFinite(p.lat)) applyFix(window.L.latLng(p.lat, p.lon), p.accuracy ?? 5)
+        if (usable(p)) applyFix(window.L.latLng(p.lat, p.lon), p.accuracy ?? 5)
       })
     } else {
+      showWaiting(true)
       map.locate({
         watch: true,
         enableHighAccuracy: true,
@@ -138,9 +148,24 @@ export function setupMapGps(map, { onError, positionSource, onActivate } = {}) {
 
   function onLocationFound(e) { applyFix(e.latlng, e.accuracy) }
 
+  // „Standort wird gesucht …" oben auf der Karte, bis der erste Fix da ist.
+  let waitEl = null
+  function showWaiting(on) {
+    if (on) {
+      if (!waitEl) {
+        waitEl = document.createElement('div')
+        waitEl.className = 'ajna-gps-wait'
+        waitEl.setAttribute('role', 'status')
+        waitEl.innerHTML = '<span class="spin" aria-hidden="true"></span><span>Standort wird gesucht …</span>'
+        map.getContainer().appendChild(waitEl)
+      }
+    } else if (waitEl) { waitEl.remove(); waitEl = null }
+  }
+
   // Shared marker/accuracy/center/follow logic for both the Leaflet-locate and
   // the positionSource paths.
   function applyFix(latlng, accuracy) {
+    showWaiting(false)
     if (!positionMarker) {
       positionMarker = window.L.marker(latlng, {
         icon: makeIcon(),
@@ -193,6 +218,7 @@ export function setupMapGps(map, { onError, positionSource, onActivate } = {}) {
     }
     if (positionMarker) { positionMarker.remove(); positionMarker = null }
     if (accuracyCircle) { accuracyCircle.remove(); accuracyCircle = null }
+    showWaiting(false)
     stopHeading()
     firstFix = true
     state = STATE.IDLE
@@ -280,6 +306,20 @@ function injectStyles() {
       background: #2c5d8f;
     }
     .ajna-gps-btn.is-following:hover { background: #356da6; }
+
+    .ajna-gps-wait {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 1000; display: flex; align-items: center; gap: 8px;
+      padding: 7px 14px; border-radius: 999px;
+      background: rgba(20,22,28,0.88); color: #fff; font-size: 13px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.35); pointer-events: none; white-space: nowrap;
+    }
+    .ajna-gps-wait .spin {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff;
+      animation: ajna-gps-spin 0.9s linear infinite;
+    }
+    @keyframes ajna-gps-spin { to { transform: rotate(360deg); } }
 
     .ajna-gps-marker { pointer-events: none; }
     .ajna-gps-marker .cone {

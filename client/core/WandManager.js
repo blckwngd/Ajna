@@ -124,6 +124,20 @@ export class WandManager {
     } catch (e) { console.warn(WAND_LOG_PREFIX, 'setBackground failed', e?.message || e) }
   }
 
+  /**
+   * The persistent notification's main line (nearest object, count within
+   * 50 m — nearbyStatus.js). Native-only; a no-op in the browser and while
+   * the foreground service is not running.
+   */
+  async setStatusText(text) {
+    try {
+      const { Capacitor, registerPlugin } = await import('@capacitor/core')
+      if (!Capacitor?.isNativePlatform?.()) return
+      const Wand = this.Wand || registerPlugin('Wand')
+      await Wand.setStatus({ text: String(text || '') })
+    } catch (e) { console.warn(WAND_LOG_PREFIX, 'setStatus failed', e?.message || e) }
+  }
+
   /** Send a JSON command line to the wand (e.g. drive an effect). */
   async sendCommand(obj) {
     try { await this.Wand?.send({ json: JSON.stringify(obj) }) }

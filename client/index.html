@@ -130,17 +130,7 @@ html, body {
   color: var(--fg-muted); text-align: center; padding: 24px;
   pointer-events: none;  /* never block canvas touch, even if it lingers */
 }
-.ar-loading[hidden], .ar-hint[hidden] { display: none; }
-.ar-hint {
-  position: absolute; inset: 0; z-index: 20;
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  text-align: center; padding: 24px; gap: 6px;
-  background: var(--bg); color: var(--fg);
-}
-.ar-hint .icon { font-size: 64px; opacity: 0.5; line-height: 1; margin-bottom: 8px; }
-.ar-hint p { margin: 4px 0; max-width: 320px; }
-.ar-hint .settings-btn { max-width: 320px; }
+.ar-loading[hidden] { display: none; }
 
 /* ─── Settings-View ────────────────────────────────────────────── */
 .settings-view {
@@ -258,16 +248,6 @@ html, body {
       <canvas id="renderCanvas"></canvas>
       <div id="ui"></div>
       <div class="ar-loading" data-role="ar-loading" hidden>AR wird geladen …</div>
-      <!-- Shown when immersive WebXR is NOT supported in this WebView (Android):
-           the user opens the AR page in Chrome, where WebXR + ARCore work. -->
-      <div class="ar-hint" data-role="ar-hint" hidden>
-        <div class="icon">🥽</div>
-        <p>Immersives XR wird in dieser App nicht direkt unterstützt.</p>
-        <p class="meta">Für volles AR/VR in Chrome öffnen — Login und Filter werden
-          automatisch übernommen.</p>
-        <button class="settings-btn" data-action="ar-open-chrome">In Chrome öffnen</button>
-        <button class="settings-btn secondary" data-action="ar-preview">3D-Vorschau in der App</button>
-      </div>
     </section>
     <section class="shell-view" data-view="nearby">
       <!-- Nächstgelegene Objekte (NearbyList.js, von MobileShell verdrahtet). -->
