@@ -156,6 +156,20 @@ function stampeAnwesenheit(e) {
     if (!istSuper) e.record.set("owner", uid)
 
     const besitzer = e.record.get("owner") || uid
+
+    // GENAU EINE Anwesenheit je Konto. Die App kann ihre Anwesenheit beim
+    // Beenden nicht aufräumen (der Prozess ist einfach weg), und der Client
+    // kennt beim Start nur, was er schon geladen hat — jeder Neustart legte
+    // deshalb eine weitere an. Hier ist die Stelle, die alle sieht: Beim
+    // Anlegen gehen die bisherigen des Kontos auf diesem Server weg.
+    if (e.record.isNew()) {
+      const alte = $app.findRecordsByFilter("objects",
+        "type = 'player' && owner = {:o}", "", 50, 0, { o: besitzer })
+      for (let i = 0; i < alte.length; i++) {
+        try { $app.delete(alte[i]) } catch (err) { /* dann bleibt sie eben */ }
+      }
+    }
+
     let anzeige = ""
     try {
       const u = $app.findRecordById("users", besitzer)

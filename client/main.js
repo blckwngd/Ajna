@@ -163,6 +163,9 @@ function ingestHandoffFragment() {
 
 let editorUI = null
 let _xrExperience = null  // gesetzt nach erfolgreichem WebXR-Setup
+// Own presence in the scene: only while roaming freely. In camera mode the
+// player IS the GPS position — the figure would stand inside one's own head.
+let _ownPresenceVisible = true
 
 // ==========================================================
 // PHASE 1: INITIALIZATION
@@ -533,6 +536,7 @@ async function init() {
   // Input auf der (am Player-Root hängenden) Kamera. iOS verlangt eine
   // Permission-Geste (der Button-Tap deckt das ab), Android nicht.
   const _debugCam = player.getComponent(DebugCameraComponent)
+  _ownPresenceVisible = _debugCam?.activeMode !== 'player'
   const _playerCam = player.getComponent(CameraComponent)?.camera
   let _compassActive = false
   // AR-Nord-Offset (Grad→rad), pro Gerät. Korrigiert einen Heading-Frame-Versatz
@@ -1066,6 +1070,10 @@ async function init() {
     const ar = mode === "player"
     _compassActive = ar
     console.log(`[ar] Kamera-Modus → ${ar ? "AR (GPS-fix + Kompass)" : "Free-Fly"}`)
+    // Own presence: shown while roaming, gone in camera mode — reconcile now,
+    // not at the next object change.
+    _ownPresenceVisible = !ar
+    syncSceneObjects(scene, world, geo, ajnaManager.getObjects()).catch(() => {})
     if (ar) {
       _applyArTracking()
       compass.activate()  // Kompass-Güte-Indikator (nur wenn in Einstellungen aktiviert)
@@ -3076,13 +3084,15 @@ async function syncSceneObjects(scene, world, geo, objects) {
   // UWB-Anker sind Infrastruktur — nicht als Spielobjekte rendern (das übernimmt
   // das UwbAnchorOverlay als umschaltbares Debug-Overlay mit 3D-Höhen-Marker).
   // Anwesenheiten anderer Spieler laufen als gewöhnliche Objekte durch —
-  // ausgeblendet werden nur die EIGENE (stünde im eigenen Kopf) und veraltete
-  // (Gespenster von geschlossenen Apps). Siehe core/PresenceService.js.
-  const _ich = ajnaManager.currentUser()?.id || ''
+  // ausgeblendet werden veraltete (Gespenster von geschlossenen Apps) und die
+  // EIGENE im Kamera-Modus (stünde im eigenen Kopf); im Freiflug bleibt sie,
+  // dort ist sie der Ort, an dem man selbst steht. „Eigene" heißt: mein Konto
+  // auf DEM Server, von dem sie stammt. Siehe core/PresenceService.js.
+  const _eigene = (o) => ajnaManager.isOwn(o)
   const worldObjects = objects.filter(o =>
     !o.carried_by
     && (o.type || '').toLowerCase() !== 'uwb_anchor'
-    && (o.type !== PRESENCE_TYPE || zeigeAnwesenheit(o, _ich)))
+    && (o.type !== PRESENCE_TYPE || (_eigene(o) ? _ownPresenceVisible : zeigeAnwesenheit(o, _eigene))))
   // Sammelobjekte (core/containers.js): Kinder zugeklappter Container bleiben
   // weg, Container tragen ihr Abzeichen in der Beschriftung ({badge}),
   // Explosionsansichten liefern Ringpositionen auf Kopien.

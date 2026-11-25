@@ -27,7 +27,7 @@ export function distM(aLat, aLon, bLat, bLon) {
 /**
  * Objects within `radiusM` of `pos`, nearest first.
  * @param {{objects: object[], pos: {lat:number, lon:number}, filters?: {matches?: (o: object) => boolean}|null,
- *          radiusM?: number, selfId?: string, now?: number}} p
+ *          radiusM?: number, selfId?: string|((o: object) => boolean), now?: number}} p
  * @returns {{o: object, d: number}[]}
  */
 export function nearbyObjects({ objects, pos, filters = null, radiusM = NEARBY_RADIUS_M, selfId = '', now = Date.now() }) {

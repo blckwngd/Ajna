@@ -445,7 +445,7 @@ export class MobileShell {
         objects: this.ajna.getObjectList?.() || [],
         pos: this.positionSource?.getWorldPosition?.() || null,
         filters: window.agentFilters || null,
-        selfId: this.ajna.currentUser?.()?.id || '',
+        selfId: (o) => this.ajna.isOwn?.(o),
       })
     } catch (e) { console.warn('[shell] Benachrichtigungstext:', e?.message || e); return }
     if (!force && text === this._bgStatusText) return

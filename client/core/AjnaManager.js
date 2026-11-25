@@ -141,6 +141,17 @@ export class AjnaManager {
   logout()                       { return this.defaultClient.logout() }
   isLoggedIn()                   { return this.defaultClient.isLoggedIn() }
   currentUser()                  { return this.defaultClient.currentUser() }
+  /**
+   * Is this record mine — on the server it came from? Accounts differ per
+   * server, so comparing against the default client's user would call every
+   * own presence on a second server somebody else's.
+   */
+  isOwn(rec) {
+    if (!rec) return false
+    const c = (rec._origin && this.clients.get(rec._origin)) || this.defaultClient
+    const uid = c?.currentUser?.()?.id || ''
+    return !!uid && String(rec.owner || '') === String(uid)
+  }
   /** 'none' | 'valid' | 'expired' — siehe AjnaClient.sessionState(). */
   sessionState()                 { return this.defaultClient?.sessionState() ?? 'none' }
   /** Der Datensatz auch nach Ablauf — nur um zu sagen, WER abgemeldet wurde. */

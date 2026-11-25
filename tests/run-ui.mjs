@@ -1461,6 +1461,27 @@ console.log('\n── Anwesenheit anderer Spieler')
   check('fremde Anwesenheit wird gezeigt', ps.zeigeAnwesenheit(rec(), ICH, jetzt) === true)
   check('die EIGENE nicht — sie staende im eigenen Kopf',
     ps.zeigeAnwesenheit(rec({ owner: ICH }), ICH, jetzt) === false)
+  check('„eigene" darf eine Pruefung je Datensatz sein — das Konto ist je Server ein anderes',
+    ps.zeigeAnwesenheit(rec({ owner: 'u_srv2', _origin: 'srv2' }), (o) => o._origin === 'srv2', jetzt) === false
+    && ps.zeigeAnwesenheit(rec(), (o) => o._origin === 'srv2', jetzt) === true)
+  check('der Server laesst genau eine Anwesenheit je Konto stehen',
+    (() => { const h = readFileSync(new URL('../pocketbase/pb_hooks/main.pb.js', import.meta.url), 'utf8')
+      return /if \(e\.record\.isNew\(\)\) \{\s*const alte = \$app\.findRecordsByFilter\("objects",\s*"type = 'player' && owner = \{:o\}"/.test(h) })())
+  check('der Dienst fragt den SERVER nach der eigenen Anwesenheit, nicht den Cache',
+    (() => { const s = readFileSync(new URL('../client/core/PresenceService.js', import.meta.url), 'utf8')
+      return /const vorhanden = await this\._vomServer\(serverId\)/.test(s) && /sort: '-updated'/.test(s) && /list\.slice\(1\)/.test(s) })())
+  check('„meins" heisst mein Konto auf DEM Server — AjnaManager.isOwn, in Szene, Liste und Benachrichtigung',
+    (() => { const m = readFileSync(new URL('../client/core/AjnaManager.js', import.meta.url), 'utf8')
+      const main = readFileSync(new URL('../client/main.js', import.meta.url), 'utf8')
+      const nl = readFileSync(new URL('../client/core/NearbyList.js', import.meta.url), 'utf8')
+      const sh = readFileSync(new URL('../client/core/MobileShell.js', import.meta.url), 'utf8')
+      return /isOwn\(rec\) \{/.test(m) && /this\.clients\.get\(rec\._origin\)/.test(m)
+        && /const _eigene = \(o\) => ajnaManager\.isOwn\(o\)/.test(main)
+        && /return \(o\) => ajna\.isOwn\(o\)/.test(nl) && /selfId: \(o\) => this\.ajna\.isOwn\?\.\(o\)/.test(sh) })())
+  check('die eigene Figur steht nur im Freiflug in der Szene, nicht im Kamera-Modus',
+    (() => { const main = readFileSync(new URL('../client/main.js', import.meta.url), 'utf8')
+      return /let _ownPresenceVisible = true/.test(main) && /_ownPresenceVisible = !ar\s*\n\s*syncSceneObjects\(scene, world, geo, ajnaManager\.getObjects\(\)\)/.test(main)
+        && /_eigene\(o\) \? _ownPresenceVisible : zeigeAnwesenheit\(o, _eigene\)/.test(main) })())
   check('ein Gespenst verschwindet',
     ps.zeigeAnwesenheit(rec({ state: { seenAt: new Date(jetzt - 10 * 60_000).toISOString() } }), ICH, jetzt) === false)
   check('kurz vor der Grenze noch sichtbar',
@@ -1502,7 +1523,7 @@ console.log('\n── Anwesenheit anderer Spieler')
 
   // In beiden 3D-Wegen ausgeblendet bzw. gezeigt.
   const main = readFileSync(new URL('../client/main.js', import.meta.url), 'utf8')
-  check('die Freiflug-Ansicht filtert Anwesenheiten', /zeigeAnwesenheit\(o, _ich\)/.test(main))
+  check('die Szene filtert Anwesenheiten', /zeigeAnwesenheit\(o, _eigene\)/.test(main))
   check('und startet den Dienst ausserhalb der Shell', /presence\?\.start\(\)/.test(main))
   check('beim Verlassen wird aufgeraeumt', /pagehide[\s\S]{0,80}presence\?\.stop\(\)/.test(main))
   // In der Shell laeuft die Karte auch ohne je geladenes AR-Buendel — dort

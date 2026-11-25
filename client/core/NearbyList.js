@@ -273,8 +273,11 @@ export class NearbyList {
   }
 
   /** Eigenes Konto auf dem Ursprungs-Server — für „das bin ich selbst". */
+  /** Own-account check per record — the account differs per server (AjnaManager.isOwn). */
   _meineId() {
-    try { return this.ajna.currentUser?.()?.id || '' } catch { return '' }
+    const ajna = this.ajna
+    if (typeof ajna?.isOwn === 'function') return (o) => ajna.isOwn(o)
+    try { return ajna.currentUser?.()?.id || '' } catch { return '' }
   }
 
   /**

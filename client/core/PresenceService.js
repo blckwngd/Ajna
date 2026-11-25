@@ -120,6 +120,11 @@ export class PresenceService {
 
   get meineId() { return this.ajna?.currentUser?.()?.id || '' }
 
+  /** My account on THAT server — accounts differ per server. */
+  _uid(serverId) {
+    try { return this.ajna.clients?.get(serverId)?.currentUser?.()?.id || this.meineId } catch { return this.meineId }
+  }
+
   start() {
     if (this._laeuft) return
     this._laeuft = true
@@ -183,9 +188,11 @@ export class PresenceService {
       return
     }
 
-    // Vorhandene Anwesenheit wiederverwenden — sonst sammelt jeder Neustart
-    // eine weitere Leiche an.
-    const vorhanden = this._meineAuf(serverId)
+    // Reuse what is already there — asked of the SERVER, not the local
+    // cache: right after a start the cache has not seen the old presence yet,
+    // and every restart then added one more. Extras go; the server hook
+    // removes them on create too, this just saves the roundtrip.
+    const vorhanden = await this._vomServer(serverId)
     if (vorhanden) {
       await this.ajna.updateObject(vorhanden.id, this._daten(pos))
       this._eigene.set(serverId, { id: vorhanden.id, lat: pos.lat, lon: pos.lon, t: Date.now() })
@@ -222,14 +229,42 @@ export class PresenceService {
     return d
   }
 
-  /** Eigene Anwesenheit auf einem Server, falls sie noch im Bestand liegt. */
+  /** Eigene Anwesenheit auf einem Server, falls sie schon im Bestand liegt. */
   _meineAuf(serverId) {
     try {
+      const uid = this._uid(serverId)
       return (this.ajna.getObjects?.() || []).find(o =>
         o?.type === PRESENCE_TYPE
-        && String(o.owner || '') === this.meineId
+        && String(o.owner || '') === uid
         && String(o._origin || '') === String(serverId)) || null
     } catch { return null }
+  }
+
+  /**
+   * My presence on a server as the SERVER knows it: the newest one stays,
+   * older ones are deleted on the spot. Falls back to the cache when the
+   * server cannot be asked.
+   */
+  async _vomServer(serverId) {
+    const c = this.ajna.clients?.get(serverId)
+    const uid = c?.currentUser?.()?.id
+    if (!c?.pb || !uid) return this._meineAuf(serverId)
+    let list
+    try {
+      list = await c.pb.collection('objects').getFullList({
+        filter: c.pb.filter("type = {:t} && owner = {:o}", { t: PRESENCE_TYPE, o: uid }),
+        sort: '-updated', requestKey: null,
+      })
+    } catch (err) {
+      console.warn(`[presence] ${serverId}: Bestand nicht abfragbar — ${err?.message || err}`)
+      return this._meineAuf(serverId)
+    }
+    if (!list.length) return null
+    for (const alt of list.slice(1)) {
+      try { await c.pb.collection('objects').delete(alt.id) } catch { /* schon weg */ }
+    }
+    const raw = list[0].id
+    return { id: raw.startsWith(`${serverId}:`) ? raw : `${serverId}:${raw}` }
   }
 
   async _sichtbarMachen(id, serverId) {
@@ -265,7 +300,7 @@ export class PresenceService {
     const ids = [...new Set([
       ...[...this._eigene.values()].map(e => e.id),
       ...(this.ajna.getObjects?.() || [])
-        .filter(o => o?.type === PRESENCE_TYPE && String(o.owner || '') === this.meineId)
+        .filter(o => o?.type === PRESENCE_TYPE && String(o.owner || '') === this._uid(o._origin))
         .map(o => o.id),
     ])]
     this._eigene.clear()
@@ -278,17 +313,21 @@ export class PresenceService {
 /**
  * Ist das eine Anwesenheit, die ich anzeigen soll?
  *
- * Die eigene gehört NICHT dazu: In AR stünde sie im eigenen Kopf, und im
- * Freiflug verdeckt sie die Stelle, auf die man gerade schaut. Veraltete
+ * Die eigene gehört NICHT dazu: In AR stünde sie im eigenen Kopf. (Die
+ * 3D-Szene zeigt sie im Freiflug trotzdem — dort steht man ja nicht an der
+ * GPS-Position; das entscheidet main.js, nicht diese Funktion.) Veraltete
  * ebenfalls nicht — siehe VERALTET_MS.
  *
- * @param {object} rec        Objekt-Datensatz
- * @param {string} meineId    eigenes Konto
+ * @param {object} rec   Objekt-Datensatz
+ * @param {string|((rec: object) => boolean)} meine   eigenes Konto — als ID,
+ *   oder als Prüfung je Datensatz (AjnaManager.isOwn), weil das Konto je
+ *   Server ein anderes ist
  * @param {number} [jetzt]
  */
-export function zeigeAnwesenheit(rec, meineId, jetzt = Date.now()) {
+export function zeigeAnwesenheit(rec, meine, jetzt = Date.now()) {
   if (!rec || rec.type !== PRESENCE_TYPE) return false
-  if (String(rec.owner || '') === String(meineId || '')) return false
+  const eigene = typeof meine === 'function' ? !!meine(rec) : String(rec.owner || '') === String(meine || '')
+  if (eigene) return false
   const stempel = Date.parse(rec.state?.seenAt || rec.updated || '')
   if (!Number.isFinite(stempel)) return true      // ohne Stempel nicht verstecken
   return (jetzt - stempel) <= VERALTET_MS
