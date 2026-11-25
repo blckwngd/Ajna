@@ -4439,9 +4439,11 @@ console.log('\n── Bedienung unterwegs')
   check('bis zum ersten Fix steht „Standort wird gesucht …" auf der Karte',
     /Standort wird gesucht …/.test(gpsc) && /function showWaiting\(on\)/.test(gpsc)
     && /function applyFix\(latlng, accuracy\) \{\s*showWaiting\(false\)/.test(gpsc))
-  check('die Benachrichtigung nennt das nächste Objekt und die Anzahl im Umkreis (50 m, Filter beachtet)',
+  check('die Benachrichtigung nennt das nächste Objekt, die Anzahl im Umkreis (50 m, Filter beachtet) und die verbundenen Server',
     /import \{ nearbyStatusText \} from '\.\/nearbyStatus\.js'/.test(shell) && /filters: window\.agentFilters \|\| null/.test(shell)
     && /this\.wand\?\.setStatusText\?\.\(text\)/.test(shell)
+    && /connectedServers: this\._connectedServerCount\(\)/.test(shell) && /this\.ajna\.onServersChanged\?\.\(bump\)/.test(shell)
+    && /s\.isConnected && !s\.isDisconnected/.test(shell)
     && /export const NEARBY_RADIUS_M = 50/.test(readFileSync(new URL('../client/core/nearbyStatus.js', import.meta.url), 'utf8')))
   check('die App-Zeile ist die Hauptzeile, der Gerätestand (UWB x/y) rückt in die Unterzeile',
     /if \(!appStatus\.isEmpty\(\)\) return appStatus;/.test(svc) && /\.setSubText\(sub\)/.test(svc)

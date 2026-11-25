@@ -413,9 +413,10 @@ export class MobileShell {
   static _bgServiceOn() { try { return localStorage.getItem('ajna_bg_service') === '1' } catch { return false } }
 
   // ── Die Zeile der dauerhaften Benachrichtigung ─────────────────────────
-  // „Nächstes: Laterne (12 m) · 3 Objekte im Umkreis" statt „UWB 2/3": was in
-  // der Nähe ist, interessiert unterwegs; der Gerätestand steht klein darunter.
-  // Neu gerechnet bei Bewegung und Objektänderungen, höchstens alle 5 s, und
+  // „Nächstes: Laterne (12 m) · 3 Objekte im Umkreis · 2 Server verbunden" statt
+  // „UWB 2/3": was in der Nähe ist, interessiert unterwegs, und ob die Server
+  // noch dran sind; der Gerätestand steht klein darunter.
+  // Neu gerechnet bei Bewegung, Objekt- und Serveränderungen, höchstens alle 5 s, und
   // nur an den Dienst geschickt, wenn er läuft (Hintergrund an oder ein Gerät
   // verbunden) und sich der Text geändert hat.
   static STATUS_MIN_MS = 5000
@@ -425,6 +426,7 @@ export class MobileShell {
     this._unsubs.push(
       this.positionSource?.onPosition?.(bump) || (() => {}),
       this.ajna.onObjectsChanged?.(bump) || (() => {}),
+      this.ajna.onServersChanged?.(bump) || (() => {}),
     )
     try { window.agentFilters?.onChange?.(bump) } catch {}
     const timer = setInterval(bump, 30000)
@@ -446,11 +448,21 @@ export class MobileShell {
         pos: this.positionSource?.getWorldPosition?.() || null,
         filters: window.agentFilters || null,
         selfId: (o) => this.ajna.isOwn?.(o),
+        connectedServers: this._connectedServerCount(),
       })
     } catch (e) { console.warn('[shell] Benachrichtigungstext:', e?.message || e); return }
     if (!force && text === this._bgStatusText) return
     this._bgStatusText = text
     this.wand?.setStatusText?.(text)
+  }
+
+  /** Servers with a live realtime connection; switched-off ones do not count. null if unknown. */
+  _connectedServerCount() {
+    try {
+      const list = this.ajna.getServers?.()
+      if (!Array.isArray(list)) return null
+      return list.filter(s => s.isConnected && !s.isDisconnected).length
+    } catch { return null }
   }
 
   // Minimal "selected object" popup (body overlay, visible across tabs). The lock

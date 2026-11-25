@@ -1,6 +1,7 @@
 // nearbyStatus — the one line the persistent Android notification shows while
 // Ajna runs in the background: the nearest object and how many objects lie
-// within NEARBY_RADIUS_M, honouring the content filters.
+// within NEARBY_RADIUS_M, honouring the content filters — and how many servers
+// are connected right now, so a dropped connection shows without opening the app.
 //
 // Same candidate rule as the "Objekte" list (NearbyList): objects with a
 // position, not carried in an inventory, children of collapsed containers
@@ -41,16 +42,26 @@ export function nearbyObjects({ objects, pos, filters = null, radiusM = NEARBY_R
     .sort((a, b) => a.d - b.d)
 }
 
+/** "2 Server verbunden" — null/undefined: the caller does not know, say nothing. */
+export function serversText(connectedServers) {
+  if (connectedServers == null) return ''
+  const n = Number(connectedServers) || 0
+  return n === 0 ? 'kein Server verbunden' : n === 1 ? '1 Server verbunden' : `${n} Server verbunden`
+}
+
 /**
  * The notification line. German: it is read by the person, not by code.
- * @param {{objects: object[], pos: object|null, filters?: object|null, radiusM?: number, selfId?: string, now?: number}} p
+ * @param {{objects: object[], pos: object|null, filters?: object|null, radiusM?: number, selfId?: string, now?: number,
+ *          connectedServers?: number|null}} p  connectedServers: servers with a live connection, appended when given
  */
-export function nearbyStatusText({ objects, pos, filters = null, radiusM = NEARBY_RADIUS_M, selfId = '', now = Date.now() }) {
-  if (!pos || !Number.isFinite(pos.lat) || BOOT_SOURCES.has(pos.source)) return 'Standort wird gesucht …'
+export function nearbyStatusText({ objects, pos, filters = null, radiusM = NEARBY_RADIUS_M, selfId = '', now = Date.now(), connectedServers = null }) {
+  const tail = serversText(connectedServers)
+  const line = (s) => tail ? `${s} · ${tail}` : s
+  if (!pos || !Number.isFinite(pos.lat) || BOOT_SOURCES.has(pos.source)) return line('Standort wird gesucht …')
   const list = nearbyObjects({ objects, pos, filters, radiusM, selfId, now })
-  if (!list.length) return `Kein Objekt im Umkreis von ${radiusM} m`
+  if (!list.length) return line(`Kein Objekt im Umkreis von ${radiusM} m`)
   const nearest = list[0]
   const name = String(nearest.o.name || nearest.o.id || 'Objekt').trim()
   const count = list.length === 1 ? '1 Objekt im Umkreis' : `${list.length} Objekte im Umkreis`
-  return `Nächstes: ${name} (${Math.round(nearest.d)} m) · ${count}`
+  return line(`Nächstes: ${name} (${Math.round(nearest.d)} m) · ${count}`)
 }

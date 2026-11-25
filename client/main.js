@@ -2668,7 +2668,13 @@ async function init() {
     let _xrAttempting = false
     const _onXrEnterFailed = (err) => {
       if (!_toast) _toast = new Toast()
-      const why = err?.message ? ` (${err.message})` : ''
+      // Chrome's "The specified session configuration is not supported" after
+      // "runtime could not be installed" means: ARCore (Google Play Services
+      // for AR) is missing and Chrome could not install it — the phone is not
+      // on Google's ARCore list (Fairphone 5, 25.11.2026). Say that in plain words.
+      const arcore = /not supported|runtime/i.test(err?.message || '')
+      const why = arcore ? ' — ARCore (Google Play-Dienste für AR) fehlt auf diesem Gerät'
+        : err?.message ? ` (${err.message})` : ''
       _toast.show(`Die AR-Sitzung konnte nicht gestartet werden${why}. Noch einmal versuchen oder „Switch Camera" für den Kamera-Modus.`,
         { title: "WebXR" })
     }
