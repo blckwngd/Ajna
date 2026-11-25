@@ -2304,7 +2304,9 @@ async function init() {
       return !!(window.matchMedia?.('(pointer: coarse)').matches && navigator.maxTouchPoints > 0)
     } catch { return false }
   })()
-  if (_phoneLike && _debugCam?.activeMode !== 'player') {
+  // Not when the app handed over for immersive XR: the camera belongs to the
+  // XR compositor then, and a getUserMedia prompt would be one dialog too many.
+  if (_phoneLike && !_handoff?.autoxr && _debugCam?.activeMode !== 'player') {
     setArMode(true).catch((e) => console.warn('[ar] Kamera-Modus beim Start:', e?.message || e))
   }
 
@@ -2673,6 +2675,41 @@ async function init() {
       }
     })
     window.ajnaResetXR = () => { try { localStorage.removeItem("ajna_xr_unsupported") } catch {}; location.reload() }
+
+    // Handed over from the app (goggles button) to go straight into XR. The
+    // WebXR spec lets requestSession for an immersive session succeed only
+    // with a user gesture; Chrome enforces it. So: try once without — should
+    // Chrome ever allow it — and otherwise make the WHOLE screen the one tap
+    // that starts the session, instead of the small Babylon button.
+    if (_handoff?.autoxr && _xrExperience.baseExperience) {
+      const refSpace = xrOptions.uiOptions.referenceSpaceType
+      // Same features as the Babylon button asks for (hit-test, anchors, …).
+      const enter = () => _xrExperience.baseExperience.enterXRAsync(xrMode, refSpace, undefined,
+        { optionalFeatures: _xrExperience.enterExitUI?.options?.optionalFeatures })
+      let known = false
+      try { known = localStorage.getItem("ajna_xr_unsupported") === "1" } catch {}
+      if (known) {
+        _onXrEnterFailed()
+      } else {
+        enter().catch(() => {
+          const tap = document.createElement("button")
+          tap.type = "button"
+          tap.className = "xr-tap-start"
+          tap.textContent = "Antippen startet die AR-Ansicht"
+          Object.assign(tap.style, {
+            position: "fixed", inset: "0", zIndex: "20000", border: "0", cursor: "pointer",
+            background: "rgba(0,0,0,0.55)", color: "#fff", fontSize: "22px", fontFamily: "system-ui, sans-serif"
+          })
+          document.body.appendChild(tap)
+          const gone = () => tap.remove()
+          _xrExperience.baseExperience.onStateChangedObservable.add(s => { if (s === BABYLON.WebXRState.IN_XR) gone() })
+          tap.addEventListener("click", () => {
+            _xrAttempting = true   // a failure now is a real one → toast + remember
+            enter().catch(err => console.warn("[xr] enter failed:", err?.message || err)).finally(gone)
+          }, { once: true })
+        })
+      }
+    }
 
     _xrExperience.baseExperience?.onStateChangedObservable.add(state => {
       const name = ({

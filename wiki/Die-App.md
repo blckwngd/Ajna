@@ -34,7 +34,7 @@ Zweidimensionale Übersicht auf Basis von OpenStreetMap. Objekte erscheinen als 
 
 <sub>Entwicklungs-Instanz mit Testdaten; ohne immersives WebXR ersetzt eine Himmelskuppel das Kamerabild.</sub>
 
-Dieselbe Welt in 3D, am selben Ort stehend. Mit immersivem WebXR mit Kamerabild, sonst als 3D-Vorschau.
+Dieselbe Welt in 3D, am selben Ort stehend, am Telefon gleich mit Kamerabild. Immersives WebXR (ARCore) gibt es nur in Chrome: die Brille 🥽 oben rechts öffnet die Seite dort, angemeldet und mit denselben Filtern; ein Tipp auf den Bildschirm startet die Sitzung.
 
 - **Beschriftungen** schweben über den Objekten, an einer schmalen Säule zum Boden verankert. Sie skalieren mit der Entfernung; die angeschaute Tafel wird größer. Was draufsteht, bestimmt der Agent über `appearance.label` ([Objektmodell](Objektmodell.md)).
 - **Kulisse**: Straßen, Gebäude und Gewässer aus OSM als Drahtgitter, dazu ein Höhenrelief. Beides zieht mit der Kamera mit.

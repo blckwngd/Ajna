@@ -4394,11 +4394,21 @@ console.log('\n── Bedienung unterwegs')
   const wand = readFileSync(new URL('../client/core/WandManager.js', import.meta.url), 'utf8')
 
   check('der AR-Tab lädt die Szene direkt — keine Weiche „In Chrome öffnen" mehr',
-    /_onArTab\(\) \{\s*this\._ensureAr\(\)/.test(shell) && !/ar-open-chrome|_openXrInChrome|_buildArDeepLink|xrSupported\(/.test(shell)
+    /_onArTab\(\) \{\s*this\._ensureAr\(\)/.test(shell) && !/xrSupported\(|_arPreview/.test(shell)
     && !/ar-hint|In Chrome öffnen/.test(html))
+  check('die Brille in der AR-Ansicht gibt an Chrome weiter — nur in der App sichtbar',
+    /class="ar-xr-launch" data-action="ar-open-chrome" hidden/.test(html)
+    && /btn\.hidden = !window\.Capacitor\?\.isNativePlatform\?\.\(\)/.test(shell)
+    && /_wireXrLaunch\(\)/.test(shell) && /LocalServer\.openInChrome\(\{ url \}\)/.test(shell))
+  check('die Übergabe verlangt den Einstieg ohne Umweg: autoxr im Payload, ein Tipp auf der Zielseite',
+    /autoxr: 1/.test(shell) && /_handoff\?\.autoxr && _xrExperience\.baseExperience/.test(main)
+    && /enterXRAsync\(xrMode, refSpace/.test(main) && /!_handoff\?\.autoxr && _debugCam/.test(main))
+  check('Chrome wird beim Namen gerufen, ohne „Öffnen mit", mit Rückfall auf jeden Browser',
+    (() => { const ls = readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/localserver/LocalServerPlugin.java', import.meta.url), 'utf8')
+      return /public void openInChrome\(PluginCall call\)/.test(ls) && /setPackage\("com\.android\.chrome"\)/.test(ls) && /setPackage\(null\)/.test(ls) })())
   check('am Telefon startet die AR-Ansicht im Kamera-Modus (wie „Switch Camera")',
     /const _phoneLike = /.test(main) && /pointer: coarse/.test(main) && /isNativePlatform/.test(main.slice(main.indexOf('const _phoneLike')))
-    && /if \(_phoneLike && _debugCam\?\.activeMode !== 'player'\) \{\s*setArMode\(true\)/.test(main))
+    && /if \(_phoneLike && !_handoff\?\.autoxr && _debugCam\?\.activeMode !== 'player'\) \{\s*setArMode\(true\)/.test(main))
   check('die Karte setzt keinen Punkt aus der gemerkten Startposition (Quelle last)',
     /const usable = \(p\) => p && Number\.isFinite\(p\.lat\) && \(p\.source !== 'last'\)/.test(gpsc)
     && /if \(usable\(seed\)\) applyFix/.test(gpsc) && /if \(usable\(p\)\) applyFix/.test(gpsc))

@@ -131,6 +131,14 @@ html, body {
   pointer-events: none;  /* never block canvas touch, even if it lingers */
 }
 .ar-loading[hidden] { display: none; }
+/* Brille: WebXR in Chrome starten — nur in der App sichtbar. */
+.ar-xr-launch {
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; z-index: 11;
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.35); background: rgba(0,0,0,0.55);
+  color: #fff; font-size: 22px; line-height: 1; cursor: pointer; padding: 0;
+}
+.ar-xr-launch[hidden] { display: none; }
 
 /* ─── Settings-View ────────────────────────────────────────────── */
 .settings-view {
@@ -247,6 +255,10 @@ html, body {
            renders into this canvas; #ui hosts the AR overlay (EditorUI). -->
       <canvas id="renderCanvas"></canvas>
       <div id="ui"></div>
+      <!-- Immersive WebXR runs in Chrome, not in the app's WebView: the goggles
+           hand the page over, logged in and with the same filters (MobileShell). -->
+      <button type="button" class="ar-xr-launch" data-action="ar-open-chrome" hidden
+              title="WebXR in Chrome starten" aria-label="WebXR in Chrome starten">🥽</button>
       <div class="ar-loading" data-role="ar-loading" hidden>AR wird geladen …</div>
     </section>
     <section class="shell-view" data-view="nearby">

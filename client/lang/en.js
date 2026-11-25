@@ -612,6 +612,7 @@ export const texte = {
   'Leiste öffnen': 'Open bar',
   'Leiste schließen': 'Close bar',
   'Leiste öffnen oder schließen': 'Open or close the bar',
+  'WebXR in Chrome starten': 'Start WebXR in Chrome',
   'Leiste anheften': 'Pin the bar',
   'Leiste anheften — bleibt offen': 'Pin the bar — it stays open',
   'Leiste lösen — schließt nach dem Antippen wieder': 'Unpin the bar — it closes after a tap',

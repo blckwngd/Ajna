@@ -26,7 +26,7 @@ Für alle, die Ajna **benutzen** wollen. Einen eigenen Server brauchst du dafür
 
 **4. Standort-Stufe wählen.** *Einstellungen → Privatsphäre*. Voreinstellung für neue Server ist **Verborgen** — bewusst die zurückhaltendste. Solange sie steht, erfährt der Server deine Position nicht, und Agents bevölkern die Welt nicht um dich herum. Wer belebte Umgebung will, stellt mindestens auf **Gegend**. Die vier Stufen erklärt [Privatsphäre](Privatsphaere.md).
 
-**5. Zur AR-Ansicht wechseln.** Reiter *AR*. Meldet das Gerät kein immersives WebXR, bietet die App an, die Seite in Chrome zu öffnen (dort funktioniert ARCore) oder eine 3D-Vorschau ohne Kamerabild anzuzeigen.
+**5. Zur AR-Ansicht wechseln.** Reiter *AR*. Am Telefon startet die Ansicht gleich mit dem Kamerabild. Für immersives WebXR (ARCore) tippst du oben rechts auf die Brille 🥽: Chrome öffnet dieselbe Welt, angemeldet und mit deinen Filtern; ein Tipp auf den Bildschirm startet die Sitzung.
 
 ## Wenn etwas nicht klappt
 

@@ -98,6 +98,7 @@ export class MobileShell {
 
   init() {
     this._wireTabs()
+    this._wireXrLaunch()
     this._wireAccessories()
     this._renderSettings()
     // Chat-/Verlaufsfenster: schwebender Auslöser (💬) in jeder View. Der Verlauf
@@ -589,13 +590,98 @@ export class MobileShell {
     this._nearby?.setActive(tabId === 'nearby')
   }
 
-  // Bis 25.11. stand hier eine Weiche: ohne immersives WebXR im WebView bot
-  // der Tab „In Chrome öffnen" an (Deep-Link mit Anmeldung und Filtern) und
-  // nur auf Wunsch die Szene in der App. Das Kamera-AR („Switch Camera") läuft
-  // aber längst in der App selbst; der Umweg über Chrome hat keinen Zweck mehr.
+  // The tab loads the scene right away; camera AR ("Switch Camera") runs in
+  // the app itself. Immersive WebXR (ARCore) is the one thing the WebView
+  // cannot do — for that the goggles button hands the page to Chrome.
   _onArTab() {
     this._ensureAr()
     requestAnimationFrame(() => window.arResume?.())
+  }
+
+  // The goggles button in the AR view: only in the app (in Chrome itself the
+  // Babylon "Enter XR" button does the job).
+  _wireXrLaunch() {
+    const btn = document.querySelector('.shell-view[data-view="ar"] [data-action="ar-open-chrome"]')
+    if (!btn) return
+    btn.hidden = !window.Capacitor?.isNativePlatform?.()
+    btn.title = btn.ariaLabel = t('WebXR in Chrome starten')
+    btn.addEventListener('click', () => this._openXrInChrome())
+  }
+
+  // Open the AR page in Chrome (WebXR + ARCore), carrying the login tokens and
+  // the filter config so work continues there — and the wish to enter XR at
+  // once (`autoxr`), which the page answers with a single tap target.
+  //
+  // The page itself comes from the APK via a loopback server (LocalServer
+  // plugin): http://localhost is a secure context, so WebXR works and the
+  // web app need not be deployed first. API and auth stay with the remote
+  // server (payload.base). Without the plugin (desktop) the page is loaded
+  // from that server instead.
+  async _openXrInChrome() {
+    const apiBase = this._arWebBase()
+    if (!apiBase) {
+      this._toast?.show(t('Kein erreichbarer Server konfiguriert — bitte zuerst unter Einstellungen → Verwaltung → Server eintragen.'))
+      return
+    }
+    let pageBase = apiBase
+    let LocalServer = null
+    try {
+      const { Capacitor, registerPlugin } = await import('@capacitor/core')
+      if (Capacitor?.isNativePlatform?.()) {
+        LocalServer = registerPlugin('LocalServer')
+        const { url } = await LocalServer.start()
+        if (url) pageBase = url   // e.g. http://localhost:43219 (bundled assets)
+      }
+    } catch (err) {
+      console.warn('[xr] lokaler Server nicht verfügbar, nutze Server-Deploy:', err?.message || err)
+    }
+    const url = this._buildArDeepLink(pageBase, apiBase)
+    if (!url) return
+    // Chrome by name — no "open with" chooser; any browser if Chrome is missing.
+    try {
+      if (LocalServer) { await LocalServer.openInChrome({ url }); return }
+    } catch (err) {
+      console.warn('[xr] Chrome-Start über das Plugin fehlgeschlagen:', err?.message || err)
+    }
+    window.open(url, '_blank')
+  }
+
+  _arWebBase() {
+    // The API backend must be a real server (Chrome talks to it, not to the WebView).
+    const isLocal = (u) => !u || /localhost|127\.0\.0\.1|capacitor/i.test(u)
+    const servers = this.ajna?.getServers?.() || []
+    const real = servers.map(s => s.url).find(u => !isLocal(u))
+    if (real) return real
+    const def = this.ajna?.defaultClient?.url
+    return isLocal(def) ? null : def
+  }
+
+  // pageBase: where Chrome loads the PAGE from (loopback server or the remote
+  // server). apiBase: the API/auth backend in the payload (always the remote
+  // server, even when the page comes from localhost).
+  _buildArDeepLink(pageBase = null, apiBase = null) {
+    const base = apiBase || this._arWebBase()
+    if (!base) return null
+    const page = pageBase || base
+    // Carry the ENTIRE multi-server setup verbatim so EVERY connected server
+    // stays logged in in Chrome: the server registry + each server's PocketBase
+    // auth blob (`ajna_auth_<id>`). Copying the raw localStorage strings avoids
+    // any coupling to PB's auth format.
+    const auth = {}
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith('ajna_auth_')) auth[k] = localStorage.getItem(k)
+    }
+    const payload = {
+      v: 2,
+      base,
+      registry: localStorage.getItem('ajna.servers.v1') || '',
+      auth,
+      filters: localStorage.getItem('ajna.layer_filters') || '',
+      align: localStorage.getItem(ALIGN_KEY) || '',
+      autoxr: 1
+    }
+    return `${page.replace(/\/+$/, '')}/index-ar.html#ajna=${b64url(JSON.stringify(payload))}`
   }
 
   // Inject the AR (Babylon) bundle once, the first time it is needed. It renders
@@ -2368,4 +2454,10 @@ function escapeHtml(s) {
   return String(s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+// URL-safe base64 of a UTF-8 string (for the handoff fragment).
+function b64url(str) {
+  return btoa(unescape(encodeURIComponent(str)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
