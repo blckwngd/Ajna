@@ -2656,22 +2656,23 @@ async function init() {
 
     // Enter-XR-Button + Fehlerbehandlung: Auf Geräten ohne ARCore (z. B.
     // Fairphone 5) scheitert das Betreten der AR-Session ("runtime could not be
-    // installed"). Statt kryptischer Konsolenfehler einen Hinweis zeigen und den
-    // Button ausblenden + merken — dann bleibt der Kamera-Modus ("Switch Camera").
+    // installed"). Statt kryptischer Konsolenfehler einen Hinweis zeigen.
+    //
+    // NICHT MEHR GEMERKT. Bis 25.11. stand nach einem Fehlschlag dauerhaft
+    // „ajna_xr_unsupported" im localStorage, und der Knopf blieb für immer
+    // weg — auch nach einer bloß verweigerten Kamera-Berechtigung oder einem
+    // abgebrochenen ARCore-Dialog. Genau so stand ein Gerät, auf dem AR
+    // längst lief, auf „nicht unterstützt". Ob AR geht, sagt
+    // isSessionSupported (xrMode oben); ein Fehlschlag gilt für diesen Versuch.
     const _xrOverlay = _xrExperience.enterExitUI?.overlay
-    const _hideXrButton = () => { try { if (_xrOverlay) _xrOverlay.style.display = "none" } catch {} }
-    let _xrAttempting = false, _xrFailHandled = false
-    const _onXrEnterFailed = () => {
-      if (_xrFailHandled) return
-      _xrFailHandled = true
+    let _xrAttempting = false
+    const _onXrEnterFailed = (err) => {
       if (!_toast) _toast = new Toast()
-      _toast.show('Dieses Gerät unterstützt kein immersives WebXR-AR. Nutze „Switch Camera" für den Kamera-Modus.',
-        { title: "WebXR nicht verfügbar" })
-      _hideXrButton()
-      try { localStorage.setItem("ajna_xr_unsupported", "1") } catch {}
+      const why = err?.message ? ` (${err.message})` : ''
+      _toast.show(`Die AR-Sitzung konnte nicht gestartet werden${why}. Noch einmal versuchen oder „Switch Camera" für den Kamera-Modus.`,
+        { title: "WebXR" })
     }
-    // Schon als nicht unterstützt bekannt → Button gar nicht erst anbieten.
-    try { if (localStorage.getItem("ajna_xr_unsupported") === "1") _hideXrButton() } catch {}
+    try { localStorage.removeItem("ajna_xr_unsupported") } catch {}   // Altlast der früheren Merkung
     // Ein Klick startet einen Versuch; erreichen wir IN_XR nicht, ist er
     // gescheitert (capture-Phase → läuft vor Babylons eigenem Handler).
     if (_xrOverlay) _xrOverlay.addEventListener("click", () => { _xrAttempting = true }, true)
@@ -2682,41 +2683,49 @@ async function init() {
         _onXrEnterFailed()
       }
     })
-    window.ajnaResetXR = () => { try { localStorage.removeItem("ajna_xr_unsupported") } catch {}; location.reload() }
+    window.ajnaResetXR = () => location.reload()
 
     // Handed over from the app (goggles button) to go straight into XR. The
     // WebXR spec lets requestSession for an immersive session succeed only
-    // with a user gesture; Chrome enforces it. So: try once without — should
-    // Chrome ever allow it — and otherwise make the WHOLE screen the one tap
-    // that starts the session, instead of the small Babylon button.
+    // with a user gesture; Chrome enforces it. A page opened by an intent has
+    // none (navigator.userActivation says so), so the WHOLE screen becomes
+    // the one tap that starts the session, instead of the small Babylon
+    // button. Fails the tap (permission refused, ARCore dialog dismissed),
+    // the reason is shown and the tap stays for another try.
     if (_handoff?.autoxr && _xrExperience.baseExperience) {
       const refSpace = xrOptions.uiOptions.referenceSpaceType
       // Same features as the Babylon button asks for (hit-test, anchors, …).
       const enter = () => _xrExperience.baseExperience.enterXRAsync(xrMode, refSpace, undefined,
         { optionalFeatures: _xrExperience.enterExitUI?.options?.optionalFeatures })
-      let known = false
-      try { known = localStorage.getItem("ajna_xr_unsupported") === "1" } catch {}
-      if (known) {
-        _onXrEnterFailed()
-      } else {
-        enter().catch(() => {
-          const tap = document.createElement("button")
-          tap.type = "button"
-          tap.className = "xr-tap-start"
-          tap.textContent = "Antippen startet die AR-Ansicht"
-          Object.assign(tap.style, {
-            position: "fixed", inset: "0", zIndex: "20000", border: "0", cursor: "pointer",
-            background: "rgba(0,0,0,0.55)", color: "#fff", fontSize: "22px", fontFamily: "system-ui, sans-serif"
+      const askTap = () => {
+        const tap = document.createElement("button")
+        tap.type = "button"
+        tap.className = "xr-tap-start"
+        const IDLE = "Antippen startet die AR-Ansicht"
+        tap.textContent = IDLE
+        Object.assign(tap.style, {
+          position: "fixed", inset: "0", zIndex: "20000", border: "0", cursor: "pointer",
+          background: "rgba(0,0,0,0.55)", color: "#fff", fontSize: "22px", fontFamily: "system-ui, sans-serif"
+        })
+        document.body.appendChild(tap)
+        const gone = () => tap.remove()
+        _xrExperience.baseExperience.onStateChangedObservable.add(s => { if (s === BABYLON.WebXRState.IN_XR) gone() })
+        let busy = false
+        tap.addEventListener("click", () => {
+          if (busy) return
+          busy = true
+          tap.textContent = "AR wird gestartet …"
+          enter().then(gone).catch(err => {
+            console.warn("[xr] enter failed:", err?.message || err)
+            _onXrEnterFailed(err)
+            tap.textContent = IDLE
+            busy = false
           })
-          document.body.appendChild(tap)
-          const gone = () => tap.remove()
-          _xrExperience.baseExperience.onStateChangedObservable.add(s => { if (s === BABYLON.WebXRState.IN_XR) gone() })
-          tap.addEventListener("click", () => {
-            _xrAttempting = true   // a failure now is a real one → toast + remember
-            enter().catch(err => console.warn("[xr] enter failed:", err?.message || err)).finally(gone)
-          }, { once: true })
         })
       }
+      const activeNow = navigator.userActivation?.isActive === true
+      if (activeNow) enter().catch(err => { console.warn("[xr] auto enter:", err?.message || err); askTap() })
+      else askTap()
     }
 
     _xrExperience.baseExperience?.onStateChangedObservable.add(state => {

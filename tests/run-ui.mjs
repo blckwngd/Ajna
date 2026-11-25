@@ -4423,7 +4423,10 @@ console.log('\n── Bedienung unterwegs')
     && /_wireXrLaunch\(\)/.test(shell) && /LocalServer\.openInChrome\(\{ url \}\)/.test(shell))
   check('die Übergabe verlangt den Einstieg ohne Umweg: autoxr im Payload, ein Tipp auf der Zielseite',
     /autoxr: 1/.test(shell) && /_handoff\?\.autoxr && _xrExperience\.baseExperience/.test(main)
-    && /enterXRAsync\(xrMode, refSpace/.test(main) && /!_handoff\?\.autoxr && _debugCam/.test(main))
+    && /enterXRAsync\(xrMode, refSpace/.test(main) && /!_handoff\?\.autoxr && _debugCam/.test(main)
+    && /navigator\.userActivation\?\.isActive === true/.test(main))
+  check('ein Fehlschlag beim Einstieg wird nicht mehr dauerhaft gemerkt — der Tipp bleibt für den nächsten Versuch',
+    !/localStorage\.setItem\("ajna_xr_unsupported"/.test(main) && /_onXrEnterFailed\(err\)/.test(main) && /busy = false/.test(main))
   check('Chrome wird beim Namen gerufen, ohne „Öffnen mit", mit Rückfall auf jeden Browser',
     (() => { const ls = readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/localserver/LocalServerPlugin.java', import.meta.url), 'utf8')
       return /public void openInChrome\(PluginCall call\)/.test(ls) && /setPackage\("com\.android\.chrome"\)/.test(ls) && /setPackage\(null\)/.test(ls) })())
