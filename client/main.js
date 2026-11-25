@@ -87,6 +87,7 @@ import { anchorOf } from "./core/anchors.js"
 import { ArFovCalibration } from "./core/ArFovCalibration.js"
 import { CompassCalibration } from "./core/CompassCalibration.js"
 import { HeadingStabilizer } from "./core/headingStabilizer.js"
+import { StereoView } from "./core/StereoView.js"
 import { compassHeadingDeg } from "./core/compassHeading.js"
 import { ObjectAura } from "./core/ObjectAura.js"
 import { QuickActions } from "./core/QuickActions.js"
@@ -1066,9 +1067,11 @@ async function init() {
   // Auf den Kamerawechsel reagieren: Player-Modus = AR (GPS-fix + Kompass +
   // Passthrough), Free-Modus = frei + Skybox. Die Kamera + den Kompass-Input-
   // Attach schaltet DebugCameraComponent selbst.
+  let stereoView = null   // set below; leaving the player camera ends the split
   function _onCameraMode(mode) {
     const ar = mode === "player"
     _compassActive = ar
+    if (!ar) stereoView?.exit()
     console.log(`[ar] Kamera-Modus → ${ar ? "AR (GPS-fix + Kompass)" : "Free-Fly"}`)
     // Own presence: shown while roaming, gone in camera mode — reconcile now,
     // not at the next object change.
@@ -1098,6 +1101,21 @@ async function init() {
     _debugCam?.setMode(on ? "player" : "free")
   }
   if (_debugCam) _debugCam.onToggle = () => setArMode(_debugCam.activeMode !== "player")
+
+  // ── Stereo-Ansicht (Brille): Cardboard-Split direkt in der App ──────────
+  // Braucht den Player-Modus (der Kompass dreht die Kamera), sonst nichts:
+  // kein WebXR, kein ARCore, kein Browserwechsel. Ein Tipp beendet sie.
+  // Die Mobile-Shell ruft window.ajnaStereo von der Brille 🥽 aus.
+  stereoView = new StereoView({
+    B: BABYLON, getCamera: () => _playerCam, passthrough: arPassthrough,
+    onEnter: () => console.log("[stereo] an"), onExit: () => console.log("[stereo] aus"),
+  })
+  window.ajnaStereo = {
+    get active() { return stereoView.active },
+    enter: async () => { await setArMode(true); return stereoView.enter() },
+    exit: () => stereoView.exit(),
+    toggle: async () => { if (stereoView.active) { stereoView.exit(); return false } return window.ajnaStereo.enter() },
+  }
 
   // Hover-System: Mesh-Tooltip beim Pointer-Move, Highlight + Off-Screen-
   // Linie wenn aus den Listen heraus angefragt. Setzt DOM-Overlays an,
@@ -2641,6 +2659,14 @@ async function init() {
   try {
     _xrExperience = await scene.createDefaultXRExperienceAsync(xrOptions)
     console.log(`[xr] ready (${xrMode}) — Enter-XR button is in the DOM`)
+    // The mode of the session being attempted/run: the VR fallback below must
+    // keep the skybox, which the AR handler would switch off.
+    let _xrLiveMode = xrMode
+    // Chrome's "The specified session configuration is not supported" after
+    // "runtime could not be installed" means: ARCore (Google Play Services for
+    // AR) is missing and Chrome could not install it — the phone is not on
+    // Google's ARCore list (Fairphone 5, 25.11.2026).
+    const _isArCoreMissing = (err) => /not supported|runtime/i.test(err?.message || '')
 
     // In AR liefert der XR-Compositor das Kamerabild → Szene transparent +
     // Skybox aus, solange die AR-Session läuft. Beim Verlassen Skybox wieder an
@@ -2648,7 +2674,7 @@ async function init() {
     if (xrMode === "immersive-ar") {
       _xrExperience.baseExperience?.onStateChangedObservable.add(state => {
         const inXR = state === BABYLON.WebXRState.IN_XR
-        const transparent = inXR || arPassthrough.enabled
+        const transparent = (inXR && _xrLiveMode === "immersive-ar") || arPassthrough.enabled
         if (arEnv?.skybox) arEnv.skybox.setEnabled(!transparent)
         if (scene.clearColor) scene.clearColor.a = transparent ? 0 : 1
       })
@@ -2668,11 +2694,8 @@ async function init() {
     let _xrAttempting = false
     const _onXrEnterFailed = (err) => {
       if (!_toast) _toast = new Toast()
-      // Chrome's "The specified session configuration is not supported" after
-      // "runtime could not be installed" means: ARCore (Google Play Services
-      // for AR) is missing and Chrome could not install it — the phone is not
-      // on Google's ARCore list (Fairphone 5, 25.11.2026). Say that in plain words.
-      const arcore = /not supported|runtime/i.test(err?.message || '')
+      // Missing ARCore (see _isArCoreMissing): say that in plain words.
+      const arcore = _isArCoreMissing(err)
       const why = arcore ? ' — ARCore (Google Play-Dienste für AR) fehlt auf diesem Gerät'
         : err?.message ? ` (${err.message})` : ''
       _toast.show(`Die AR-Sitzung konnte nicht gestartet werden${why}. Noch einmal versuchen oder „Switch Camera" für den Kamera-Modus.`,
@@ -2701,8 +2724,21 @@ async function init() {
     if (_handoff?.autoxr && _xrExperience.baseExperience) {
       const refSpace = xrOptions.uiOptions.referenceSpaceType
       // Same features as the Babylon button asks for (hit-test, anchors, …).
-      const enter = () => _xrExperience.baseExperience.enterXRAsync(xrMode, refSpace, undefined,
-        { optionalFeatures: _xrExperience.enterExitUI?.options?.optionalFeatures })
+      const enterAs = (mode, ref) => {
+        _xrLiveMode = mode
+        return _xrExperience.baseExperience.enterXRAsync(mode, ref, undefined,
+          { optionalFeatures: _xrExperience.enterExitUI?.options?.optionalFeatures })
+      }
+      // immersive-ar counts as "supported" wherever Chrome could install ARCore
+      // — and fails on phones Google never certified ("runtime could not be
+      // installed"). Chrome's own Cardboard runtime still gives immersive-vr:
+      // the stereo view this handoff delivered before be4839c. Fall back to it,
+      // local-floor first (height), plain local if the runtime refuses that.
+      const enter = () => enterAs(xrMode, refSpace).catch(err => {
+        if (xrMode !== "immersive-ar" || !_isArCoreMissing(err)) throw err
+        console.warn("[xr] immersive-ar scheitert an ARCore → immersive-vr (Cardboard):", err?.message || err)
+        return enterAs("immersive-vr", "local-floor").catch(() => enterAs("immersive-vr", "local"))
+      })
       const askTap = () => {
         const tap = document.createElement("button")
         tap.type = "button"

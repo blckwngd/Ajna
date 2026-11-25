@@ -612,12 +612,31 @@ export class MobileShell {
 
   // The goggles button in the AR view: only in the app (in Chrome itself the
   // Babylon "Enter XR" button does the job).
+  // The goggles 🥽 in the AR view. Tap: the app's own Cardboard split
+  // (StereoView, reached through window.ajnaStereo once the AR bundle runs).
+  // Long press: the older road — hand the page to Chrome for immersive WebXR
+  // (which falls back to Chrome's Cardboard runtime where ARCore is missing).
+  static LONG_PRESS_MS = 700
   _wireXrLaunch() {
-    const btn = document.querySelector('.shell-view[data-view="ar"] [data-action="ar-open-chrome"]')
+    const btn = document.querySelector('.shell-view[data-view="ar"] [data-action="ar-stereo"]')
     if (!btn) return
-    btn.hidden = !window.Capacitor?.isNativePlatform?.()
-    btn.title = btn.ariaLabel = t('WebXR in Chrome starten')
-    btn.addEventListener('click', () => this._openXrInChrome())
+    btn.hidden = false
+    btn.title = btn.ariaLabel = t('Stereo-Ansicht für die Brille')
+    let pressTimer = null, longPressed = false
+    btn.addEventListener('pointerdown', () => {
+      longPressed = false
+      clearTimeout(pressTimer)
+      pressTimer = setTimeout(() => { longPressed = true; this._openXrInChrome() }, MobileShell.LONG_PRESS_MS)
+    })
+    const cancel = () => clearTimeout(pressTimer)
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, cancel)
+    btn.addEventListener('contextmenu', (e) => e.preventDefault())
+    btn.addEventListener('click', () => {
+      if (longPressed) { longPressed = false; return }
+      const stereo = window.ajnaStereo
+      if (!stereo) { this._toast?.show(t('Die AR-Ansicht lädt noch — gleich noch einmal tippen.')); return }
+      stereo.toggle().catch(err => this._toast?.show(t('Stereo-Ansicht nicht möglich') + (err?.message ? ` (${err.message})` : '')))
+    })
   }
 
   // Open the AR page in Chrome (WebXR + ARCore), carrying the login tokens and

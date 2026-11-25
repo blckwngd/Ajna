@@ -4417,13 +4417,17 @@ console.log('\n── Bedienung unterwegs')
   check('der AR-Tab lädt die Szene direkt — keine Weiche „In Chrome öffnen" mehr',
     /_onArTab\(\) \{\s*this\._ensureAr\(\)/.test(shell) && !/xrSupported\(|_arPreview/.test(shell)
     && !/ar-hint|In Chrome öffnen/.test(html))
-  check('die Brille in der AR-Ansicht gibt an Chrome weiter — nur in der App sichtbar',
-    /class="ar-xr-launch" data-action="ar-open-chrome" hidden/.test(html)
-    && /btn\.hidden = !window\.Capacitor\?\.isNativePlatform\?\.\(\)/.test(shell)
-    && /_wireXrLaunch\(\)/.test(shell) && /LocalServer\.openInChrome\(\{ url \}\)/.test(shell))
+  check('die Brille in der AR-Ansicht schaltet die Stereo-Ansicht der App (Cardboard-Split auf der Spielerkamera); langes Drücken gibt an Chrome weiter',
+    /class="ar-xr-launch" data-action="ar-stereo" hidden/.test(html)
+    && /data-action="ar-stereo"\]/.test(shell) && /window\.ajnaStereo/.test(shell) && /this\._openXrInChrome\(\)/.test(shell)
+    && /import \{ StereoView \} from "\.\/core\/StereoView\.js"/.test(main) && /window\.ajnaStereo = \{/.test(main)
+    && /RIG_MODE_VR, \{ vrCameraMetrics: metrics \}/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8'))
+    && /if \(!ar\) stereoView\?\.exit\(\)/.test(main) && /\.stereo-on \.shell-tabbar/.test(html))
+  check('scheitert immersive-ar in Chrome an ARCore, fällt die Übergabe auf immersive-vr (Cardboard) zurück und behält die Skybox',
+    /enterAs\("immersive-vr", "local-floor"\)/.test(main) && /_xrLiveMode === "immersive-ar"/.test(main) && /_isArCoreMissing\(err\)/.test(main))
   check('die Übergabe verlangt den Einstieg ohne Umweg: autoxr im Payload, ein Tipp auf der Zielseite',
     /autoxr: 1/.test(shell) && /_handoff\?\.autoxr && _xrExperience\.baseExperience/.test(main)
-    && /enterXRAsync\(xrMode, refSpace/.test(main) && /!_handoff\?\.autoxr && _debugCam/.test(main)
+    && /enterAs\(xrMode, refSpace\)/.test(main) && /!_handoff\?\.autoxr && _debugCam/.test(main)
     && /navigator\.userActivation\?\.isActive === true/.test(main))
   check('ein Fehlschlag beim Einstieg wird nicht mehr dauerhaft gemerkt — der Tipp bleibt für den nächsten Versuch',
     !/localStorage\.setItem\("ajna_xr_unsupported"/.test(main) && /_onXrEnterFailed\(err\)/.test(main) && /busy = false/.test(main))

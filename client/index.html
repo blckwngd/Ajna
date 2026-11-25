@@ -131,7 +131,7 @@ html, body {
   pointer-events: none;  /* never block canvas touch, even if it lingers */
 }
 .ar-loading[hidden] { display: none; }
-/* Brille: WebXR in Chrome starten — nur in der App sichtbar. */
+/* Brille: Stereo-Ansicht (Tipp) bzw. WebXR in Chrome (lange drücken). */
 .ar-xr-launch {
   position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; z-index: 11;
   width: 44px; height: 44px; border-radius: 50%;
@@ -139,6 +139,17 @@ html, body {
   color: #fff; font-size: 22px; line-height: 1; cursor: pointer; padding: 0;
 }
 .ar-xr-launch[hidden] { display: none; }
+/* Stereo-Ansicht an: die AR-Fläche über allem, Leisten und Overlay weg, ein
+   Tipp auf die ganze Fläche beendet sie (Hinweis blendet nach 3 s aus). */
+.stereo-on .shell-view[data-view="ar"] { position: fixed; inset: 0; z-index: 15000; display: block; }
+.stereo-on .shell-tabbar,
+.stereo-on .shell-view[data-view="ar"] > :not(canvas):not(video) { display: none !important; }
+.stereo-exit {
+  position: fixed; inset: 0; z-index: 16000; background: transparent; cursor: pointer;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px;
+  color: #fff; font-size: 14px; text-shadow: 0 0 6px #000; transition: color 0.6s;
+}
+.stereo-exit.quiet { color: transparent; }
 
 /* ─── Settings-View ────────────────────────────────────────────── */
 .settings-view {
@@ -255,10 +266,10 @@ html, body {
            renders into this canvas; #ui hosts the AR overlay (EditorUI). -->
       <canvas id="renderCanvas"></canvas>
       <div id="ui"></div>
-      <!-- Immersive WebXR runs in Chrome, not in the app's WebView: the goggles
-           hand the page over, logged in and with the same filters (MobileShell). -->
-      <button type="button" class="ar-xr-launch" data-action="ar-open-chrome" hidden
-              title="WebXR in Chrome starten" aria-label="WebXR in Chrome starten">🥽</button>
+      <!-- Goggles: tap = the app's own Cardboard split (StereoView), long press =
+           hand the page to Chrome for immersive WebXR (MobileShell). -->
+      <button type="button" class="ar-xr-launch" data-action="ar-stereo" hidden
+              title="Stereo-Ansicht für die Brille" aria-label="Stereo-Ansicht für die Brille">🥽</button>
       <div class="ar-loading" data-role="ar-loading" hidden>AR wird geladen …</div>
     </section>
     <section class="shell-view" data-view="nearby">
