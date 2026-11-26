@@ -1,0 +1,67 @@
+package de.blckwngd.ajna.view;
+
+import android.app.Activity;
+import android.content.pm.ActivityInfo;
+import android.view.Window;
+import android.view.WindowManager;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/**
+ * Capacitor plugin for the stereo (headset) view — client/core/StereoView.js.
+ *
+ * The WebView ignores screen.orientation.lock() and fullscreen, and in
+ * landscape Android's navigation bar covers the right edge of the page. So
+ * the activity does it: landscape (either way round, the holder decides),
+ * system bars hidden (a swipe brings them back for a moment), screen kept on
+ * (a headset is not touched for minutes). exit() undoes all three.
+ *
+ * JS:
+ *   const Stereo = registerPlugin('Stereo');
+ *   await Stereo.enter();   // … await Stereo.exit();
+ */
+@CapacitorPlugin(name = "Stereo")
+public class StereoPlugin extends Plugin {
+
+    @PluginMethod
+    public void enter(PluginCall call) {
+        Activity a = getActivity();
+        if (a == null) { call.reject("Keine Activity"); return; }
+        a.runOnUiThread(() -> {
+            try {
+                a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                Window w = a.getWindow();
+                w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+                c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsetsCompat.Type.systemBars());
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void exit(PluginCall call) {
+        Activity a = getActivity();
+        if (a == null) { call.reject("Keine Activity"); return; }
+        a.runOnUiThread(() -> {
+            try {
+                a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                Window w = a.getWindow();
+                w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+                c.show(WindowInsetsCompat.Type.systemBars());
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
+    }
+}

@@ -11,24 +11,51 @@
 //
 // The camera passthrough, if on, is split in two: the same stream in both
 // halves (no camera parallax — the objects carry the depth, the picture is
-// the backdrop). Picking is off while the split is on; the tap is the exit.
+// the backdrop). Touch is off while the split is on (the tap is the exit);
+// objects are chosen by gaze — see StereoHud, handed in as `hud`.
 //
 // Any Babylon camera can carry the VR rig; only Babylon's VR camera classes
 // wire the rig-mode hook, so this does the same one line on the player camera.
+//
+// Handedness: Babylon's VR rig projects every eye LEFT-handed. Our scene is
+// right-handed, so view-space points in front have z < 0 and the left-handed
+// projection gives them a negative w — both axes flip, the picture is turned
+// by 180° (looking down moved the world down; measured 26.11.2026). The rig
+// cameras get a right-handed projection here, nothing else changes.
+//
+// Landscape and system bars: the WebView ignores screen.orientation.lock and
+// fullscreen, so the native Stereo plugin (android/.../view/StereoPlugin.java)
+// turns the activity, hides the bars and keeps the screen on; the web calls
+// stay as the fallback for a browser.
 
 const HINT_MS = 3000
+
+/** The native bridge, when this is the Capacitor app: {enter(), exit()}; null in a browser. */
+async function defaultNative() {
+  try {
+    const { Capacitor, registerPlugin } = await import('@capacitor/core')
+    if (!Capacitor?.isNativePlatform?.()) return null
+    return registerPlugin('Stereo')
+  } catch { return null }
+}
 
 export class StereoView {
   /**
    * @param {{B: object, getCamera: () => object|null, passthrough?: {video: HTMLVideoElement|null, enabled: boolean}|null,
+   *          hud?: {activate: () => void, deactivate: () => void}|null, native?: () => Promise<{enter: () => Promise<void>, exit: () => Promise<void>}|null>,
    *          onEnter?: () => void, onExit?: () => void, doc?: Document, hostClass?: string}} o
    *   getCamera   the camera to split (the player camera; null → nothing happens)
    *   passthrough ArPassthrough (its <video> is doubled while the split is on)
+   *   hud         StereoHud (reticle, title card, gaze-chosen actions); may be set later
+   *   native      resolves the Stereo plugin in the app, null elsewhere
    */
-  constructor({ B, getCamera, passthrough = null, onEnter = null, onExit = null, doc = globalThis.document, hostClass = 'stereo-on' }) {
+  constructor({ B, getCamera, passthrough = null, hud = null, native = defaultNative, onEnter = null, onExit = null,
+                doc = globalThis.document, hostClass = 'stereo-on' }) {
     this.B = B
     this.getCamera = getCamera
     this.passthrough = passthrough
+    this.hud = hud
+    this.native = native
     this.onEnter = onEnter
     this.onExit = onExit
     this.doc = doc
@@ -37,6 +64,7 @@ export class StereoView {
     this._overlay = null
     this._hintTimer = null
     this._rightEye = null
+    this._nativeOn = null
     this._lockedOrientation = false
     this._fullscreen = false
   }
@@ -53,10 +81,12 @@ export class StereoView {
     const metrics = B.VRCameraMetrics.GetDefault()
     metrics.compensateDistortion = true       // Cardboard lenses
     cam.setCameraRigMode(B.Camera.RIG_MODE_VR, { vrCameraMetrics: metrics })
+    this._fixHandedness(cam)
     this._cam = cam
     this._splitPassthrough()
     this._showOverlay()
     this.doc?.documentElement?.classList?.add(this.hostClass)
+    try { this.hud?.activate?.() } catch (e) { console.warn('[stereo] HUD:', e?.message || e) }
     await this._goLandscape()
     try { this.onEnter?.() } catch {}
     return true
@@ -66,6 +96,7 @@ export class StereoView {
     const cam = this._cam
     if (!cam) return
     this._cam = null
+    try { this.hud?.deactivate?.() } catch {}
     try { cam.setCameraRigMode(this.B.Camera.RIG_MODE_NONE, {}) } catch {}
     this._joinPassthrough()
     this._hideOverlay()
@@ -78,6 +109,22 @@ export class StereoView {
   async toggle() {
     if (this.active) { this.exit(); return false }
     return this.enter()
+  }
+
+  // ── right-handed scene → right-handed eye projections ────────────────────
+  _fixHandedness(cam) {
+    const scene = cam.getScene?.()
+    if (!scene?.useRightHandedSystem) return
+    const B = this.B
+    for (const rc of cam._rigCameras || []) {
+      rc.getProjectionMatrix = () => {
+        const p = rc._cameraRigParams
+        B.Matrix.PerspectiveFovRHToRef(p.vrMetrics.aspectRatioFov, p.vrMetrics.aspectRatio, rc.minZ,
+          rc.ignoreCameraMaxZ ? 0 : rc.maxZ, p.vrWorkMatrix, true, rc.getEngine().isNDCHalfZRange)
+        p.vrWorkMatrix.multiplyToRef(p.vrHMatrix, rc._projectionMatrix)
+        return rc._projectionMatrix
+      }
+    }
   }
 
   // ── passthrough: the same stream in both halves ──────────────────────────
@@ -130,8 +177,12 @@ export class StereoView {
     this._overlay = null
   }
 
-  // ── landscape: best effort, the WebView may refuse both ──────────────────
+  // ── landscape: the app's plugin first, the web calls as fallback ─────────
   async _goLandscape() {
+    try {
+      const n = await this.native?.()
+      if (n) { await n.enter(); this._nativeOn = n; return }
+    } catch (e) { console.warn('[stereo] natives Querformat:', e?.message || e) }
     const root = this.doc?.documentElement
     try {
       if (root?.requestFullscreen && !this.doc.fullscreenElement) { await root.requestFullscreen(); this._fullscreen = true }
@@ -140,6 +191,7 @@ export class StereoView {
   }
 
   _leaveLandscape() {
+    if (this._nativeOn) { try { this._nativeOn.exit()?.catch?.(() => {}) } catch {} this._nativeOn = null }
     if (this._lockedOrientation) { try { globalThis.screen?.orientation?.unlock?.() } catch {} this._lockedOrientation = false }
     if (this._fullscreen) { try { this.doc?.exitFullscreen?.()?.catch?.(() => {}) } catch {} this._fullscreen = false }
   }

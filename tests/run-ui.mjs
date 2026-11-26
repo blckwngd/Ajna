@@ -4423,6 +4423,22 @@ console.log('\n── Bedienung unterwegs')
     && /import \{ StereoView \} from "\.\/core\/StereoView\.js"/.test(main) && /window\.ajnaStereo = \{/.test(main)
     && /RIG_MODE_VR, \{ vrCameraMetrics: metrics \}/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8'))
     && /if \(!ar\) stereoView\?\.exit\(\)/.test(main) && /\.stereo-on \.shell-tabbar/.test(html))
+  check('Stereo: rechtshändige Augen-Projektion, Querformat und Leisten über das native Stereo-Plugin, Brille neben der Android-Leiste',
+    /PerspectiveFovRHToRef/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8'))
+    && /registerPlugin\('Stereo'\)/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8'))
+    && /registerPlugin\(StereoPlugin\.class\)/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/MainActivity.java', import.meta.url), 'utf8'))
+    && /SCREEN_ORIENTATION_SENSOR_LANDSCAPE/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8'))
+    && /safe-area-inset-right, 0px\) \+ 10px/.test(html))
+  check('Stereo: Karte, Reticle und Aktionen stehen als Meshes vor der Kamera, der Blick wählt (Verweilen löst aus)',
+    /import \{ StereoHud \} from "\.\/core\/StereoHud\.js"/.test(main) && /stereoHud\.focus\(liveRec, _auraGO\)/.test(main)
+    && /stereoView\.hud = stereoHud/.test(main)
+    && /indexOfKey\(key\)/.test(readFileSync(new URL('../client/core/InWorldActionMenu.js', import.meta.url), 'utf8'))
+    && /export const DWELL_MS = 1200/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    && /menu\.triggerFocused\(\)/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    // Menü und Karte bleiben stehen, wo sie erschienen — ein Menü, das dem Kopf folgt, lässt sich nie anschauen.
+    && /this\.menu\.followCamera = false/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    && /export const HOLD_MS = 2500/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    && /if \(!force && !this\.followCamera\) return/.test(readFileSync(new URL('../client/core/InWorldActionMenu.js', import.meta.url), 'utf8')))
   check('scheitert immersive-ar in Chrome an ARCore, fällt die Übergabe auf immersive-vr (Cardboard) zurück und behält die Skybox',
     /enterAs\("immersive-vr", "local-floor"\)/.test(main) && /_xrLiveMode === "immersive-ar"/.test(main) && /_isArCoreMissing\(err\)/.test(main))
   check('die Übergabe verlangt den Einstieg ohne Umweg: autoxr im Payload, ein Tipp auf der Zielseite',

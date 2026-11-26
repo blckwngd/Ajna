@@ -13,6 +13,7 @@ import de.blckwngd.ajna.accessory.WandPlugin;
 import de.blckwngd.ajna.accessory.UwbPlugin;
 import de.blckwngd.ajna.localserver.LocalServerPlugin;
 import de.blckwngd.ajna.voice.SttPlugin;
+import de.blckwngd.ajna.view.StereoPlugin;
 
 public class MainActivity extends BridgeActivity {
 
@@ -29,6 +30,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LocalServerPlugin.class);   // lokaler Asset-Server für WebXR-in-Chrome
         registerPlugin(SttPlugin.class);   // offline speech-to-text (push-to-talk voice)
         registerPlugin(AimDevicesPlugin.class);   // pointing on the go: remote, watch, media keys
+        registerPlugin(StereoPlugin.class);   // stereo (headset) view: landscape, bars away, screen on
         super.onCreate(savedInstanceState);
         instanceRef = new WeakReference<>(this);
         getOnBackPressedDispatcher().addCallback(this, backKey);

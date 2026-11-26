@@ -95,8 +95,17 @@ export class InWorldActionMenu {
     return this.scene.onBeforeRenderObservable.add(() => this._updatePositions())
   }
 
-  _updatePositions() {
+  /**
+   * true (default): the menu rides along before the camera every frame — right
+   * for a pointer/laser or a controller cycling the focus. false: it stays where
+   * show() put it, so a gaze can turn TOWARDS a button (StereoHud: a menu that
+   * follows the head can never be looked at).
+   */
+  followCamera = true
+
+  _updatePositions(force = false) {
     if (!this._visible) return
+    if (!force && !this.followCamera) return
     const cam = this.scene.activeCamera
     if (!cam) return
 
@@ -106,9 +115,12 @@ export class InWorldActionMenu {
     // bei manchen Kameratypen rollen, das verzerrt das HUD). Frame relativ
     // zur Welt-Y, damit das Menü waagerecht bleibt, auch wenn die Kamera
     // den Kopf neigt.
+    // Handedness: in a right-handed scene (ours) right = fwd × up; the
+    // left-handed cross product put the first action on the RIGHT.
     const worldUp = BABYLON.Axis.Y
-    const right   = BABYLON.Vector3.Cross(worldUp, fwd).normalize()
-    const up      = BABYLON.Vector3.Cross(fwd, right).normalize()
+    const rh      = !!this.scene.useRightHandedSystem
+    const right   = (rh ? BABYLON.Vector3.Cross(fwd, worldUp) : BABYLON.Vector3.Cross(worldUp, fwd)).normalize()
+    const up      = (rh ? BABYLON.Vector3.Cross(right, fwd) : BABYLON.Vector3.Cross(fwd, right)).normalize()
 
     const center = camPos
       .add(fwd.scale(FORWARD_DIST))
@@ -146,7 +158,7 @@ export class InWorldActionMenu {
     this._visible = true
     // Erste Position sofort setzen, damit das Menü nicht für einen Frame
     // bei (0,0,0) aufblitzt, bevor der onBeforeRender-Observer feuert.
-    this._updatePositions()
+    this._updatePositions(true)
   }
 
   // ───────────────────────────────────────────────────────────────────
@@ -157,6 +169,9 @@ export class InWorldActionMenu {
 
   /** Anzahl Buttons im aktuell sichtbaren Menü. */
   get buttonCount() { return this._buttons.length }
+
+  /** Index of the button carrying this action key, -1 if none (gaze dwell, StereoHud). */
+  indexOfKey(key) { return this._buttons.findIndex(b => b.plane?.metadata?.actionKey === key) }
 
   /** Setzt programmatisch den Fokus auf Button[idx]. -1 hebt Fokus auf. */
   focusButton(idx) {

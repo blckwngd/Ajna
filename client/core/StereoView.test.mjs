@@ -1,6 +1,8 @@
 // Tests for StereoView.js — the app's own Cardboard split on the player camera.
 // Babylon and the DOM are stand-ins: what matters is which rig mode the camera
-// gets, that the passthrough is doubled, and that one tap puts it all back.
+// gets, that a right-handed scene gets right-handed eye projections, that the
+// passthrough is doubled, that the native plugin is preferred for landscape,
+// and that one tap puts it all back.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,15 +13,26 @@ const B = {
   Camera: { RIG_MODE_NONE: 0, RIG_MODE_VR: 20 },
   VRCameraMetrics: { GetDefault: () => ({ compensateDistortion: false, interpupillaryDistance: 0.064 }) },
   _SetVrRigMode: (cam, p) => calls.push(['vr', cam.name, p.vrCameraMetrics]),
+  Matrix: { PerspectiveFovRHToRef: (fov, aspect, near, far, out) => calls.push(['rh', fov, aspect, near, far, out]) },
 }
-const mkCamera = () => ({
-  name: 'player', cameraRigMode: 0, _setRigMode: null,
-  setCameraRigMode(mode, p) { this.cameraRigMode = mode; if (mode !== 0) this._setRigMode?.(p) },
+const mkRig = (name) => ({
+  name, minZ: 0.1, maxZ: 100, ignoreCameraMaxZ: false, _projectionMatrix: 'P-' + name,
+  _cameraRigParams: { vrMetrics: { aspectRatioFov: 1.1, aspectRatio: 0.8 }, vrWorkMatrix: { multiplyToRef: (h, out) => calls.push(['mul', h, out]) }, vrHMatrix: 'H-' + name },
+  getEngine: () => ({ isNDCHalfZRange: false }),
+})
+const mkCamera = (rightHanded = true) => ({
+  name: 'player', cameraRigMode: 0, _setRigMode: null, _rigCameras: [],
+  getScene: () => ({ useRightHandedSystem: rightHanded }),
+  setCameraRigMode(mode, p) {
+    this.cameraRigMode = mode
+    this._rigCameras = mode === 0 ? [] : [mkRig('L'), mkRig('R')]
+    if (mode !== 0) this._setRigMode?.(p)
+  },
 })
 const mkEl = (tag) => {
   const el = {
     tag, style: {}, attrs: {}, listeners: {}, children: [], parentNode: null, nextSibling: null,
-    classes: new Set(), textContent: '',
+    classes: new Set(), textContent: '', className: '',
     classList: { add: (c) => el.classes.add(c), remove: (c) => el.classes.delete(c), contains: (c) => el.classes.has(c) },
     setAttribute(k, v) { el.attrs[k] = v },
     addEventListener(t, fn) { (el.listeners[t] ||= []).push(fn) },
@@ -36,7 +49,7 @@ const mkDoc = () => {
   doc.exitFullscreen = async () => { doc.fullscreenElement = null }
   return doc
 }
-const mkPassthrough = (doc, enabled = true) => {
+const mkPassthrough = (enabled = true) => {
   const container = mkEl('section')
   const video = mkEl('video'); video.style.width = '100%'; video.style.zIndex = '0'; video.srcObject = 'the-stream'
   const canvas = mkEl('canvas')
@@ -44,22 +57,25 @@ const mkPassthrough = (doc, enabled = true) => {
   video.nextSibling = canvas
   return { enabled, video, container, canvas }
 }
+const noNative = async () => null
 
 test('the split puts the VR rig with lens correction on the player camera and takes it off again', async () => {
   calls.length = 0
   const doc = mkDoc(), cam = mkCamera()
   let entered = 0, exited = 0
-  const sv = new StereoView({ B, getCamera: () => cam, doc, onEnter: () => entered++, onExit: () => exited++ })
+  const hud = { on: 0, activate() { this.on++ }, deactivate() { this.on-- } }
+  const sv = new StereoView({ B, getCamera: () => cam, doc, hud, native: noNative, onEnter: () => entered++, onExit: () => exited++ })
   assert.equal(await sv.enter(), true)
   assert.ok(sv.active)
   assert.equal(cam.cameraRigMode, 20)
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0][2].compensateDistortion, true)
+  assert.equal(calls.filter(c => c[0] === 'vr').length, 1)
+  assert.equal(calls.find(c => c[0] === 'vr')[2].compensateDistortion, true)
   assert.ok(doc.documentElement.classes.has('stereo-on'))
-  assert.equal(doc.fullscreenElement, doc.documentElement)
+  assert.equal(doc.fullscreenElement, doc.documentElement, 'no plugin → web fullscreen')
   assert.equal(entered, 1)
+  assert.equal(hud.on, 1, 'HUD activated')
   assert.equal(await sv.enter(), true, 'a second enter is a no-op')
-  assert.equal(calls.length, 1)
+  assert.equal(calls.filter(c => c[0] === 'vr').length, 1)
 
   sv.exit()
   assert.ok(!sv.active)
@@ -67,13 +83,53 @@ test('the split puts the VR rig with lens correction on the player camera and ta
   assert.ok(!doc.documentElement.classes.has('stereo-on'))
   assert.equal(doc.fullscreenElement, null)
   assert.equal(exited, 1)
+  assert.equal(hud.on, 0, 'HUD deactivated')
   sv.exit()
   assert.equal(exited, 1, 'exit without split does nothing')
 })
 
+test('a right-handed scene gets right-handed eye projections; a left-handed one keeps Babylon\'s', async () => {
+  calls.length = 0
+  const cam = mkCamera(true)
+  const sv = new StereoView({ B, getCamera: () => cam, doc: mkDoc(), native: noNative })
+  await sv.enter()
+  const [L, R] = cam._rigCameras
+  assert.equal(typeof L.getProjectionMatrix, 'function')
+  assert.equal(L.getProjectionMatrix(), 'P-L')
+  assert.equal(R.getProjectionMatrix(), 'P-R')
+  const rh = calls.filter(c => c[0] === 'rh')
+  assert.equal(rh.length, 2)
+  assert.deepEqual(rh[0].slice(1, 5), [1.1, 0.8, 0.1, 100])
+  assert.deepEqual(calls.filter(c => c[0] === 'mul').map(c => c[1]), ['H-L', 'H-R'])
+  sv.exit()
+
+  const lh = mkCamera(false)
+  const sv2 = new StereoView({ B, getCamera: () => lh, doc: mkDoc(), native: noNative })
+  await sv2.enter()
+  assert.equal(lh._rigCameras[0].getProjectionMatrix, undefined, 'left-handed: untouched')
+  sv2.exit()
+})
+
+test('in the app the Stereo plugin turns the screen; the web calls stay out of it', async () => {
+  const doc = mkDoc(), cam = mkCamera()
+  const plugin = { entered: 0, exited: 0, async enter() { this.entered++ }, async exit() { this.exited++ } }
+  const sv = new StereoView({ B, getCamera: () => cam, doc, native: async () => plugin })
+  await sv.enter()
+  assert.equal(plugin.entered, 1)
+  assert.equal(doc.fullscreenElement, null, 'no web fullscreen when the plugin did it')
+  sv.exit()
+  assert.equal(plugin.exited, 1)
+  // A plugin that throws → the web fallback.
+  const doc2 = mkDoc()
+  const sv2 = new StereoView({ B, getCamera: () => mkCamera(), doc: doc2, native: async () => ({ async enter() { throw new Error('nope') }, async exit() {} }) })
+  await sv2.enter()
+  assert.equal(doc2.fullscreenElement, doc2.documentElement)
+  sv2.exit()
+})
+
 test('without a camera nothing happens', async () => {
   const doc = mkDoc()
-  const sv = new StereoView({ B, getCamera: () => null, doc })
+  const sv = new StereoView({ B, getCamera: () => null, doc, native: noNative })
   assert.equal(await sv.enter(), false)
   assert.ok(!sv.active)
   assert.ok(!doc.documentElement.classes.has('stereo-on'))
@@ -82,8 +138,8 @@ test('without a camera nothing happens', async () => {
 
 test('the passthrough is doubled: left half stays, a right eye shows the same stream, both gone on exit', async () => {
   const doc = mkDoc(), cam = mkCamera()
-  const pt = mkPassthrough(doc)
-  const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt })
+  const pt = mkPassthrough()
+  const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt, native: noNative })
   await sv.enter()
   assert.equal(pt.video.style.width, '50%')
   const right = pt.container.children.find(c => c.tag === 'video' && c !== pt.video)
@@ -98,8 +154,8 @@ test('the passthrough is doubled: left half stays, a right eye shows the same st
 
 test('passthrough off → no second video', async () => {
   const doc = mkDoc(), cam = mkCamera()
-  const pt = mkPassthrough(doc, false)
-  const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt })
+  const pt = mkPassthrough(false)
+  const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt, native: noNative })
   await sv.enter()
   assert.equal(pt.video.style.width, '100%')
   assert.equal(pt.container.children.length, 2)
@@ -108,7 +164,7 @@ test('passthrough off → no second video', async () => {
 
 test('one tap on the overlay ends the split; toggle flips', async () => {
   const doc = mkDoc(), cam = mkCamera()
-  const sv = new StereoView({ B, getCamera: () => cam, doc })
+  const sv = new StereoView({ B, getCamera: () => cam, doc, native: noNative })
   assert.equal(await sv.toggle(), true)
   const overlay = doc.body.children.find(c => c.className === 'stereo-exit')
   assert.ok(overlay, 'overlay present')

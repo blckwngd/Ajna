@@ -88,6 +88,7 @@ import { ArFovCalibration } from "./core/ArFovCalibration.js"
 import { CompassCalibration } from "./core/CompassCalibration.js"
 import { HeadingStabilizer } from "./core/headingStabilizer.js"
 import { StereoView } from "./core/StereoView.js"
+import { StereoHud } from "./core/StereoHud.js"
 import { compassHeadingDeg } from "./core/compassHeading.js"
 import { ObjectAura } from "./core/ObjectAura.js"
 import { QuickActions } from "./core/QuickActions.js"
@@ -1112,6 +1113,7 @@ async function init() {
   })
   window.ajnaStereo = {
     get active() { return stereoView.active },
+    get hud() { return stereoView.hud },   // diagnostics: ajnaStereo.hud.focus(record, go)
     enter: async () => { await setArMode(true); return stereoView.enter() },
     exit: () => stereoView.exit(),
     toggle: async () => { if (stereoView.active) { stereoView.exit(); return false } return window.ajnaStereo.enter() },
@@ -1522,6 +1524,15 @@ async function init() {
   // In-World-Menü für den XR-Modus. Sichtbar nur, wenn ein Objekt
   // fokussiert ist (Gaze oder XR-Klick).
   const inWorldMenu = new InWorldActionMenu(scene)
+  // Stereo split (StereoView): the card, the quick actions and the reticle
+  // become meshes before the camera, chosen by gaze dwell — see StereoHud.
+  // Same action list and trigger as the context menu and the quick actions.
+  const stereoHud = new StereoHud({
+    B: BABYLON, scene, menu: inWorldMenu,
+    getActions: (rec) => objectActions.actionsFor(rec),
+    onAction: (rec, key) => objectActions.trigger(rec, key),
+  })
+  if (stereoView) stereoView.hud = stereoHud
 
   function _triggerInteract(record, actionKey) {
     console.log(`[xr] trigger ${actionKey} on ${record.name || record.id}`)
@@ -2079,6 +2090,7 @@ async function init() {
     const liveRec = _auraGO ? (ajnaManager.objectMap.get(_auraGO.id) || null) : null
     objectAura.setTarget(liveRec)
     _quickFocus(liveRec)   // Quick-Actions am rechten Rand (gleiche Dedup-Logik)
+    if (stereoView?.active) stereoHud.focus(liveRec, _auraGO)   // Stereo: Karte + Menü vor der Kamera, der Blick wählt
   })
 
   // EditorUI-Backend-Load und GPS-Fix parallelisieren — bei realem GPS
