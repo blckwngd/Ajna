@@ -4456,7 +4456,9 @@ console.log('\n── Bedienung unterwegs')
     && /if \(rc\.parent !== cam\.parent\) rc\.parent = cam\.parent/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8'))
     && /\.stereo-reticle \{ position: fixed; inset: 0; z-index: 16500; pointer-events: none; \}/.test(html)
     && /stereo-exit-eye/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8')) && /\.stereo-exit-eye\.right \{ left: 50%; \}/.test(html)
-    && /postDelayed\(\(\) -> hideBars\(w\), 500\)/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8')))
+    && /postDelayed\(\(\) -> hideBars\(w\), 500\)/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8'))
+    && /protected void handleOnResume\(\)/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8'))
+    && /addEventListener\('visibilitychange', this\._onReturn\)/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8')))
   check('scheitert immersive-ar in Chrome an ARCore, fällt die Übergabe auf immersive-vr (Cardboard) zurück und behält die Skybox',
     /enterAs\("immersive-vr", "local-floor"\)/.test(main) && /_xrLiveMode === "immersive-ar"/.test(main) && /_isArCoreMissing\(err\)/.test(main))
   check('die Übergabe verlangt den Einstieg ohne Umweg: autoxr im Payload, ein Tipp auf der Zielseite',
@@ -5024,6 +5026,9 @@ console.log('\n── ArUco-Marker im Client')
     && /mode !== 'mobile' \|\| this\.telemetryFresh\?\.\(d\.objId\)/.test(aruco) && /arucoTracking\.telemetryFresh = \(id\) => mobileWriter\.telemetryFresh\(id\)/.test(main))
   check('GPS wird nach dem Snap nur freigegeben, wenn sein Fix zur Tag-Lage passt',
     /const GPS_PLAUSIBLE_M = 1000/.test(main) && (main.match(/_releaseGps\(\)/g) || []).length >= 2)
+  check('nach Tag-Verlust bleibt die Tag-Lage, bis GPS weiter als 15 m oder seine Genauigkeit abweicht',
+    /const GPS_HOLD_M = 15/.test(main) && /_compassSnapAt > 2000 && _gpsMovedAway\(\)/.test(main)
+    && /Math\.max\(GPS_HOLD_M, Number\(g\.accuracy\) \|\| 0\)/.test(main))
   check('die ebene Posen-Zweideutigkeit wird über die Stetigkeit der Normale aufgelöst, die Sperre glättet',
     /_resolveAmbiguity\(key, null, centred/.test(aruco) && /solvePlanarPose\(centred, sizeMm, f, posit/.test(aruco) && /_smoothMatrix\(d\.objId, M\)/.test(src('../client/core/AnchorLock.js')))
   check('Schritt 3: unbekannte Tags werden gesucht, grau gezeigt und beim Antippen angeboten',

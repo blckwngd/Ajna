@@ -144,6 +144,25 @@ test('in the app the Stereo plugin turns the screen; the web calls stay out of i
   sv2.exit()
 })
 
+test('back in view, the plugin is asked for landscape again; not after exit', async () => {
+  const doc = mkDoc()
+  const listeners = {}
+  doc.visibilityState = 'visible'
+  doc.addEventListener = (t, fn) => { (listeners[t] ||= []).push(fn) }
+  doc.removeEventListener = (t, fn) => { listeners[t] = (listeners[t] || []).filter(f => f !== fn) }
+  const plugin = { entered: 0, exited: 0, async enter() { this.entered++ }, async exit() { this.exited++ } }
+  const sv = new StereoView({ B, getCamera: () => mkCamera(), doc, native: async () => plugin })
+  await sv.enter()
+  assert.equal(plugin.entered, 1)
+  doc.visibilityState = 'hidden'; for (const fn of listeners.visibilitychange) fn()
+  assert.equal(plugin.entered, 1, 'hidden: nothing')
+  doc.visibilityState = 'visible'; for (const fn of listeners.visibilitychange) fn()
+  assert.equal(plugin.entered, 2, 'visible again: asked again')
+  sv.exit()
+  assert.equal(listeners.visibilitychange.length, 0, 'listener removed')
+  assert.equal(plugin.exited, 1)
+})
+
 test('without a camera nothing happens', async () => {
   const doc = mkDoc()
   const sv = new StereoView({ B, getCamera: () => null, doc, native: noNative })

@@ -75,6 +75,7 @@ export class StereoView {
     this._lockedOrientation = false
     this._fullscreen = false
     this._parentObserver = null
+    this._onReturn = null
   }
 
   get active() { return !!this._cam }
@@ -206,7 +207,7 @@ export class StereoView {
   async _goLandscape() {
     try {
       const n = await this.native?.()
-      if (n) { await n.enter(); this._nativeOn = n; return }
+      if (n) { await n.enter(); this._nativeOn = n; this._watchReturn(); return }
     } catch (e) { console.warn('[stereo] natives Querformat:', e?.message || e) }
     const root = this.doc?.documentElement
     try {
@@ -215,7 +216,32 @@ export class StereoView {
     try { await globalThis.screen?.orientation?.lock?.('landscape'); this._lockedOrientation = true } catch {}
   }
 
+  /**
+   * The activity's orientation request was seen reset while the split was on
+   * (back from another app, 26.11.2026). When the page becomes visible again
+   * or the screen turns portrait, the plugin is asked again.
+   */
+  _watchReturn() {
+    const d = this.doc
+    if (!d?.addEventListener || this._onReturn) return
+    this._onReturn = () => {
+      if (!this._nativeOn) return
+      if (d.visibilityState && d.visibilityState !== 'visible') return
+      try { this._nativeOn.enter()?.catch?.(() => {}) } catch {}
+    }
+    d.addEventListener('visibilitychange', this._onReturn)
+    globalThis.screen?.orientation?.addEventListener?.('change', this._onReturn)
+  }
+
+  _unwatchReturn() {
+    if (!this._onReturn) return
+    this.doc?.removeEventListener?.('visibilitychange', this._onReturn)
+    globalThis.screen?.orientation?.removeEventListener?.('change', this._onReturn)
+    this._onReturn = null
+  }
+
   _leaveLandscape() {
+    this._unwatchReturn()
     if (this._nativeOn) { try { this._nativeOn.exit()?.catch?.(() => {}) } catch {} this._nativeOn = null }
     if (this._lockedOrientation) { try { globalThis.screen?.orientation?.unlock?.() } catch {} this._lockedOrientation = false }
     if (this._fullscreen) { try { this.doc?.exitFullscreen?.()?.catch?.(() => {}) } catch {} this._fullscreen = false }

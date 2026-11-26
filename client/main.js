@@ -633,6 +633,19 @@ async function init() {
     // am Gerät meldete GPS 55 km daneben (Bonn statt Koblenz), jeder Tag-Verlust
     // zog den Spieler weg und baute Kulisse und Gelände neu — im Sekundentakt.
     const GPS_PLAUSIBLE_M = 1000
+    // Nach dem Verlust des Tags bleibt seine Lage stehen, bis GPS ihr widerspricht:
+    // weiter weg als GPS_HOLD_M oder als seine eigene Genauigkeit. Am Tisch sprang
+    // der Spieler sonst 2 s nach jedem Blick nach unten (zum Knopf) auf den
+    // GPS-Fix, obwohl er nicht gegangen war (Stereo, 26.11.2026).
+    const GPS_HOLD_M = 15
+    const _gpsMovedAway = () => {
+      try {
+        const g = gps?.getWorldPosition?.()
+        if (!g || !Number.isFinite(g.lat) || !geo.origin) return false
+        const l = geo.toLocal(g.lat, g.lon, 0), p = player.root.position
+        return Math.hypot(l.x - p.x, l.z - p.z) > Math.max(GPS_HOLD_M, Number(g.accuracy) || 0)
+      } catch { return false }
+    }
     const _gpsPlausible = () => {
       try {
         const g = gps?.getWorldPosition?.()
@@ -961,7 +974,7 @@ async function init() {
             const rp = player.root.position
             rp.set(target.x - _camBase.x, target.y - _camBase.y, target.z - _camBase.z)
           }
-        } else if (_compassSnapAt && performance.now() - _compassSnapAt > 2000) {
+        } else if (_compassSnapAt && performance.now() - _compassSnapAt > 2000 && _gpsMovedAway()) {
           _releaseGps()
           if (_gpsPlausible()) _compassSnapAt = 0   // sonst beim nächsten Bild erneut prüfen
         }
