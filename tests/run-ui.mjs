@@ -4458,7 +4458,8 @@ console.log('\n── Bedienung unterwegs')
     && /stereo-exit-eye/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8')) && /\.stereo-exit-eye\.right \{ left: 50%; \}/.test(html)
     && /postDelayed\(\(\) -> hideBars\(w\), 500\)/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8'))
     && /protected void handleOnResume\(\)/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8'))
-    && /addEventListener\('visibilitychange', this\._onReturn\)/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8')))
+    && /addEventListener\('visibilitychange', this\._onReturn\)/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8'))
+    && /return nativeFacade\(registerPlugin\('Stereo'\)\)/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8')))
   check('scheitert immersive-ar in Chrome an ARCore, fällt die Übergabe auf immersive-vr (Cardboard) zurück und behält die Skybox',
     /enterAs\("immersive-vr", "local-floor"\)/.test(main) && /_xrLiveMode === "immersive-ar"/.test(main) && /_isArCoreMissing\(err\)/.test(main))
   check('die Übergabe verlangt den Einstieg ohne Umweg: autoxr im Payload, ein Tipp auf der Zielseite',

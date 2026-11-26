@@ -37,12 +37,23 @@
 
 const HINT_MS = 3000
 
+/**
+ * A plain {enter, exit} in front of a Capacitor plugin proxy. The proxy answers
+ * EVERY property with a native call — also `then`. Returned from an async
+ * function (or awaited), the engine probes `.then`, Android answers
+ * "Stereo.then() is not implemented", and the promise never settles: enter()
+ * hung forever and the plugin was never called (phone, 26.11.2026).
+ */
+export function nativeFacade(p) {
+  return { enter: () => p.enter(), exit: () => p.exit() }
+}
+
 /** The native bridge, when this is the Capacitor app: {enter(), exit()}; null in a browser. */
 async function defaultNative() {
   try {
     const { Capacitor, registerPlugin } = await import('@capacitor/core')
     if (!Capacitor?.isNativePlatform?.()) return null
-    return registerPlugin('Stereo')
+    return nativeFacade(registerPlugin('Stereo'))
   } catch { return null }
 }
 

@@ -6,7 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { StereoView } from './StereoView.js'
+import { StereoView, nativeFacade } from './StereoView.js'
 
 const calls = []
 const B = {
@@ -161,6 +161,18 @@ test('back in view, the plugin is asked for landscape again; not after exit', as
   sv.exit()
   assert.equal(listeners.visibilitychange.length, 0, 'listener removed')
   assert.equal(plugin.exited, 1)
+})
+
+test('the facade keeps a thenable plugin proxy out of promise resolution', async () => {
+  // A Capacitor proxy answers every property, `then` included, with a method
+  // that rejects — awaiting it directly never settles.
+  const calls = []
+  const proxy = new Proxy({}, { get: (_, name) => (...a) => { calls.push(String(name)); return name === 'then' ? Promise.reject(new Error(`Stereo.${String(name)}() is not implemented`)) : Promise.resolve() } })
+  const f = await (async () => nativeFacade(proxy))()
+  assert.equal(f.then, undefined, 'not thenable')
+  assert.ok(!calls.includes('then'), 'then never reached the plugin')
+  await f.enter(); await f.exit()
+  assert.deepEqual(calls, ['enter', 'exit'])
 })
 
 test('without a camera nothing happens', async () => {
