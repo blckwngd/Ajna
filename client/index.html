@@ -147,12 +147,14 @@ html, body {
 .stereo-on .shell-view[data-view="ar"] > :not(canvas):not(video) { display: none !important; }
 .stereo-exit {
   position: fixed; inset: 0; z-index: 16000; background: transparent; cursor: pointer;
-  color: #fff; font-size: 14px; text-shadow: 0 0 6px #000; transition: color 0.6s;
+  color: #fff; font-size: 14px; text-shadow: 0 0 6px #000;
 }
-.stereo-exit-eye { position: absolute; bottom: 14px; width: 50%; text-align: center; }
+.stereo-exit-eye { position: absolute; bottom: 14px; width: 50%; text-align: center; transition: opacity 0.6s; }
 .stereo-exit-eye.left { left: 0; }
 .stereo-exit-eye.right { left: 50%; }
-.stereo-exit.quiet { color: transparent; }
+/* Ausblenden über opacity: color: transparent ließ den Textschatten stehen —
+   ein verschwommener dunkler Streifen unten in jeder Hälfte (26.11.2026). */
+.stereo-exit.quiet .stereo-exit-eye { opacity: 0; }
 /* Reticle je Auge: Ring fest am Linsenzentrum jeder Bildhälfte, der innere
    Punkt wächst, solange der Blick auf einem Knopf ruht. Die Lage folgt
    Babylons VRCameraMetrics (lensCenterOffset 0,152): 0,5 ± 0,076 der Hälfte,

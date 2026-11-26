@@ -181,6 +181,29 @@ export class InWorldActionMenu {
   /** Index of the button carrying this action key, -1 if none (gaze dwell, StereoHud). */
   indexOfKey(key) { return this._buttons.findIndex(b => b.plane?.metadata?.actionKey === key) }
 
+  /**
+   * The action key of the button nearest to the ray: the ray must pass within
+   * (1 + slack) × the button's bounding radius of its centre; the smallest
+   * miss wins. Gaze dwell (StereoHud): a strict mesh hit lost the button on
+   * every tremor of the head, this keeps it with a margin around it.
+   * @param {{origin: object, direction: object, length: number}} ray  direction normalised
+   */
+  keyNearRay(ray, slack = 0) {
+    if (!this._visible) return null
+    let best = null, bestMiss = Infinity
+    for (const b of this._buttons) {
+      const plane = b.plane
+      if (!plane) continue
+      const d = plane.getAbsolutePosition().subtract(ray.origin)
+      const along = BABYLON.Vector3.Dot(d, ray.direction)
+      if (along <= 0 || along > ray.length) continue
+      const miss = d.subtract(ray.direction.scale(along)).length()
+      const reach = plane.getBoundingInfo().boundingSphere.radiusWorld * (1 + slack)
+      if (miss <= reach && miss < bestMiss) { bestMiss = miss; best = plane.metadata?.actionKey || null }
+    }
+    return best
+  }
+
   /** Setzt programmatisch den Fokus auf Button[idx]. -1 hebt Fokus auf. */
   focusButton(idx) {
     this._focusedIdx = idx

@@ -48,6 +48,8 @@ const REPLY_DROP = 0.3         // reply card below the buttons, at FORWARD_DIST 
 export const REPLY_MS = 7000
 const MAX_ACTIONS = 3
 export const DWELL_MS = 1200
+export const DWELL_GRACE_MS = 350   // the ray may slip off a button this long without losing the dwell
+const DWELL_SLACK = 0.6             // reach around a button beyond its bounding radius (fraction)
 export const HOLD_MS = 2500      // focus survives this long without the object under gaze
 
 export class StereoHud {
@@ -248,8 +250,17 @@ export class StereoHud {
 
   _dwell(cam) {
     const now = performance.now()
-    const pick = this.scene.pickWithRay(this.gazeRay(cam), m => !!m.metadata?.isActionButton)
-    const key = pick?.hit ? (pick.pickedMesh?.metadata?.actionKey || null) : null
+    const ray = this.gazeRay(cam)
+    const pick = this.scene.pickWithRay(ray, m => !!m.metadata?.isActionButton)
+    let key = pick?.hit ? (pick.pickedMesh?.metadata?.actionKey || null) : null
+    // Not on a button: the nearest one within its margin still counts (hand tremor).
+    if (!key && this.menu.keyNearRay) key = this.menu.keyNearRay(ray, DWELL_SLACK)
+    // Off every button: the running dwell survives a short slip (measured on
+    // the phone 26.11.2026: a strict per-frame hit reset the ring again and again).
+    if (!key && this._dwellKey && !this._dwellFired) {
+      if (this._dwellLeftAt == null) this._dwellLeftAt = now
+      if (now - this._dwellLeftAt < DWELL_GRACE_MS) key = this._dwellKey
+    } else this._dwellLeftAt = null
     if (key !== this._dwellKey) {
       this._dwellKey = key
       this._dwellSince = now
@@ -269,6 +280,7 @@ export class StereoHud {
     this._dwellKey = null
     this._dwellSince = 0
     this._dwellFired = false
+    this._dwellLeftAt = null
     this._setProgress(0)
   }
 
