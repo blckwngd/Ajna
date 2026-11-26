@@ -2,10 +2,11 @@
 // split (StereoView). The DOM card, the quick actions at the right edge and
 // the reticle sit on one screen half and cannot be read through a headset;
 // here they are meshes before the camera, drawn for both eyes:
-//   • a reticle per eye — two DOM circles over the canvas at each eye's
-//     optical centre (projected once through the rig's eye matrices), with a
-//     dot that grows while the gaze dwells; a mesh reticle was never seen on
-//     the phone (26.11.2026), and a 2D mark needs no depth, blending or group
+//   • a reticle per eye — two DOM circles over the canvas at FIXED screen
+//     positions (CSS: each eye's lens centre, see .stereo-eye in index.html),
+//     with a dot that grows while the gaze dwells. A mesh reticle was never
+//     seen on the phone, and projecting the centre per frame through the eye
+//     cameras swam and even changed halves (26.11.2026) — nothing here moves.
 //   • a title card for the object under gaze (emoji, type, name)
 //   • the InWorldActionMenu with the same actions as the context menu —
 //     chosen by looking at a button for `dwellMs` (there is no touch in a
@@ -20,11 +21,9 @@
 //
 // Card, menu and dwell run in the camera's onAfterCheckInputsObservable, i.e.
 // AFTER the compass hook in main.js rewrote the rotation for this frame
-// (registered later, it runs later). The reticles run in the scene's
-// onBeforeRenderObservable instead: the rig (eye) cameras are only moved in
-// _updateRigCameras, which Babylon calls AFTER onAfterCheckInputs — projected
-// there, the eyes were a frame old while the forward ray was current, and the
-// rings swam with every head movement (measured 26.11.2026).
+// (registered later, it runs later). Note for anything that would use the
+// rig (eye) cameras: Babylon moves them in _updateRigCameras, AFTER this
+// observable — in it they are a frame old.
 //
 // Looking down to a button takes the object out of the gaze loop's pick, so
 // a lost focus is held for HOLD_MS (and for as long as the gaze rests on a
@@ -69,9 +68,7 @@ export class StereoHud {
     this._observerCam = null
     this._go = null
     this._eyes = null        // DOM: container with one circle per eye
-    this._eyeObserver = null
     this._eyeDots = []
-    this._eyePos = null      // last written centres, as fractions of the canvas
     this._title = null
     this._titleHead = null
     this._titleName = null
@@ -94,14 +91,12 @@ export class StereoHud {
     const cam = this.scene.activeCamera
     this._observerCam = cam
     this._observer = cam.onAfterCheckInputsObservable.add(() => this._tick(cam))
-    this._eyeObserver = this.scene.onBeforeRenderObservable.add(() => this._placeEyes(cam))
   }
 
   deactivate() {
     if (!this._active) return
     this._active = false
     if (this._observer) { this._observerCam?.onAfterCheckInputsObservable.remove(this._observer); this._observer = null; this._observerCam = null }
-    if (this._eyeObserver) { this.scene.onBeforeRenderObservable.remove(this._eyeObserver); this._eyeObserver = null }
     this._go = null
     this._hideEyes()
     this._title?.setEnabled(false)
@@ -188,8 +183,7 @@ export class StereoHud {
     this._dwell(cam)
   }
 
-  // ── the reticles: DOM circles at each eye's optical centre ───────────────
-  // (placed in onBeforeRender, once the rig cameras follow this frame's head)
+  // ── the reticles: DOM circles at each eye's lens centre, placed by CSS ───
   _showEyes() {
     const d = globalThis.document
     if (!d?.createElement || this._eyes) return
@@ -206,43 +200,12 @@ export class StereoHud {
     }
     d.body.appendChild(box)
     this._eyes = box
-    this._eyePos = null
   }
 
   _hideEyes() {
     this._eyes?.remove?.()
     this._eyes = null
     this._eyeDots = []
-    this._eyePos = null
-  }
-
-  /**
-   * Where the forward ray lands in each eye: the point 0.7 m ahead, projected
-   * through the rig camera's view and projection (lens offset included; the
-   * distortion is radial about that very centre, so it maps to itself).
-   * Written as fractions of the canvas, only when they change.
-   */
-  _placeEyes(cam) {
-    if (!this._eyes || !cam._rigCameras?.length) return
-    const B = this.B
-    const engine = this.scene.getEngine()
-    const rw = engine.getRenderWidth(), rh = engine.getRenderHeight()
-    const ahead = cam.globalPosition.add(cam.getForwardRay().direction.normalizeToNew().scale(FORWARD_DIST))
-    const pos = []
-    for (const rc of cam._rigCameras) {
-      const vp = rc.viewport.toGlobal(rw, rh)
-      const p = B.Vector3.Project(ahead, B.Matrix.Identity(), rc.getViewMatrix().multiply(rc.getProjectionMatrix()), vp)
-      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return
-      pos.push([p.x / rw, p.y / rh])
-    }
-    const last = this._eyePos
-    if (last && pos.every((q, i) => Math.abs(q[0] - last[i][0]) < 0.002 && Math.abs(q[1] - last[i][1]) < 0.002)) return
-    this._eyePos = pos
-    const eyes = this._eyes.children
-    for (let i = 0; i < pos.length && i < eyes.length; i++) {
-      eyes[i].style.left = (pos[i][0] * 100).toFixed(2) + '%'
-      eyes[i].style.top = (pos[i][1] * 100).toFixed(2) + '%'
-    }
   }
 
   /** The object's world bounds: {min, max, center}; a point for a root without geometry. */

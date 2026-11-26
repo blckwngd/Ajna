@@ -16,12 +16,14 @@ const B = {
   Matrix: { PerspectiveFovRHToRef: (fov, aspect, near, far, out) => calls.push(['rh', fov, aspect, near, far, out]) },
 }
 const mkRig = (name) => ({
-  name, minZ: 0.1, maxZ: 100, ignoreCameraMaxZ: false, _projectionMatrix: 'P-' + name,
+  name, parent: null, minZ: 0.1, maxZ: 100, ignoreCameraMaxZ: false, _projectionMatrix: 'P-' + name,
   _cameraRigParams: { vrMetrics: { aspectRatioFov: 1.1, aspectRatio: 0.8 }, vrWorkMatrix: { multiplyToRef: (h, out) => calls.push(['mul', h, out]) }, vrHMatrix: 'H-' + name },
   getEngine: () => ({ isNDCHalfZRange: false }),
 })
+const mkObservable = () => { const fns = new Set(); return { add(fn) { fns.add(fn); return fn }, remove(fn) { fns.delete(fn) }, fire() { for (const f of fns) f() }, get size() { return fns.size } } }
 const mkCamera = (rightHanded = true) => ({
-  name: 'player', cameraRigMode: 0, _setRigMode: null, _rigCameras: [],
+  name: 'player', cameraRigMode: 0, _setRigMode: null, _rigCameras: [], parent: { name: 'go_player' },
+  onAfterCheckInputsObservable: mkObservable(),
   getScene: () => ({ useRightHandedSystem: rightHanded }),
   setCameraRigMode(mode, p) {
     this.cameraRigMode = mode
@@ -108,6 +110,21 @@ test('a right-handed scene gets right-handed eye projections; a left-handed one 
   await sv2.enter()
   assert.equal(lh._rigCameras[0].getProjectionMatrix, undefined, 'left-handed: untouched')
   sv2.exit()
+})
+
+test('the eyes hang under the player node like the camera, also after a re-hang; the hook goes on exit', async () => {
+  const cam = mkCamera()
+  const sv = new StereoView({ B, getCamera: () => cam, doc: mkDoc(), native: noNative })
+  await sv.enter()
+  assert.equal(cam._rigCameras[0].parent, cam.parent)
+  assert.equal(cam._rigCameras[1].parent, cam.parent)
+  const other = { name: 'go_marker' }
+  cam.parent = other
+  cam.onAfterCheckInputsObservable.fire()
+  assert.equal(cam._rigCameras[0].parent, other, 'follows a re-hang per frame')
+  assert.equal(cam.onAfterCheckInputsObservable.size, 1)
+  sv.exit()
+  assert.equal(cam.onAfterCheckInputsObservable.size, 0, 'observer removed')
 })
 
 test('in the app the Stereo plugin turns the screen; the web calls stay out of it', async () => {

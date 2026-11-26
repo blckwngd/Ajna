@@ -23,6 +23,13 @@
 // by 180° (looking down moved the world down; measured 26.11.2026). The rig
 // cameras get a right-handed projection here, nothing else changes.
 //
+// Parent: the player camera hangs under the player node (GPS/marker position).
+// Babylon's VR rig copies only the camera's LOCAL position and rotation into
+// the eye cameras and leaves them without a parent — the eyes stood at the
+// world origin while the player walked away (1.3 m measured on the phone,
+// 26.11.2026; it grows with every step). The eyes get the same parent, kept
+// in step every frame in case the camera is re-hung.
+//
 // Landscape and system bars: the WebView ignores screen.orientation.lock and
 // fullscreen, so the native Stereo plugin (android/.../view/StereoPlugin.java)
 // turns the activity, hides the bars and keeps the screen on; the web calls
@@ -67,6 +74,7 @@ export class StereoView {
     this._nativeOn = null
     this._lockedOrientation = false
     this._fullscreen = false
+    this._parentObserver = null
   }
 
   get active() { return !!this._cam }
@@ -82,6 +90,7 @@ export class StereoView {
     metrics.compensateDistortion = true       // Cardboard lenses
     cam.setCameraRigMode(B.Camera.RIG_MODE_VR, { vrCameraMetrics: metrics })
     this._fixHandedness(cam)
+    this._followParent(cam)
     this._cam = cam
     this._splitPassthrough()
     this._showOverlay()
@@ -96,6 +105,7 @@ export class StereoView {
     const cam = this._cam
     if (!cam) return
     this._cam = null
+    if (this._parentObserver) { try { cam.onAfterCheckInputsObservable?.remove(this._parentObserver) } catch {} this._parentObserver = null }
     try { this.hud?.deactivate?.() } catch {}
     try { cam.setCameraRigMode(this.B.Camera.RIG_MODE_NONE, {}) } catch {}
     this._joinPassthrough()
@@ -125,6 +135,15 @@ export class StereoView {
         return rc._projectionMatrix
       }
     }
+  }
+
+  // ── the eyes hang where the player camera hangs ──────────────────────────
+  _followParent(cam) {
+    const sync = () => {
+      for (const rc of cam._rigCameras || []) if (rc.parent !== cam.parent) rc.parent = cam.parent
+    }
+    sync()
+    this._parentObserver = cam.onAfterCheckInputsObservable?.add?.(sync) || null
   }
 
   // ── passthrough: the same stream in both halves ──────────────────────────
