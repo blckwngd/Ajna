@@ -503,8 +503,10 @@ export class ArucoTracking {
     if (!l || performance.now() - l.at > 1500) return null
     const c = this._canvas
     const viewW = c?.clientWidth || window.innerWidth, viewH = c?.clientHeight || window.innerHeight
-    const inside = (corners) => {
-      const P = corners.map(p => this.frames.toScreen(l.frame, p.x, p.y, viewW, viewH))
+    const boxes = this._viewBoxes(l.frame, viewW, viewH, c)
+    const inside = (corners) => boxes.some(b => {
+      if (x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) return false
+      const P = corners.map(p => { const s = this.frames.toScreen(l.frame, p.x, p.y, b.w, b.h); return { x: b.x + s.x, y: b.y + s.y } })
       // point in convex quad with margin: inside if left of every edge (either winding) — test both
       let pos = 0, neg = 0
       for (let i = 0; i < 4; i++) {
@@ -516,7 +518,7 @@ export class ArucoTracking {
         if (dist <= marginPx) neg++
       }
       return pos === 4 || neg === 4
-    }
+    })
     for (const d of l.detections || []) if (inside(d.corners)) return { kind: 'known', det: d }
     for (const u of l.unknown || []) if (inside(u.corners)) return { kind: 'unknown', det: u }
     return null
@@ -602,6 +604,27 @@ export class ArucoTracking {
   }
 
   // ── overlay: outline + name + distance on detected tags ──────────────────
+  /**
+   * Where the camera image is shown, in CSS px of the view: one box per visible
+   * copy of the passthrough <video> — two in the stereo split (StereoView doubles
+   * the video, each half with its own cover crop; drawn over the whole width the
+   * outline sat beside the tag, phone 26.11.2026) — else the whole view. A frame
+   * from the engine canvas is the view itself.
+   */
+  _viewBoxes(frame, viewW, viewH, ref) {
+    const whole = [{ x: 0, y: 0, w: viewW, h: viewH }]
+    const v = this.passthrough?.video
+    if (frame?.kind !== 'video' || !v?.parentNode?.querySelectorAll) return whole
+    const base = ref?.getBoundingClientRect?.() || { left: 0, top: 0 }
+    const boxes = []
+    for (const el of v.parentNode.querySelectorAll('video')) {
+      if (el !== v && !el.classList?.contains('stereo-right-eye')) continue
+      const r = el.getBoundingClientRect?.()
+      if (r && r.width > 0 && r.height > 0) boxes.push({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height })
+    }
+    return boxes.length ? boxes : whole
+  }
+
   _ensureCanvas() {
     if (this._canvas) return this._canvas
     const c = document.createElement('canvas')
@@ -637,15 +660,21 @@ export class ArucoTracking {
     ctx.lineWidth = 3 * dpr
     ctx.font = `${Math.round(14 * dpr)}px ui-monospace, monospace`
     ctx.textAlign = 'center'
+    const boxes = this._viewBoxes(l.frame, viewW, viewH, c)
     const draw = (corners, color, label) => {
-      const P = corners.map(p => { const s = this.frames.toScreen(l.frame, p.x, p.y, viewW, viewH); return { x: s.x * dpr, y: s.y * dpr } })
-      ctx.strokeStyle = color; ctx.beginPath()
-      P.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))
-      ctx.closePath(); ctx.stroke()
-      if (label) {
-        const top = P.reduce((a, b) => (b.y < a.y ? b : a))
-        const cx = P.reduce((s, p) => s + p.x, 0) / P.length
-        ctx.fillStyle = color; ctx.fillText(label, cx, top.y - 6 * dpr)
+      for (const b of boxes) {
+        const P = corners.map(p => { const s = this.frames.toScreen(l.frame, p.x, p.y, b.w, b.h); return { x: (b.x + s.x) * dpr, y: (b.y + s.y) * dpr } })
+        ctx.save()
+        ctx.beginPath(); ctx.rect(b.x * dpr, b.y * dpr, b.w * dpr, b.h * dpr); ctx.clip()   // the crop stays in its eye
+        ctx.strokeStyle = color; ctx.beginPath()
+        P.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))
+        ctx.closePath(); ctx.stroke()
+        if (label) {
+          const top = P.reduce((m, q) => (q.y < m.y ? q : m))
+          const cx = P.reduce((s, p) => s + p.x, 0) / P.length
+          ctx.fillStyle = color; ctx.fillText(label, cx, top.y - 6 * dpr)
+        }
+        ctx.restore()
       }
     }
     for (const d of dets) draw(d.corners, '#ffcf6f', `${this.getRecordName(d.objId)} · ${d.distM.toFixed(2)} m`)

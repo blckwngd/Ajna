@@ -4933,6 +4933,9 @@ console.log('\n── ArUco-Marker im Client')
   const main = src('../client/main.js'), shell = src('../client/core/MobileShell.js')
   const aruco = src('../client/core/ArucoTracking.js'), mt = src('../client/core/MarkerTracking.js')
   const frames = src('../client/core/FrameSource.js')
+  check('ArUco-Overlay und Antippen rechnen je sichtbarer Videokopie (zwei im Stereo-Split), nicht über die volle Breite',
+    /const boxes = this\._viewBoxes\(l\.frame, viewW, viewH, c\)/.test(aruco) && aruco.split('this._viewBoxes(l.frame, viewW, viewH, c)').length === 3
+    && /querySelectorAll\('video'\)/.test(aruco) && /ctx\.clip\(\)/.test(aruco))
   check('die Einstellung kennt Aus, ArUco und Bild + ArUco',
     /value="aruco"/.test(shell) && /ArUco-Tags<\/option>/.test(shell) && /Bild-Marker \+ ArUco-Tags/.test(shell))
   check('der Wert geht als Zeichenkette an die AR-Ansicht',
