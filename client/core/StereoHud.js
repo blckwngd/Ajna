@@ -18,10 +18,13 @@
 // be looked at) and move with the object when the player's position jumps
 // (GPS, marker snap) — a world-locked copy was left metres behind.
 //
-// Everything is placed in the camera's onAfterCheckInputsObservable, i.e.
+// Card, menu and dwell run in the camera's onAfterCheckInputsObservable, i.e.
 // AFTER the compass hook in main.js rewrote the rotation for this frame
-// (registered later, it runs later). Placed in onBeforeRender it used the
-// previous frame's rotation, and the reticle trailed the head by one frame.
+// (registered later, it runs later). The reticles run in the scene's
+// onBeforeRenderObservable instead: the rig (eye) cameras are only moved in
+// _updateRigCameras, which Babylon calls AFTER onAfterCheckInputs — projected
+// there, the eyes were a frame old while the forward ray was current, and the
+// rings swam with every head movement (measured 26.11.2026).
 //
 // Looking down to a button takes the object out of the gaze loop's pick, so
 // a lost focus is held for HOLD_MS (and for as long as the gaze rests on a
@@ -66,6 +69,7 @@ export class StereoHud {
     this._observerCam = null
     this._go = null
     this._eyes = null        // DOM: container with one circle per eye
+    this._eyeObserver = null
     this._eyeDots = []
     this._eyePos = null      // last written centres, as fractions of the canvas
     this._title = null
@@ -90,12 +94,14 @@ export class StereoHud {
     const cam = this.scene.activeCamera
     this._observerCam = cam
     this._observer = cam.onAfterCheckInputsObservable.add(() => this._tick(cam))
+    this._eyeObserver = this.scene.onBeforeRenderObservable.add(() => this._placeEyes(cam))
   }
 
   deactivate() {
     if (!this._active) return
     this._active = false
     if (this._observer) { this._observerCam?.onAfterCheckInputsObservable.remove(this._observer); this._observer = null; this._observerCam = null }
+    if (this._eyeObserver) { this.scene.onBeforeRenderObservable.remove(this._eyeObserver); this._eyeObserver = null }
     this._go = null
     this._hideEyes()
     this._title?.setEnabled(false)
@@ -178,12 +184,12 @@ export class StereoHud {
   // ── per frame, after the camera's inputs and the compass hook ─────────────
   _tick(cam) {
     if (!cam) return
-    this._placeEyes(cam)
     this._place(cam)
     this._dwell(cam)
   }
 
   // ── the reticles: DOM circles at each eye's optical centre ───────────────
+  // (placed in onBeforeRender, once the rig cameras follow this frame's head)
   _showEyes() {
     const d = globalThis.document
     if (!d?.createElement || this._eyes) return
