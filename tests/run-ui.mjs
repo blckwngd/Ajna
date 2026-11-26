@@ -4446,7 +4446,8 @@ console.log('\n── Bedienung unterwegs')
   check('Stereo: die Antwort einer Aktion steht als Karte in der Szene (kein Toast über beiden Augen), der Hinweis je Auge, das Reticle groß genug',
     /if \(_stereoHud\?\.active\) _stereoHud\.say\(replyText\)/.test(main) && /_stereoHud\.say\(message/.test(main)
     && /export const REPLY_MS = 7000/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
-    && /const RETICLE_SIZE = 0\.08/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    && /className = 'stereo-eye ' \+ side/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    && /\.stereo-reticle \{ position: fixed; inset: 0; z-index: 16500; pointer-events: none; \}/.test(html)
     && /stereo-exit-eye/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8')) && /\.stereo-exit-eye\.right \{ left: 50%; \}/.test(html)
     && /postDelayed\(\(\) -> hideBars\(w\), 500\)/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8')))
   check('scheitert immersive-ar in Chrome an ARCore, fällt die Übergabe auf immersive-vr (Cardboard) zurück und behält die Skybox',

@@ -2,7 +2,10 @@
 // split (StereoView). The DOM card, the quick actions at the right edge and
 // the reticle sit on one screen half and cannot be read through a headset;
 // here they are meshes before the camera, drawn for both eyes:
-//   • a reticle at the centre, with a dot that grows while the gaze dwells
+//   • a reticle per eye — two DOM circles over the canvas at each eye's
+//     optical centre (projected once through the rig's eye matrices), with a
+//     dot that grows while the gaze dwells; a mesh reticle was never seen on
+//     the phone (26.11.2026), and a 2D mark needs no depth, blending or group
 //   • a title card for the object under gaze (emoji, type, name)
 //   • the InWorldActionMenu with the same actions as the context menu —
 //     chosen by looking at a button for `dwellMs` (there is no touch in a
@@ -38,7 +41,6 @@ const MENU_DROP = 0.1        // buttons below the object's bottom, at FORWARD_DI
 const MIN_SCALE = 0.5        // objects closer than 0.35 m do not shrink the HUD further
 const GAZE_RAY_M = 500       // the buttons sit at the object, which may be far
 const TITLE_W = 0.46, TITLE_H = 0.12
-const RETICLE_SIZE = 0.08      // 6.5° at 0.7 m — 0.028 was a dot nobody found (26.11.2026)
 const REPLY_W = 0.5, REPLY_H = 0.22
 const REPLY_DROP = 0.3         // reply card below the buttons, at FORWARD_DIST (scaled)
 export const REPLY_MS = 7000
@@ -63,8 +65,9 @@ export class StereoHud {
     this._observer = null
     this._observerCam = null
     this._go = null
-    this._reticle = null
-    this._dot = null
+    this._eyes = null        // DOM: container with one circle per eye
+    this._eyeDots = []
+    this._eyePos = null      // last written centres, as fractions of the canvas
     this._title = null
     this._titleHead = null
     this._titleName = null
@@ -82,7 +85,7 @@ export class StereoHud {
     if (this._active) return
     this._active = true
     this._ensureMeshes()
-    this._reticle.setEnabled(true)
+    this._showEyes()
     this.menu.followCamera = false
     const cam = this.scene.activeCamera
     this._observerCam = cam
@@ -94,7 +97,7 @@ export class StereoHud {
     this._active = false
     if (this._observer) { this._observerCam?.onAfterCheckInputsObservable.remove(this._observer); this._observer = null; this._observerCam = null }
     this._go = null
-    this._reticle?.setEnabled(false)
+    this._hideEyes()
     this._title?.setEnabled(false)
     this._reply?.setEnabled(false)
     clearTimeout(this._replyTimer)
@@ -168,7 +171,6 @@ export class StereoHud {
   dispose() {
     this.deactivate()
     clearTimeout(this._replyTimer)
-    this._reticle?.dispose(); this._reticle = null
     this._title?.dispose(); this._title = null
     this._reply?.dispose(); this._reply = null
   }
@@ -176,11 +178,65 @@ export class StereoHud {
   // ── per frame, after the camera's inputs and the compass hook ─────────────
   _tick(cam) {
     if (!cam) return
-    const camPos = cam.globalPosition
-    const fwd = cam.getForwardRay().direction.normalizeToNew()
-    this._reticle.position.copyFrom(camPos.add(fwd.scale(FORWARD_DIST)))
+    this._placeEyes(cam)
     this._place(cam)
     this._dwell(cam)
+  }
+
+  // ── the reticles: DOM circles at each eye's optical centre ───────────────
+  _showEyes() {
+    const d = globalThis.document
+    if (!d?.createElement || this._eyes) return
+    const box = d.createElement('div')
+    box.className = 'stereo-reticle'
+    this._eyeDots = []
+    for (const side of ['left', 'right']) {
+      const eye = d.createElement('span')
+      eye.className = 'stereo-eye ' + side
+      const dot = d.createElement('i')
+      eye.appendChild(dot)
+      box.appendChild(eye)
+      this._eyeDots.push(dot)
+    }
+    d.body.appendChild(box)
+    this._eyes = box
+    this._eyePos = null
+  }
+
+  _hideEyes() {
+    this._eyes?.remove?.()
+    this._eyes = null
+    this._eyeDots = []
+    this._eyePos = null
+  }
+
+  /**
+   * Where the forward ray lands in each eye: the point 0.7 m ahead, projected
+   * through the rig camera's view and projection (lens offset included; the
+   * distortion is radial about that very centre, so it maps to itself).
+   * Written as fractions of the canvas, only when they change.
+   */
+  _placeEyes(cam) {
+    if (!this._eyes || !cam._rigCameras?.length) return
+    const B = this.B
+    const engine = this.scene.getEngine()
+    const rw = engine.getRenderWidth(), rh = engine.getRenderHeight()
+    const ahead = cam.globalPosition.add(cam.getForwardRay().direction.normalizeToNew().scale(FORWARD_DIST))
+    const pos = []
+    for (const rc of cam._rigCameras) {
+      const vp = rc.viewport.toGlobal(rw, rh)
+      const p = B.Vector3.Project(ahead, B.Matrix.Identity(), rc.getViewMatrix().multiply(rc.getProjectionMatrix()), vp)
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return
+      pos.push([p.x / rw, p.y / rh])
+    }
+    const last = this._eyePos
+    if (last && pos.every((q, i) => Math.abs(q[0] - last[i][0]) < 0.002 && Math.abs(q[1] - last[i][1]) < 0.002)) return
+    this._eyePos = pos
+    const eyes = this._eyes.children
+    for (let i = 0; i < pos.length && i < eyes.length; i++) {
+      eyes[i].style.left = (pos[i][0] * 100).toFixed(2) + '%'
+      eyes[i].style.top = (pos[i][1] * 100).toFixed(2) + '%'
+    }
   }
 
   /** The object's world bounds: {min, max, center}; a point for a root without geometry. */
@@ -248,39 +304,14 @@ export class StereoHud {
   }
 
   _setProgress(t) {
-    if (!this._dot) return
-    this._dot.isVisible = t > 0
-    const s = Math.max(0.001, 0.8 * t)
-    this._dot.width = s
-    this._dot.height = s
+    const s = `scale(${Math.max(0, Math.min(1, t)).toFixed(3)})`
+    for (const dot of this._eyeDots) if (dot.style.transform !== s) dot.style.transform = s
   }
 
   // ── meshes ───────────────────────────────────────────────────────────────
   _ensureMeshes() {
-    if (this._reticle) return
+    if (this._title) return
     const B = this.B
-    const reticle = B.MeshBuilder.CreatePlane('stereo-reticle', { width: RETICLE_SIZE, height: RETICLE_SIZE }, this.scene)
-    reticle.billboardMode = B.Mesh.BILLBOARDMODE_ALL
-    reticle.isPickable = false
-    reticle.metadata = { guiPanel: true, stereoHud: true }
-    reticle.renderingGroupId = 2
-    const rt = GUI.AdvancedDynamicTexture.CreateForMesh(reticle, 128, 128)
-    // Dark outline under a white ring: readable on sky and on a bright wall.
-    const outline = new GUI.Ellipse()
-    outline.width = 0.92; outline.height = 0.92
-    outline.thickness = 18; outline.color = 'rgba(0, 0, 0, 0.55)'; outline.background = 'transparent'
-    rt.addControl(outline)
-    const ring = new GUI.Ellipse()
-    ring.width = 0.9; ring.height = 0.9
-    ring.thickness = 9; ring.color = '#ffffff'; ring.background = 'transparent'
-    rt.addControl(ring)
-    const dot = new GUI.Ellipse()
-    dot.width = 0.001; dot.height = 0.001
-    dot.thickness = 0; dot.background = '#ffffff'; dot.isVisible = false
-    rt.addControl(dot)
-    this._reticle = reticle
-    this._dot = dot
-
     const title = B.MeshBuilder.CreatePlane('stereo-title', { width: TITLE_W, height: TITLE_H }, this.scene)
     title.billboardMode = B.Mesh.BILLBOARDMODE_ALL
     title.isPickable = false

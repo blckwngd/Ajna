@@ -153,6 +153,15 @@ html, body {
 .stereo-exit-eye.left { left: 0; }
 .stereo-exit-eye.right { left: 50%; }
 .stereo-exit.quiet { color: transparent; }
+/* Reticle je Auge: Ring am optischen Zentrum (StereoHud setzt left/top),
+   der innere Punkt wächst, solange der Blick auf einem Knopf ruht. */
+.stereo-reticle { position: fixed; inset: 0; z-index: 16500; pointer-events: none; }
+.stereo-eye {
+  position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+  border: 3px solid #fff; box-sizing: border-box;
+  box-shadow: 0 0 0 2px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(0,0,0,0.6);
+}
+.stereo-eye i { position: absolute; inset: 7px; border-radius: 50%; background: #fff; transform: scale(0); }
 
 /* ─── Settings-View ────────────────────────────────────────────── */
 .settings-view {
