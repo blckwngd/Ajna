@@ -4438,7 +4438,11 @@ console.log('\n── Bedienung unterwegs')
     // Menü und Karte bleiben stehen, wo sie erschienen — ein Menü, das dem Kopf folgt, lässt sich nie anschauen.
     && /this\.menu\.followCamera = false/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
     && /export const HOLD_MS = 2500/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
-    && /if \(!force && !this\.followCamera\) return/.test(readFileSync(new URL('../client/core/InWorldActionMenu.js', import.meta.url), 'utf8')))
+    && /if \(!force && !this\.followCamera\) return/.test(readFileSync(new URL('../client/core/InWorldActionMenu.js', import.meta.url), 'utf8'))
+    // Karte und Knöpfe hängen am Objekt (oben/unten, mit der Entfernung skaliert) und werden NACH dem Kompass-Hook platziert — sonst hinkt das Reticle ein Bild hinterher.
+    && /cam\.onAfterCheckInputsObservable\.add\(\(\) => this\._tick\(cam\)\)/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    && /this\.menu\.layoutAt\(new B\.Vector3\(center\.x, min\.y - MENU_DROP \* k, center\.z\), right, k\)/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    && /layoutAt\(center, right, scale = 1\)/.test(readFileSync(new URL('../client/core/InWorldActionMenu.js', import.meta.url), 'utf8')))
   check('scheitert immersive-ar in Chrome an ARCore, fällt die Übergabe auf immersive-vr (Cardboard) zurück und behält die Skybox',
     /enterAs\("immersive-vr", "local-floor"\)/.test(main) && /_xrLiveMode === "immersive-ar"/.test(main) && /_isArCoreMissing\(err\)/.test(main))
   check('die Übergabe verlangt den Einstieg ohne Umweg: autoxr im Payload, ein Tipp auf der Zielseite',

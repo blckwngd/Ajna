@@ -126,14 +126,22 @@ export class InWorldActionMenu {
       .add(fwd.scale(FORWARD_DIST))
       .add(up.scale(-VERTICAL_DROP))
 
-    // Buttons horizontal nebeneinander, zentriert um `center`.
-    const n = this._buttons.length
-    const stride = BUTTON_WIDTH + BUTTON_SPACING
-    const leftX = -((n - 1) * stride) / 2
+    this.layoutAt(center, right, 1)
+  }
 
+  /**
+   * Buttons side by side, centred on `center` along `right`, every plane
+   * scaled by `scale` (StereoHud: at the object, scaled with its distance so
+   * the angular size stays that of the 0.7 m HUD layout).
+   */
+  layoutAt(center, right, scale = 1) {
+    const n = this._buttons.length
+    const stride = (BUTTON_WIDTH + BUTTON_SPACING) * scale
+    const leftX = -((n - 1) * stride) / 2
     for (let i = 0; i < n; i++) {
-      const xOff = leftX + i * stride
-      this._buttons[i].plane.position.copyFrom(center.add(right.scale(xOff)))
+      const plane = this._buttons[i].plane
+      plane.position.copyFrom(center.add(right.scale(leftX + i * stride)))
+      plane.scaling.setAll(scale)
     }
   }
 

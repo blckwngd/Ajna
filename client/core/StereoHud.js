@@ -8,11 +8,20 @@
 //     chosen by looking at a button for `dwellMs` (there is no touch in a
 //     headset; the only tap is the exit)
 //
-// The reticle rides along before the active camera (the rig's parent) every
-// frame; card and menu are placed ONCE when an object comes into focus and
-// stay there in the world — a menu that follows the head can never be looked
-// at. Looking down to a button takes the object out of the gaze loop's pick,
-// so a lost focus is held for HOLD_MS (and for as long as the gaze rests on a
+// The reticle rides along before the active camera (the rig's parent); card
+// and menu hang at the OBJECT — card above its bounds, buttons below, both
+// scaled with the distance so they keep the angular size of a 0.7 m HUD. So
+// they stay put when the head turns (a menu that follows the head can never
+// be looked at) and move with the object when the player's position jumps
+// (GPS, marker snap) — a world-locked copy was left metres behind.
+//
+// Everything is placed in the camera's onAfterCheckInputsObservable, i.e.
+// AFTER the compass hook in main.js rewrote the rotation for this frame
+// (registered later, it runs later). Placed in onBeforeRender it used the
+// previous frame's rotation, and the reticle trailed the head by one frame.
+//
+// Looking down to a button takes the object out of the gaze loop's pick, so
+// a lost focus is held for HOLD_MS (and for as long as the gaze rests on a
 // button) before card and menu go. The gaze loop in main.js keeps picking
 // the object through the rig's parent camera and hands the live record in
 // through focus(); after a triggered action the menu stays away until the
@@ -23,8 +32,11 @@ import * as GUI from "babylonjs-gui"
 import { emojiOf } from './Appearance.js'
 import { TYPE_LABEL } from './SpawnHere.js'
 
-const FORWARD_DIST = 0.7     // metres before the camera (same plane as the menu)
-const TITLE_RAISE = 0.2      // above the line of sight
+const FORWARD_DIST = 0.7     // reticle distance; also the reference distance of the layout
+const TITLE_RAISE = 0.12     // card above the object's top, at FORWARD_DIST (scaled with distance)
+const MENU_DROP = 0.1        // buttons below the object's bottom, at FORWARD_DIST (scaled)
+const MIN_SCALE = 0.5        // objects closer than 0.35 m do not shrink the HUD further
+const GAZE_RAY_M = 500       // the buttons sit at the object, which may be far
 const TITLE_W = 0.46, TITLE_H = 0.12
 const RETICLE_SIZE = 0.028
 const MAX_ACTIONS = 3
@@ -46,6 +58,8 @@ export class StereoHud {
     this.dwellMs = dwellMs
     this._active = false
     this._observer = null
+    this._observerCam = null
+    this._go = null
     this._reticle = null
     this._dot = null
     this._title = null
@@ -67,13 +81,16 @@ export class StereoHud {
     this._ensureMeshes()
     this._reticle.setEnabled(true)
     this.menu.followCamera = false
-    this._observer = this.scene.onBeforeRenderObservable.add(() => this._tick())
+    const cam = this.scene.activeCamera
+    this._observerCam = cam
+    this._observer = cam.onAfterCheckInputsObservable.add(() => this._tick(cam))
   }
 
   deactivate() {
     if (!this._active) return
     this._active = false
-    if (this._observer) { this.scene.onBeforeRenderObservable.remove(this._observer); this._observer = null }
+    if (this._observer) { this._observerCam?.onAfterCheckInputsObservable.remove(this._observer); this._observer = null; this._observerCam = null }
+    this._go = null
     this._reticle?.setEnabled(false)
     this._title?.setEnabled(false)
     this.menu.hide()
@@ -103,17 +120,20 @@ export class StereoHud {
     const actions = (this.getActions?.(record) || []).slice(0, MAX_ACTIONS)
     const sig = `${record.id}:${record.state?.call?.status || ''}:${actions.map(a => a.key).join(',')}`
     this._record = record
+    this._go = go || this._go
     if (sig === this._sig) return
     this._sig = sig
-    this._placeTitle(record)
+    this._renderTitle(record)
     this._resetDwell()
     if (actions.length && go) this.menu.show(go, record.name || record.id, actions, key => this.onAction?.(record, key))
     else this.menu.hide()
+    this._place(this.scene.activeCamera)
   }
 
   _clearFocus() {
     this._sig = null
     this._record = null
+    this._go = null
     this._lostAt = null
     this._title?.setEnabled(false)
     this.menu.hide()
@@ -126,30 +146,49 @@ export class StereoHud {
     this._title?.dispose(); this._title = null
   }
 
-  // ── per frame ────────────────────────────────────────────────────────────
-  _tick() {
-    const cam = this.scene.activeCamera
+  // ── per frame, after the camera's inputs and the compass hook ─────────────
+  _tick(cam) {
     if (!cam) return
     const camPos = cam.globalPosition
     const fwd = cam.getForwardRay().direction.normalizeToNew()
     this._reticle.position.copyFrom(camPos.add(fwd.scale(FORWARD_DIST)))
+    this._place(cam)
     this._dwell(cam)
   }
 
-  /** The card, placed once above the direction the object was seen in (world-locked, like the menu). */
-  _placeTitle(record) {
-    const B = this.B
-    const cam = this.scene.activeCamera
-    if (!cam || !this._title) return
-    const fwd = cam.getForwardRay().direction.normalizeToNew()
-    const right = B.Vector3.Cross(B.Axis.Y, fwd).normalize()
-    const up = B.Vector3.Cross(fwd, right).normalize()
-    this._title.position.copyFrom(cam.globalPosition.add(fwd.scale(FORWARD_DIST)).add(up.scale(TITLE_RAISE)))
-    this._renderTitle(record)
+  /** The object's world bounds: {min, max, center}; a point for a root without geometry. */
+  _bounds(root) {
+    try {
+      const { min, max } = root.getHierarchyBoundingVectors(true)
+      if (min && max && Number.isFinite(min.x) && Number.isFinite(max.x)) return { min, max, center: this.B.Vector3.Center(min, max) }
+    } catch {}
+    const p = root.getAbsolutePosition ? root.getAbsolutePosition() : root.position
+    return { min: p, max: p, center: p }
   }
 
-  /** Where the gaze goes: the camera's forward ray (a seam for tests). */
-  gazeRay(cam) { return cam.getForwardRay(3) }
+  /** Card above the object, buttons below it, facing the camera, scaled with the distance. */
+  _place(cam) {
+    const B = this.B
+    const root = this._go?.root
+    if (!cam || !root || !this._sig) return
+    const { min, max, center } = this._bounds(root)
+    const camPos = cam.globalPosition
+    const dist = B.Vector3.Distance(camPos, center)
+    const k = Math.max(MIN_SCALE, dist / FORWARD_DIST)
+    const dir = center.subtract(camPos).normalize()
+    const rh = !!this.scene.useRightHandedSystem
+    const right = (rh ? B.Vector3.Cross(dir, B.Axis.Y) : B.Vector3.Cross(B.Axis.Y, dir)).normalize()
+    if (this._title?.isEnabled()) {
+      this._title.position.set(center.x, max.y + TITLE_RAISE * k, center.z)
+      this._title.scaling.setAll(k)
+    }
+    if (this.menu.buttonCount) {
+      this.menu.layoutAt(new B.Vector3(center.x, min.y - MENU_DROP * k, center.z), right, k)
+    }
+  }
+
+  /** Where the gaze goes: the camera's forward ray, long enough for buttons at a far object (a seam for tests). */
+  gazeRay(cam) { return cam.getForwardRay(GAZE_RAY_M) }
 
   _dwell(cam) {
     const now = performance.now()
