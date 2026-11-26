@@ -1490,6 +1490,7 @@ async function init() {
     onInteract: (record, key) => _showInteractFeedback(record.id, key),
     // Server hat die Wirkung abgelehnt → Grund zeigen statt Erfolg vortäuschen.
     onInteractError: (record, key, message) => {
+      if (_stereoHud?.active) { _stereoHud.say(message || t('Aktion nicht möglich')); return }
       if (!_toast) _toast = new Toast()
       _toast.show(message || t('Aktion nicht möglich'), { title: record?.name || 'Aktion' })
     }
@@ -1533,6 +1534,7 @@ async function init() {
     onAction: (rec, key) => objectActions.trigger(rec, key),
   })
   if (stereoView) stereoView.hud = stereoHud
+  _stereoHud = stereoHud
 
   function _triggerInteract(record, actionKey) {
     console.log(`[xr] trigger ${actionKey} on ${record.name || record.id}`)
@@ -2977,6 +2979,7 @@ const _creating = new Set()
 // der Composite-ID. Map hält die Unsubscribe-Functions.
 const interactSubs = new Map()
 let _toast = null
+let _stereoHud = null   // set in init: replies go into the scene while the split is on
 // Platzhalter-Wolken für angeforderte Objekte. Modulweit wie _toast, weil
 // Kontextmenü und Realtime-Handler dieselbe Instanz brauchen.
 let _spawnFunken = null
@@ -3256,7 +3259,10 @@ function _showInteractFeedback(objectId, action) {
   const rec = ajnaManager.getObjectById(objectId)
   const name = go?.name || rec?.name || objectId
   // Reply-Text aus dem gecachten Record ableiten (examine/talk/attack/feed/…).
-  _toast.show(interactionReply(rec, action, name), { title: name })
+  // Im Stereo-Split steht die Antwort in der Szene (ein Toast läge über beiden Augen).
+  const replyText = interactionReply(rec, action, name)
+  if (_stereoHud?.active) _stereoHud.say(replyText)
+  else _toast.show(replyText, { title: name })
   // Akustische Ansage ("<Aktion> - <Ergebnis>"), gegated über Audio-Schalter.
   _announcer?.interaction(rec || objectId, action)
   // Reaktions-Animation der Figur (wave/hit …), falls das Modell eine hat.

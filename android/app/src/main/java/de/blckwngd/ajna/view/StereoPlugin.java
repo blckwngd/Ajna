@@ -37,14 +37,23 @@ public class StereoPlugin extends Plugin {
                 a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                 Window w = a.getWindow();
                 w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
-                c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                c.hide(WindowInsetsCompat.Type.systemBars());
+                hideBars(w);
+                // The turn to landscape re-applies the window insets and the bars
+                // come back (seen 26.11.2026: hidden once, visible after the turn).
+                // Hide again once the rotation has settled, and once more for luck.
+                w.getDecorView().postDelayed(() -> hideBars(w), 500);
+                w.getDecorView().postDelayed(() -> hideBars(w), 1500);
                 call.resolve();
             } catch (Exception e) {
                 call.reject(e.getMessage());
             }
         });
+    }
+
+    private static void hideBars(Window w) {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsetsCompat.Type.systemBars());
     }
 
     @PluginMethod

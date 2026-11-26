@@ -4443,6 +4443,12 @@ console.log('\n── Bedienung unterwegs')
     && /cam\.onAfterCheckInputsObservable\.add\(\(\) => this\._tick\(cam\)\)/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
     && /this\.menu\.layoutAt\(new B\.Vector3\(center\.x, min\.y - MENU_DROP \* k, center\.z\), right, k\)/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
     && /layoutAt\(center, right, scale = 1\)/.test(readFileSync(new URL('../client/core/InWorldActionMenu.js', import.meta.url), 'utf8')))
+  check('Stereo: die Antwort einer Aktion steht als Karte in der Szene (kein Toast über beiden Augen), der Hinweis je Auge, das Reticle groß genug',
+    /if \(_stereoHud\?\.active\) _stereoHud\.say\(replyText\)/.test(main) && /_stereoHud\.say\(message/.test(main)
+    && /export const REPLY_MS = 7000/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    && /const RETICLE_SIZE = 0\.08/.test(readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8'))
+    && /stereo-exit-eye/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8')) && /\.stereo-exit-eye\.right \{ left: 50%; \}/.test(html)
+    && /postDelayed\(\(\) -> hideBars\(w\), 500\)/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8')))
   check('scheitert immersive-ar in Chrome an ARCore, fällt die Übergabe auf immersive-vr (Cardboard) zurück und behält die Skybox',
     /enterAs\("immersive-vr", "local-floor"\)/.test(main) && /_xrLiveMode === "immersive-ar"/.test(main) && /_isArCoreMissing\(err\)/.test(main))
   check('die Übergabe verlangt den Einstieg ohne Umweg: autoxr im Payload, ein Tipp auf der Zielseite',

@@ -38,7 +38,10 @@ const MENU_DROP = 0.1        // buttons below the object's bottom, at FORWARD_DI
 const MIN_SCALE = 0.5        // objects closer than 0.35 m do not shrink the HUD further
 const GAZE_RAY_M = 500       // the buttons sit at the object, which may be far
 const TITLE_W = 0.46, TITLE_H = 0.12
-const RETICLE_SIZE = 0.028
+const RETICLE_SIZE = 0.08      // 6.5° at 0.7 m — 0.028 was a dot nobody found (26.11.2026)
+const REPLY_W = 0.5, REPLY_H = 0.22
+const REPLY_DROP = 0.3         // reply card below the buttons, at FORWARD_DIST (scaled)
+export const REPLY_MS = 7000
 const MAX_ACTIONS = 3
 export const DWELL_MS = 1200
 export const HOLD_MS = 2500      // focus survives this long without the object under gaze
@@ -93,6 +96,8 @@ export class StereoHud {
     this._go = null
     this._reticle?.setEnabled(false)
     this._title?.setEnabled(false)
+    this._reply?.setEnabled(false)
+    clearTimeout(this._replyTimer)
     this.menu.hide()
     this.menu.followCamera = true
     this._sig = null
@@ -140,10 +145,32 @@ export class StereoHud {
     this._resetDwell()
   }
 
+  /**
+   * Show what an action answered, for REPLY_MS: under the object's buttons
+   * while one is in focus, else 0.7 m before the camera (placed once).
+   */
+  say(text, ms = REPLY_MS) {
+    if (!this._active || !this._reply) return
+    const s = String(text || '').trim()
+    if (!s) return
+    this._replyText.text = s.length > 220 ? s.slice(0, 219).trimEnd() + '…' : s
+    this._reply.setEnabled(true)
+    clearTimeout(this._replyTimer)
+    this._replyTimer = setTimeout(() => this._reply?.setEnabled(false), ms)
+    const cam = this.scene.activeCamera
+    if (this._go?.root) { this._place(cam); return }
+    if (!cam) return
+    const fwd = cam.getForwardRay().direction.normalizeToNew()
+    this._reply.position.copyFrom(cam.globalPosition.add(fwd.scale(FORWARD_DIST)).add(new this.B.Vector3(0, -0.12, 0)))
+    this._reply.scaling.setAll(1)
+  }
+
   dispose() {
     this.deactivate()
+    clearTimeout(this._replyTimer)
     this._reticle?.dispose(); this._reticle = null
     this._title?.dispose(); this._title = null
+    this._reply?.dispose(); this._reply = null
   }
 
   // ── per frame, after the camera's inputs and the compass hook ─────────────
@@ -170,7 +197,7 @@ export class StereoHud {
   _place(cam) {
     const B = this.B
     const root = this._go?.root
-    if (!cam || !root || !this._sig) return
+    if (!cam || !root) return
     const { min, max, center } = this._bounds(root)
     const camPos = cam.globalPosition
     const dist = B.Vector3.Distance(camPos, center)
@@ -184,6 +211,10 @@ export class StereoHud {
     }
     if (this.menu.buttonCount) {
       this.menu.layoutAt(new B.Vector3(center.x, min.y - MENU_DROP * k, center.z), right, k)
+    }
+    if (this._reply?.isEnabled()) {
+      this._reply.position.set(center.x, min.y - REPLY_DROP * k, center.z)
+      this._reply.scaling.setAll(k)
     }
   }
 
@@ -234,9 +265,14 @@ export class StereoHud {
     reticle.metadata = { guiPanel: true, stereoHud: true }
     reticle.renderingGroupId = 2
     const rt = GUI.AdvancedDynamicTexture.CreateForMesh(reticle, 128, 128)
+    // Dark outline under a white ring: readable on sky and on a bright wall.
+    const outline = new GUI.Ellipse()
+    outline.width = 0.92; outline.height = 0.92
+    outline.thickness = 18; outline.color = 'rgba(0, 0, 0, 0.55)'; outline.background = 'transparent'
+    rt.addControl(outline)
     const ring = new GUI.Ellipse()
     ring.width = 0.9; ring.height = 0.9
-    ring.thickness = 10; ring.color = '#ffffff'; ring.background = 'transparent'
+    ring.thickness = 9; ring.color = '#ffffff'; ring.background = 'transparent'
     rt.addControl(ring)
     const dot = new GUI.Ellipse()
     dot.width = 0.001; dot.height = 0.001
@@ -264,6 +300,23 @@ export class StereoHud {
     this._title = title
     this._titleHead = head
     this._titleName = name
+
+    // The reply card: what an action answered (the DOM toast spans both eyes).
+    const reply = B.MeshBuilder.CreatePlane('stereo-reply', { width: REPLY_W, height: REPLY_H }, this.scene)
+    reply.billboardMode = B.Mesh.BILLBOARDMODE_ALL
+    reply.isPickable = false
+    reply.metadata = { guiPanel: true, stereoHud: true }
+    reply.renderingGroupId = 1
+    const rp = GUI.AdvancedDynamicTexture.CreateForMesh(reply, 640, 280)
+    rp.background = 'rgba(14, 30, 48, 0.9)'
+    const replyText = new GUI.TextBlock()
+    replyText.color = '#ffffff'; replyText.fontSize = 34; replyText.fontFamily = 'system-ui, sans-serif'
+    replyText.textWrapping = GUI.TextWrapping.WordWrap
+    replyText.paddingLeft = 24; replyText.paddingRight = 24; replyText.paddingTop = 16; replyText.paddingBottom = 16
+    rp.addControl(replyText)
+    reply.setEnabled(false)
+    this._reply = reply
+    this._replyText = replyText
   }
 
   _renderTitle(record) {

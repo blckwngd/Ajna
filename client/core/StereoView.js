@@ -162,7 +162,13 @@ export class StereoView {
     const o = d.createElement('div')
     o.className = 'stereo-exit'
     o.setAttribute?.('role', 'button')
-    o.textContent = 'Antippen beendet die Stereo-Ansicht'
+    // Once per eye — a line across the whole screen lands on the lens seam.
+    for (const side of ['left', 'right']) {
+      const eye = d.createElement('span')
+      eye.className = 'stereo-exit-eye ' + side
+      eye.textContent = 'Antippen beendet die Stereo-Ansicht'
+      o.appendChild(eye)
+    }
     o.addEventListener('click', () => this.exit())
     d.body.appendChild(o)
     this._overlay = o

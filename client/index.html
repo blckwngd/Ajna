@@ -147,9 +147,11 @@ html, body {
 .stereo-on .shell-view[data-view="ar"] > :not(canvas):not(video) { display: none !important; }
 .stereo-exit {
   position: fixed; inset: 0; z-index: 16000; background: transparent; cursor: pointer;
-  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px;
   color: #fff; font-size: 14px; text-shadow: 0 0 6px #000; transition: color 0.6s;
 }
+.stereo-exit-eye { position: absolute; bottom: 14px; width: 50%; text-align: center; }
+.stereo-exit-eye.left { left: 0; }
+.stereo-exit-eye.right { left: 50%; }
 .stereo-exit.quiet { color: transparent; }
 
 /* ─── Settings-View ────────────────────────────────────────────── */
