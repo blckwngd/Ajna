@@ -1,85 +1,81 @@
-// StereoHud — the flat AR view's overlays, done inside the scene for the stereo
-// split (StereoView). The DOM card, the quick actions at the right edge and
-// the reticle sit on one screen half and cannot be read through a headset;
-// here they are meshes before the camera, drawn for both eyes:
-//   • a reticle per eye — two DOM circles over the canvas at FIXED screen
-//     positions (CSS: each eye's lens centre, see .stereo-eye in index.html),
-//     with a dot that grows while the gaze dwells. A mesh reticle was never
-//     seen on the phone, and projecting the centre per frame through the eye
-//     cameras swam and even changed halves (26.11.2026) — nothing here moves.
-//   • a title card for the object under gaze (emoji, type, name)
-//   • the InWorldActionMenu with the same actions as the context menu —
-//     chosen by looking at a button for `dwellMs` (there is no touch in a
-//     headset; the only tap is the exit)
+// StereoHud — the flat AR view's overlays for the stereo split (StereoView),
+// as DOM over the canvas, one copy per eye:
+//   • a reticle per eye at a FIXED screen position (CSS: the eye's lens
+//     centre, .stereo-eye in index.html), its dot growing while the gaze dwells
+//   • a title card for the object under gaze (emoji, type, name), above the
+//     object's projected top
+//   • the object's actions as buttons below its projected bottom — chosen by
+//     looking at one for `dwellMs` (there is no touch in a headset; the only
+//     tap is the exit)
+//   • a reply card with what an action answered, under the buttons, or on
+//     its own in the lower part of each eye when nothing is in focus
 //
-// The reticle rides along before the active camera (the rig's parent); card
-// and menu hang at the OBJECT — card above its bounds, buttons below, both
-// scaled with the distance so they keep the angular size of a 0.7 m HUD. So
-// they stay put when the head turns (a menu that follows the head can never
-// be looked at) and move with the object when the player's position jumps
-// (GPS, marker snap) — a world-locked copy was left metres behind.
+// Why DOM and not meshes: text in a Babylon GUI texture (512 px for a card,
+// scaled up with the distance, then resampled by the lens post-process) was
+// unreadable on the phone, while the DOM reticle and the ArUco outlines in the
+// same picture were sharp (27.11.2026). DOM text is drawn at screen resolution,
+// in the same undistorted space as the passthrough video and the overlays.
 //
-// Card, menu and dwell run in the camera's onAfterCheckInputsObservable, i.e.
-// AFTER the compass hook in main.js rewrote the rotation for this frame
-// (registered later, it runs later). Note for anything that would use the
-// rig (eye) cameras: Babylon moves them in _updateRigCameras, AFTER this
-// observable — in it they are a frame old.
+// Placement: card and buttons hang at the OBJECT — its bounds' top and bottom
+// are projected through each eye camera every frame, so they stay put when
+// the head turns (a menu that follows the head can never be looked at) and
+// move with the object when the player's position jumps (GPS, marker snap).
+// This runs in the scene's onBeforeRenderObservable: Babylon moves the eye
+// cameras in _updateRigCameras, AFTER the camera's onAfterCheckInputs — in
+// there they are a frame old, and the rings swam (measured 26.11.2026).
 //
-// Looking down to a button takes the object out of the gaze loop's pick, so
-// a lost focus is held for HOLD_MS (and for as long as the gaze rests on a
-// button) before card and menu go. The gaze loop in main.js keeps picking
-// the object through the rig's parent camera and hands the live record in
-// through focus(); after a triggered action the menu stays away until the
-// gaze moves to another object — otherwise the same button would fire again
-// every dwell.
+// Gaze: the reticle is a fixed screen point per eye, so "the gaze is on a
+// button" is a 2D test — the left eye's reticle point inside the button's box
+// (with a margin; the right eye shows the same layout). Looking down to a
+// button takes the object out of the gaze loop's pick, so a lost focus is held
+// for HOLD_MS (and for as long as the gaze rests on a button). A slip off the
+// buttons shorter than DWELL_GRACE_MS does not reset the dwell. After a
+// triggered action the buttons stay away until the gaze moves to another
+// object — otherwise the same button would fire again every dwell.
 
-import * as GUI from "babylonjs-gui"
 import { emojiOf } from './Appearance.js'
 import { TYPE_LABEL } from './SpawnHere.js'
 
-const FORWARD_DIST = 0.7     // reticle distance; also the reference distance of the layout
-const TITLE_RAISE = 0.12     // card above the object's top, at FORWARD_DIST (scaled with distance)
-const MENU_DROP = 0.1        // buttons below the object's bottom, at FORWARD_DIST (scaled)
-const MIN_SCALE = 0.5        // objects closer than 0.35 m do not shrink the HUD further
-const GAZE_RAY_M = 500       // the buttons sit at the object, which may be far
-const TITLE_W = 0.46, TITLE_H = 0.12
-const REPLY_W = 0.5, REPLY_H = 0.22
-const REPLY_DROP = 0.3         // reply card below the buttons, at FORWARD_DIST (scaled)
+/** Lens centre as a fraction of an eye's half (VRCameraMetrics lensCenterOffset 0.152 → 0.5 + 0.076). CSS: 28.8 % / 71.2 % of the full width. */
+export const EYE_CENTRE = 0.576
 export const REPLY_MS = 7000
 const MAX_ACTIONS = 3
+const MAX_TEXT = 220
 export const DWELL_MS = 1200
-export const DWELL_GRACE_MS = 350   // the ray may slip off a button this long without losing the dwell
-const DWELL_SLACK = 0.6             // reach around a button beyond its bounding radius (fraction)
-export const HOLD_MS = 2500      // focus survives this long without the object under gaze
+export const DWELL_GRACE_MS = 350   // the gaze may slip off the buttons this long without losing the dwell
+const DWELL_SLACK_PX = 12           // margin around a button that still counts as "on it"
+export const HOLD_MS = 2500         // focus survives this long without the object under gaze
 
 export class StereoHud {
   /**
-   * @param {{B: object, scene: object, menu: object, getActions: (rec: object) => Array<{key: string, label?: string}>,
-   *          onAction: (rec: object, key: string) => void, dwellMs?: number}} o
-   *   menu  InWorldActionMenu (show/hide/indexOfKey/focusButton/triggerFocused)
+   * @param {{B: object, scene: object, getActions: (rec: object) => Array<{key: string, label?: string}>,
+   *          onAction: (rec: object, key: string) => void, dwellMs?: number, doc?: Document}} o
    */
-  constructor({ B, scene, menu, getActions, onAction, dwellMs = DWELL_MS }) {
+  constructor({ B, scene, getActions, onAction, dwellMs = DWELL_MS, doc = globalThis.document }) {
     this.B = B
     this.scene = scene
-    this.menu = menu
     this.getActions = getActions
     this.onAction = onAction
     this.dwellMs = dwellMs
+    this.doc = doc
     this._active = false
     this._observer = null
-    this._observerCam = null
     this._go = null
-    this._eyes = null        // DOM: container with one circle per eye
-    this._eyeDots = []
-    this._title = null
-    this._titleHead = null
-    this._titleName = null
-    this._sig = null
     this._record = null
+    this._sig = null
+    this._lostAt = null
+    this._actions = []
+    this._eyes = null        // DOM: reticle container with one circle per eye
+    this._eyeDots = []
+    this._hud = null         // DOM: layer with one copy of card/buttons/reply per eye
+    this._views = []         // per eye: {root, card, head, name, stack, actions, reply}
+    this._placed = []        // per eye: last written positions, to skip equal writes
+    this._replyTimer = null
+    this._replyOn = false
     this._dwellKey = null
     this._dwellSince = 0
     this._dwellFired = false
-    this._lostAt = null
+    this._dwellLeftAt = null
   }
 
   get active() { return this._active }
@@ -87,30 +83,26 @@ export class StereoHud {
   activate() {
     if (this._active) return
     this._active = true
-    this._ensureMeshes()
-    this._showEyes()
-    this.menu.followCamera = false
-    const cam = this.scene.activeCamera
-    this._observerCam = cam
-    this._observer = cam.onAfterCheckInputsObservable.add(() => this._tick(cam))
+    this._build()
+    this._observer = this.scene.onBeforeRenderObservable?.add?.(() => this._tick(this.scene.activeCamera)) || null
   }
 
   deactivate() {
     if (!this._active) return
     this._active = false
-    if (this._observer) { this._observerCam?.onAfterCheckInputsObservable.remove(this._observer); this._observer = null; this._observerCam = null }
+    if (this._observer) { this.scene.onBeforeRenderObservable.remove(this._observer); this._observer = null }
+    clearTimeout(this._replyTimer); this._replyTimer = null; this._replyOn = false
     this._go = null
-    this._hideEyes()
-    this._title?.setEnabled(false)
-    this._reply?.setEnabled(false)
-    clearTimeout(this._replyTimer)
-    this.menu.hide()
-    this.menu.followCamera = true
-    this._sig = null
     this._record = null
+    this._sig = null
     this._lostAt = null
+    this._actions = []
     this._resetDwell()
+    this._eyes?.remove?.(); this._eyes = null; this._eyeDots = []
+    this._hud?.remove?.(); this._hud = null; this._views = []; this._placed = []
   }
+
+  dispose() { this.deactivate() }
 
   /**
    * From the gaze loop: the live record under gaze (or null) and its GameObject.
@@ -134,10 +126,10 @@ export class StereoHud {
     this._go = go || this._go
     if (sig === this._sig) return
     this._sig = sig
+    this._actions = go ? actions : []
     this._renderTitle(record)
+    this._renderActions(this._actions)
     this._resetDwell()
-    if (actions.length && go) this.menu.show(go, record.name || record.id, actions, key => this.onAction?.(record, key))
-    else this.menu.hide()
     this._place(this.scene.activeCamera)
   }
 
@@ -146,68 +138,109 @@ export class StereoHud {
     this._record = null
     this._go = null
     this._lostAt = null
-    this._title?.setEnabled(false)
-    this.menu.hide()
+    this._actions = []
+    for (const v of this._views) { v.card.hidden = true; v.actions.hidden = true; v.actions.replaceChildren() }
     this._resetDwell()
+    this._layoutReply()
   }
 
-  /**
-   * Show what an action answered, for REPLY_MS: under the object's buttons
-   * while one is in focus, else 0.7 m before the camera (placed once).
-   */
+  /** Show what an action answered, for REPLY_MS: under the object's buttons while one is in focus, else on its own. */
   say(text, ms = REPLY_MS) {
-    if (!this._active || !this._reply) return
+    if (!this._active) return
     const s = String(text || '').trim()
     if (!s) return
-    this._replyText.text = s.length > 220 ? s.slice(0, 219).trimEnd() + '…' : s
-    this._reply.setEnabled(true)
+    const shown = s.length > MAX_TEXT ? s.slice(0, MAX_TEXT - 1).trimEnd() + '…' : s
+    for (const v of this._views) { v.reply.textContent = shown; v.reply.hidden = false }
+    this._replyOn = true
     clearTimeout(this._replyTimer)
-    this._replyTimer = setTimeout(() => this._reply?.setEnabled(false), ms)
-    const cam = this.scene.activeCamera
-    if (this._go?.root) { this._place(cam); return }
-    if (!cam) return
-    const fwd = cam.getForwardRay().direction.normalizeToNew()
-    this._reply.position.copyFrom(cam.globalPosition.add(fwd.scale(FORWARD_DIST)).add(new this.B.Vector3(0, -0.12, 0)))
-    this._reply.scaling.setAll(1)
+    this._replyTimer = setTimeout(() => { this._replyOn = false; for (const v of this._views) v.reply.hidden = true; this._layoutReply() }, ms)
+    this._layoutReply()
   }
 
-  dispose() {
-    this.deactivate()
-    clearTimeout(this._replyTimer)
-    this._title?.dispose(); this._title = null
-    this._reply?.dispose(); this._reply = null
+  /** The reply sits in the stack under the buttons while something is in focus, else free in the lower part of the eye. */
+  _layoutReply() {
+    const free = !this._go
+    for (const v of this._views) {
+      v.reply.classList.toggle('free', free)
+      if (free) v.root.appendChild(v.reply); else v.stack.appendChild(v.reply)
+      v.stack.hidden = this._actions.length === 0 && (free || !this._replyOn)
+    }
   }
 
-  // ── per frame, after the camera's inputs and the compass hook ─────────────
-  _tick(cam) {
+  // ── per frame, once the eye cameras follow this frame's head ──────────────
+  _tick(cam, now = performance.now()) {
     if (!cam) return
     this._place(cam)
-    this._dwell(cam)
+    this._dwell(now)
   }
 
-  // ── the reticles: DOM circles at each eye's lens centre, placed by CSS ───
-  _showEyes() {
-    const d = globalThis.document
-    if (!d?.createElement || this._eyes) return
-    const box = d.createElement('div')
-    box.className = 'stereo-reticle'
+  // ── DOM ───────────────────────────────────────────────────────────────────
+  _build() {
+    const d = this.doc
+    if (!d?.createElement || this._hud) return
+    // The reticles.
+    const eyes = d.createElement('div')
+    eyes.className = 'stereo-reticle'
     this._eyeDots = []
     for (const side of ['left', 'right']) {
       const eye = d.createElement('span')
       eye.className = 'stereo-eye ' + side
       const dot = d.createElement('i')
       eye.appendChild(dot)
-      box.appendChild(eye)
+      eyes.appendChild(eye)
       this._eyeDots.push(dot)
     }
-    d.body.appendChild(box)
-    this._eyes = box
+    d.body.appendChild(eyes)
+    this._eyes = eyes
+    // Card, buttons and reply, once per eye.
+    const hud = d.createElement('div')
+    hud.className = 'stereo-hud'
+    this._views = []
+    this._placed = []
+    for (const side of ['left', 'right']) {
+      const root = d.createElement('div')
+      root.className = 'stereo-hud-eye ' + side
+      const card = d.createElement('div'); card.className = 'stereo-card'; card.hidden = true
+      const head = d.createElement('div'); head.className = 'head'
+      const name = d.createElement('div'); name.className = 'name'
+      card.appendChild(head); card.appendChild(name)
+      const stack = d.createElement('div'); stack.className = 'stereo-stack'; stack.hidden = true
+      const actions = d.createElement('div'); actions.className = 'stereo-actions'; actions.hidden = true
+      const reply = d.createElement('div'); reply.className = 'stereo-reply'; reply.hidden = true
+      stack.appendChild(actions); stack.appendChild(reply)
+      root.appendChild(card); root.appendChild(stack)
+      hud.appendChild(root)
+      this._views.push({ root, card, head, name, stack, actions, reply })
+      this._placed.push(null)
+    }
+    d.body.appendChild(hud)
+    this._hud = hud
   }
 
-  _hideEyes() {
-    this._eyes?.remove?.()
-    this._eyes = null
-    this._eyeDots = []
+  _renderTitle(record) {
+    let emoji = ''
+    try { emoji = emojiOf(record) || '' } catch {}
+    const typeText = TYPE_LABEL[record?.type] || record?.type || 'Objekt'
+    const n = String(record?.name || record?.id || 'Objekt')
+    const head = `${emoji ? emoji + ' ' : ''}${typeText}`.trim()
+    const name = n.length > 32 ? n.slice(0, 31).trimEnd() + '…' : n
+    for (const v of this._views) { v.head.textContent = head; v.name.textContent = name; v.card.hidden = false }
+  }
+
+  _renderActions(actions) {
+    const d = this.doc
+    for (const v of this._views) {
+      v.actions.replaceChildren()
+      for (const a of actions) {
+        const b = d.createElement('span')
+        b.className = 'stereo-action'
+        b.dataset.key = a.key
+        b.textContent = a.label || a.key
+        v.actions.appendChild(b)
+      }
+      v.actions.hidden = actions.length === 0
+    }
+    this._layoutReply()
   }
 
   /** The object's world bounds: {min, max, center}; a point for a root without geometry. */
@@ -220,43 +253,72 @@ export class StereoHud {
     return { min: p, max: p, center: p }
   }
 
-  /** Card above the object, buttons below it, facing the camera, scaled with the distance. */
+  /**
+   * Card above the object, buttons (and the reply) below it: the bounds' top
+   * and bottom projected through each eye camera, written as percentages of
+   * that eye's half. Behind the eye → hidden.
+   */
   _place(cam) {
     const B = this.B
     const root = this._go?.root
-    if (!cam || !root) return
+    if (!cam || !root || !this._views.length || !cam._rigCameras?.length) return
     const { min, max, center } = this._bounds(root)
-    const camPos = cam.globalPosition
-    const dist = B.Vector3.Distance(camPos, center)
-    const k = Math.max(MIN_SCALE, dist / FORWARD_DIST)
-    const dir = center.subtract(camPos).normalize()
-    const rh = !!this.scene.useRightHandedSystem
-    const right = (rh ? B.Vector3.Cross(dir, B.Axis.Y) : B.Vector3.Cross(B.Axis.Y, dir)).normalize()
-    if (this._title?.isEnabled()) {
-      this._title.position.set(center.x, max.y + TITLE_RAISE * k, center.z)
-      this._title.scaling.setAll(k)
-    }
-    if (this.menu.buttonCount) {
-      this.menu.layoutAt(new B.Vector3(center.x, min.y - MENU_DROP * k, center.z), right, k)
-    }
-    if (this._reply?.isEnabled()) {
-      this._reply.position.set(center.x, min.y - REPLY_DROP * k, center.z)
-      this._reply.scaling.setAll(k)
+    const top = new B.Vector3(center.x, max.y, center.z)
+    const bottom = new B.Vector3(center.x, min.y, center.z)
+    const engine = this.scene.getEngine()
+    const rw = engine.getRenderWidth(), rh = engine.getRenderHeight()
+    const rhs = !!this.scene.useRightHandedSystem
+    const identity = B.Matrix.Identity()
+    for (let i = 0; i < this._views.length && i < cam._rigCameras.length; i++) {
+      const rc = cam._rigCameras[i]
+      const view = rc.getViewMatrix()
+      const vp = view.multiply(rc.getProjectionMatrix())
+      const port = rc.viewport.toGlobal(rw, rh)
+      const inView = B.Vector3.TransformCoordinates(center, view)
+      const behind = rhs ? inView.z > 0 : inView.z < 0
+      const pt = B.Vector3.Project(top, identity, vp, port)
+      const pb = B.Vector3.Project(bottom, identity, vp, port)
+      // Fractions of the full canvas → percentages of this eye's half.
+      const x0 = i * 0.5
+      const pos = behind || ![pt.x, pt.y, pb.x, pb.y].every(Number.isFinite) ? null
+        : [(pt.x / rw - x0) / 0.5 * 100, pt.y / rh * 100, (pb.x / rw - x0) / 0.5 * 100, pb.y / rh * 100]
+      const last = this._placed[i]
+      if (pos && last && pos.every((q, k) => Math.abs(q - last[k]) < 0.05)) continue
+      this._placed[i] = pos
+      const v = this._views[i]
+      if (!pos) { v.card.style.visibility = 'hidden'; v.stack.style.visibility = 'hidden'; continue }
+      v.card.style.visibility = ''; v.stack.style.visibility = ''
+      v.card.style.left = pos[0].toFixed(2) + '%'; v.card.style.top = pos[1].toFixed(2) + '%'
+      v.stack.style.left = pos[2].toFixed(2) + '%'; v.stack.style.top = pos[3].toFixed(2) + '%'
     }
   }
 
-  /** Where the gaze goes: the camera's forward ray, long enough for buttons at a far object (a seam for tests). */
-  gazeRay(cam) { return cam.getForwardRay(GAZE_RAY_M) }
+  // ── gaze: the reticle point against the buttons' boxes ────────────────────
+  /** The left eye's reticle in CSS px: {x, y}, or null without layout. */
+  gazePoint() {
+    const v = this._views[0]
+    const r = v?.root?.getBoundingClientRect?.()
+    if (!r || !(r.width > 0)) return null
+    return { x: r.left + r.width * EYE_CENTRE, y: r.top + r.height * 0.5 }
+  }
 
-  _dwell(cam) {
-    const now = performance.now()
-    const ray = this.gazeRay(cam)
-    const pick = this.scene.pickWithRay(ray, m => !!m.metadata?.isActionButton)
-    let key = pick?.hit ? (pick.pickedMesh?.metadata?.actionKey || null) : null
-    // Not on a button: the nearest one within its margin still counts (hand tremor).
-    if (!key && this.menu.keyNearRay) key = this.menu.keyNearRay(ray, DWELL_SLACK)
-    // Off every button: the running dwell survives a short slip (measured on
-    // the phone 26.11.2026: a strict per-frame hit reset the ring again and again).
+  _keyUnderGaze() {
+    const v = this._views[0]
+    if (!v || v.actions.hidden || !this._actions.length) return null
+    const g = this.gazePoint()
+    if (!g) return null
+    for (const b of v.actions.children) {
+      const r = b.getBoundingClientRect?.()
+      if (!r) continue
+      if (g.x >= r.left - DWELL_SLACK_PX && g.x <= r.right + DWELL_SLACK_PX && g.y >= r.top - DWELL_SLACK_PX && g.y <= r.bottom + DWELL_SLACK_PX) return b.dataset?.key || null
+    }
+    return null
+  }
+
+  _dwell(now) {
+    let key = this._keyUnderGaze()
+    // Off every button: the running dwell survives a short slip (a strict
+    // per-frame hit reset the ring on every tremor, phone 26.11.2026).
     if (!key && this._dwellKey && !this._dwellFired) {
       if (this._dwellLeftAt == null) this._dwellLeftAt = now
       if (now - this._dwellLeftAt < DWELL_GRACE_MS) key = this._dwellKey
@@ -265,15 +327,22 @@ export class StereoHud {
       this._dwellKey = key
       this._dwellSince = now
       this._dwellFired = false
-      this.menu.focusButton(key ? this.menu.indexOfKey(key) : -1)
+      this._focusButton(key)
     }
     const t = key && !this._dwellFired ? Math.min(1, (now - this._dwellSince) / this.dwellMs) : 0
     this._setProgress(t)
     if (key && !this._dwellFired && t >= 1) {
       this._dwellFired = true
-      const idx = this.menu.indexOfKey(key)
-      if (idx >= 0) { this.menu.focusButton(idx); this.menu.triggerFocused() }
+      const record = this._record
+      this._actions = []
+      for (const v of this._views) { v.actions.hidden = true; v.actions.replaceChildren() }
+      this._layoutReply()
+      try { this.onAction?.(record, key) } catch (e) { console.warn('[stereo] Aktion:', e?.message || e) }
     }
+  }
+
+  _focusButton(key) {
+    for (const v of this._views) for (const b of v.actions.children) b.classList?.toggle('focus', !!key && b.dataset?.key === key)
   }
 
   _resetDwell() {
@@ -281,64 +350,12 @@ export class StereoHud {
     this._dwellSince = 0
     this._dwellFired = false
     this._dwellLeftAt = null
+    this._focusButton(null)
     this._setProgress(0)
   }
 
   _setProgress(t) {
     const s = `scale(${Math.max(0, Math.min(1, t)).toFixed(3)})`
     for (const dot of this._eyeDots) if (dot.style.transform !== s) dot.style.transform = s
-  }
-
-  // ── meshes ───────────────────────────────────────────────────────────────
-  _ensureMeshes() {
-    if (this._title) return
-    const B = this.B
-    const title = B.MeshBuilder.CreatePlane('stereo-title', { width: TITLE_W, height: TITLE_H }, this.scene)
-    title.billboardMode = B.Mesh.BILLBOARDMODE_ALL
-    title.isPickable = false
-    title.metadata = { guiPanel: true, stereoHud: true }
-    title.renderingGroupId = 1
-    const tt = GUI.AdvancedDynamicTexture.CreateForMesh(title, 512, 128)
-    tt.background = 'rgba(10, 12, 18, 0.82)'
-    const head = new GUI.TextBlock()
-    head.color = '#cfd4dc'; head.fontSize = 26; head.top = -30
-    head.fontFamily = 'system-ui, sans-serif'
-    tt.addControl(head)
-    const name = new GUI.TextBlock()
-    name.color = '#ffffff'; name.fontSize = 40; name.top = 18; name.fontWeight = '600'
-    name.fontFamily = 'system-ui, sans-serif'
-    tt.addControl(name)
-    title.setEnabled(false)
-    this._title = title
-    this._titleHead = head
-    this._titleName = name
-
-    // The reply card: what an action answered (the DOM toast spans both eyes).
-    const reply = B.MeshBuilder.CreatePlane('stereo-reply', { width: REPLY_W, height: REPLY_H }, this.scene)
-    reply.billboardMode = B.Mesh.BILLBOARDMODE_ALL
-    reply.isPickable = false
-    reply.metadata = { guiPanel: true, stereoHud: true }
-    reply.renderingGroupId = 1
-    const rp = GUI.AdvancedDynamicTexture.CreateForMesh(reply, 640, 280)
-    rp.background = 'rgba(14, 30, 48, 0.9)'
-    const replyText = new GUI.TextBlock()
-    replyText.color = '#ffffff'; replyText.fontSize = 34; replyText.fontFamily = 'system-ui, sans-serif'
-    replyText.textWrapping = GUI.TextWrapping.WordWrap
-    replyText.paddingLeft = 24; replyText.paddingRight = 24; replyText.paddingTop = 16; replyText.paddingBottom = 16
-    rp.addControl(replyText)
-    reply.setEnabled(false)
-    this._reply = reply
-    this._replyText = replyText
-  }
-
-  _renderTitle(record) {
-    if (!this._title) return
-    let emoji = ''
-    try { emoji = emojiOf(record) || '' } catch {}
-    const typeText = TYPE_LABEL[record?.type] || record?.type || 'Objekt'
-    this._titleHead.text = `${emoji ? emoji + ' ' : ''}${typeText}`.trim()
-    const n = String(record?.name || record?.id || 'Objekt')
-    this._titleName.text = n.length > 26 ? n.slice(0, 25).trimEnd() + '…' : n
-    this._title.setEnabled(true)
   }
 }

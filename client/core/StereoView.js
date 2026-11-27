@@ -99,7 +99,10 @@ export class StereoView {
     const B = this.B
     cam._setRigMode = (p) => B._SetVrRigMode(cam, p)
     const metrics = B.VRCameraMetrics.GetDefault()
-    metrics.compensateDistortion = true       // Cardboard lenses
+    // No lens pre-distortion: the passthrough video, the ArUco outlines and
+    // the DOM HUD are flat, and a barrel-warped scene can never lie on them
+    // (27.11.2026). Cheap lenses then show a little pincushion — alignment wins.
+    metrics.compensateDistortion = false
     cam.setCameraRigMode(B.Camera.RIG_MODE_VR, { vrCameraMetrics: metrics })
     this._fixHandedness(cam)
     this._followParent(cam)

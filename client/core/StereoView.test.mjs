@@ -71,7 +71,7 @@ test('the split puts the VR rig with lens correction on the player camera and ta
   assert.ok(sv.active)
   assert.equal(cam.cameraRigMode, 20)
   assert.equal(calls.filter(c => c[0] === 'vr').length, 1)
-  assert.equal(calls.find(c => c[0] === 'vr')[2].compensateDistortion, true)
+  assert.equal(calls.find(c => c[0] === 'vr')[2].compensateDistortion, false, 'no pre-distortion: the scene lies on the flat video')
   assert.ok(doc.documentElement.classes.has('stereo-on'))
   assert.equal(doc.fullscreenElement, doc.documentElement, 'no plugin → web fullscreen')
   assert.equal(entered, 1)

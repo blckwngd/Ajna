@@ -1539,10 +1539,10 @@ async function init() {
   // fokussiert ist (Gaze oder XR-Klick).
   const inWorldMenu = new InWorldActionMenu(scene)
   // Stereo split (StereoView): the card, the quick actions and the reticle
-  // become meshes before the camera, chosen by gaze dwell — see StereoHud.
+  // become DOM per eye at the projected object, chosen by gaze dwell — see StereoHud.
   // Same action list and trigger as the context menu and the quick actions.
   const stereoHud = new StereoHud({
-    B: BABYLON, scene, menu: inWorldMenu,
+    B: BABYLON, scene,
     getActions: (rec) => objectActions.actionsFor(rec),
     onAction: (rec, key) => objectActions.trigger(rec, key),
   })
