@@ -165,6 +165,7 @@ export class StereoHud {
       if (free) v.root.appendChild(v.reply); else v.stack.appendChild(v.reply)
       v.stack.hidden = this._actions.length === 0 && (free || !this._replyOn)
     }
+    this._placed.fill(null)   // widths changed: place again, the edge clamp depends on them
   }
 
   // ── per frame, once the eye cameras follow this frame's head ──────────────
