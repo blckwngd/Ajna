@@ -122,9 +122,11 @@ export class StereoView {
     this._eyeProjection(cam)
     this._followParent(cam)
     this._cam = cam
+    // The host class first: it turns the AR view into the full screen, and the
+    // video copies are laid out against that box (measured 327 px tall before).
+    this.doc?.documentElement?.classList?.add(this.hostClass)
     this._splitPassthrough()
     this._showOverlay()
-    this.doc?.documentElement?.classList?.add(this.hostClass)
     try { this.hud?.activate?.() } catch (e) { console.warn('[stereo] HUD:', e?.message || e) }
     await this._goLandscape()
     try { this.onEnter?.() } catch {}

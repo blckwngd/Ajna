@@ -144,7 +144,7 @@ html, body {
    Tipp auf die ganze Fläche beendet sie (Hinweis blendet nach 3 s aus). */
 .stereo-on .shell-view[data-view="ar"] { position: fixed; inset: 0; z-index: 15000; display: block; }
 .stereo-on .shell-tabbar,
-.stereo-on .shell-view[data-view="ar"] > :not(canvas):not(video) { display: none !important; }
+.stereo-on .shell-view[data-view="ar"] > :not(canvas):not(video):not(.stereo-eye-video) { display: none !important; }
 .stereo-exit {
   position: fixed; inset: 0; z-index: 16000; background: transparent; cursor: pointer;
   color: #fff; font-size: 14px; text-shadow: 0 0 6px #000;
