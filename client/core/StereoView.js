@@ -125,6 +125,9 @@ export class StereoView {
     // The host class first: it turns the AR view into the full screen, and the
     // video copies are laid out against that box (measured 327 px tall before).
     this.doc?.documentElement?.classList?.add(this.hostClass)
+    // The canvas just grew (tab bar gone) without a window resize: the engine
+    // kept rendering 900 × 327 into a 900 × 408 canvas (phone, 27.11.2026).
+    try { cam.getEngine?.()?.resize?.() } catch {}
     this._splitPassthrough()
     this._showOverlay()
     try { this.hud?.activate?.() } catch (e) { console.warn('[stereo] HUD:', e?.message || e) }
@@ -143,6 +146,7 @@ export class StereoView {
     this._joinPassthrough()
     this._hideOverlay()
     this.doc?.documentElement?.classList?.remove(this.hostClass)
+    try { cam.getEngine?.()?.resize?.() } catch {}
     this._leaveLandscape()
     try { this.onExit?.() } catch {}
   }
