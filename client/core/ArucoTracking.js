@@ -606,32 +606,26 @@ export class ArucoTracking {
 
   // ── overlay: outline + name + distance on detected tags ──────────────────
   /**
-   * Where the camera image is shown, in CSS px of the view: one box per visible
-   * copy of the passthrough <video> — two in the stereo split (StereoView doubles
-   * the video, each half with its own cover crop; drawn over the whole width the
-   * outline sat beside the tag, phone 26.11.2026) — else the whole view. A frame
-   * from the engine canvas is the view itself.
+   * Where the camera image is shown, in CSS px of the view: one box per eye in
+   * the stereo split (StereoView puts a copy of the picture — the passthrough
+   * video's stream or the SLAM canvas's capture — into a clipping box
+   * `.stereo-eye-video` per half; the copy reaches beyond the box: the mapping
+   * is the copy's, the clip the box's), else the whole view.
    */
   _viewBoxes(frame, viewW, viewH, ref) {
     const all = { x: 0, y: 0, w: viewW, h: viewH }
     const whole = [{ ...all, clip: all }]
-    const v = this.passthrough?.video
-    if (frame?.kind !== 'video' || !v?.parentNode) return whole
-    // In the split each copy sits in a clipping box (.stereo-eye-video) and
-    // reaches beyond it: the mapping is the video's, the clip the box's.
-    const wrapOf = (el) => el.parentNode?.classList?.contains?.('stereo-eye-video') ? el.parentNode : null
-    const container = wrapOf(v)?.parentNode || v.parentNode
-    if (!container?.querySelectorAll) return whole
+    const host = this.appCanvas?.parentElement
+    const wraps = host?.querySelectorAll?.('.stereo-eye-video')
+    if (!wraps?.length) return whole
     const base = ref?.getBoundingClientRect?.() || { left: 0, top: 0 }
     const rel = (r) => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height })
     const boxes = []
-    for (const el of container.querySelectorAll('video')) {
-      if (el !== v && !el.classList?.contains('stereo-right-eye')) continue
-      const r = el.getBoundingClientRect?.()
-      if (!r || !(r.width > 0) || !(r.height > 0)) continue
-      const cr = wrapOf(el)?.getBoundingClientRect?.()
-      const box = rel(r)
-      boxes.push({ ...box, clip: cr ? rel(cr) : box })
+    for (const w of wraps) {
+      const copy = w.children?.[0]
+      const r = copy?.getBoundingClientRect?.(), cr = w.getBoundingClientRect?.()
+      if (!r || !cr || !(r.width > 0) || !(r.height > 0)) continue
+      boxes.push({ ...rel(r), clip: rel(cr) })
     }
     return boxes.length ? boxes : whole
   }

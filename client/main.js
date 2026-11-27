@@ -1124,7 +1124,7 @@ async function init() {
   // kein WebXR, kein ARCore, kein Browserwechsel. Ein Tipp beendet sie.
   // Die Mobile-Shell ruft window.ajnaStereo von der Brille 🥽 aus.
   stereoView = new StereoView({
-    B: BABYLON, getCamera: () => _playerCam, passthrough: arPassthrough,
+    B: BABYLON, getCamera: () => _playerCam, passthrough: arPassthrough, slam: worldTracker,
     onEnter: () => console.log("[stereo] an"), onExit: () => console.log("[stereo] aus"),
   })
   window.ajnaStereo = {

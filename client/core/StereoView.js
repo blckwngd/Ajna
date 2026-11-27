@@ -23,6 +23,12 @@
 // by 180° (looking down moved the world down; measured 26.11.2026). The rig
 // cameras get a right-handed projection here, nothing else changes.
 //
+// Two camera sources: the passthrough <video> (its stream in a second video)
+// and, with SLAM, the engine's WebGL canvas — it cannot be drawn twice and its
+// buffer is gone after each frame, but captureStream() hands out a stream that
+// two videos show. Which one is live can change while the split is on (SLAM
+// switches by distance), so the source is checked twice a second.
+//
 // One picture, two eyes: the camera image is flat, so it is shown once per
 // eye at the same place RELATIVE TO THAT EYE'S LENS CENTRE — the point Babylon's
 // VR rig shifts every eye's projection to (lensCenterOffset). Centred in its
@@ -86,11 +92,12 @@ export class StereoView {
    *   hud         StereoHud (reticle, title card, gaze-chosen actions); may be set later
    *   native      resolves the Stereo plugin in the app, null elsewhere
    */
-  constructor({ B, getCamera, passthrough = null, hud = null, native = defaultNative, onEnter = null, onExit = null,
+  constructor({ B, getCamera, passthrough = null, slam = null, hud = null, native = defaultNative, onEnter = null, onExit = null,
                 doc = globalThis.document, hostClass = 'stereo-on', eyeScale = 'fill', nativeRender = true }) {
     this.B = B
     this.getCamera = getCamera
     this.passthrough = passthrough
+    this.slam = slam             // WorldTracker: {active, canvas}; its canvas is the camera image while SLAM runs
     this.hud = hud
     this.native = native
     this.onEnter = onEnter
@@ -100,15 +107,16 @@ export class StereoView {
     this._cam = null
     this._overlay = null
     this._hintTimer = null
-    this._rightEye = null
+    this._split = null           // {kind, el, left, right, stream} while the camera image is doubled
+    this._watch = null           // the source check while the split is on
     this._nativeOn = null
     this._eyeScale = eyeScale    // 'fill' or a factor on the flat view's mapping
     this._eyeScaleNow = typeof eyeScale === 'number' ? eyeScale : 0.5   // the factor in use; 'fill' is computed from the video
     this._nativeRender = nativeRender
     this._scalingBefore = null   // the engine's hardware scaling level to put back
     this._lensCentre = 0.576     // lens centre as a fraction of a half; set from the metrics on enter
-    this._wrappers = []          // the two clipping boxes around the video copies
-    this._videoHome = null       // {next, css} to put the video back
+    this._wrappers = []          // the two clipping boxes around the copies
+    this._videoHome = null       // {next, css} to put the passthrough video back
     this._onLayout = null
     this._lockedOrientation = false
     this._fullscreen = false
@@ -148,7 +156,8 @@ export class StereoView {
       }
       engine?.resize?.()
     } catch {}
-    this._splitPassthrough()
+    this._splitCamera()
+    this._watch = setInterval(() => this._checkSource(), 500)
     this._showOverlay()
     try { this.hud?.activate?.() } catch (e) { console.warn('[stereo] HUD:', e?.message || e) }
     await this._goLandscape()
@@ -163,7 +172,8 @@ export class StereoView {
     if (this._parentObserver) { try { cam.onAfterCheckInputsObservable?.remove(this._parentObserver) } catch {} this._parentObserver = null }
     try { this.hud?.deactivate?.() } catch {}
     try { cam.setCameraRigMode(this.B.Camera.RIG_MODE_NONE, {}) } catch {}
-    this._joinPassthrough()
+    clearInterval(this._watch); this._watch = null
+    this._joinCamera()
     this._hideOverlay()
     this.doc?.documentElement?.classList?.remove(this.hostClass)
     try {
@@ -214,50 +224,81 @@ export class StereoView {
     this._parentObserver = cam.onAfterCheckInputsObservable?.add?.(sync) || null
   }
 
-  // ── passthrough: the same stream once per eye, at the eye's lens centre ──
-  _splitPassthrough() {
-    const v = this.passthrough?.video
+  // ── the camera image: the same picture once per eye, at the eye's lens centre ──
+  /** What shows the camera image right now: the passthrough video, the SLAM canvas, or nothing. */
+  _cameraSource() {
+    const pt = this.passthrough
+    if (pt?.enabled && pt.video) return { kind: 'video', el: pt.video }
+    const slam = this.slam
+    if (slam?.active && slam.canvas) return { kind: 'canvas', el: slam.canvas }
+    return null
+  }
+
+  _checkSource() {
+    const now = this._cameraSource()?.el || null
+    if (now === (this._split?.el || null)) return
+    this._joinCamera()
+    this._splitCamera()
+  }
+
+  _splitCamera() {
     const d = this.doc
-    if (!v || !this.passthrough?.enabled || !d?.createElement || !v.parentNode) return
-    const container = v.parentNode
-    this._videoHome = { next: v.nextSibling, css: typeof v.style.cssText === 'string' ? v.style.cssText : null }
+    const src = this._cameraSource()
+    if (!src || !d?.createElement || !src.el.parentNode) return
+    const container = src.el.parentNode
+    const mkVideo = (cls) => {
+      const r = d.createElement('video')
+      r.className = cls
+      r.autoplay = true
+      r.muted = true
+      r.playsInline = true
+      r.setAttribute?.('playsinline', '')
+      return r
+    }
     const wrap = (side) => {
       const w = d.createElement('div')
       w.className = 'stereo-eye-video ' + side
       Object.assign(w.style, { position: 'absolute', top: '0', height: '100%', width: '50%', left: side === 'left' ? '0' : '50%',
-        overflow: 'hidden', background: '#000', zIndex: v.style.zIndex || '0' })
+        overflow: 'hidden', background: '#000', zIndex: src.el.style?.zIndex || '0' })
       return w
     }
-    const r = d.createElement('video')
-    r.className = 'stereo-right-eye'
-    r.autoplay = true
-    r.muted = true
-    r.playsInline = true
-    r.setAttribute?.('playsinline', '')
-    r.srcObject = v.srcObject
+    let left, stream
+    if (src.kind === 'video') {
+      left = src.el
+      stream = left.srcObject
+      this._videoHome = { next: left.nextSibling, css: typeof left.style.cssText === 'string' ? left.style.cssText : null }
+    } else {
+      stream = src.el.captureStream?.()
+      if (!stream) return
+      left = mkVideo('stereo-left-eye')
+      left.srcObject = stream
+    }
+    const right = mkVideo('stereo-right-eye')
+    right.srcObject = stream
     const wl = wrap('left'), wr = wrap('right')
-    container.insertBefore(wl, v.nextSibling)
+    container.insertBefore(wl, src.el.nextSibling)
     container.insertBefore(wr, wl.nextSibling || null)
-    wl.appendChild(v)
-    wr.appendChild(r)
+    wl.appendChild(left)
+    wr.appendChild(right)
     this._wrappers = [wl, wr]
-    this._rightEye = r
-    try { r.play?.()?.catch?.(() => {}) } catch {}
-    this._layoutPassthrough()
-    this._onLayout = () => this._layoutPassthrough()
-    v.addEventListener?.('loadedmetadata', this._onLayout)
+    this._split = { kind: src.kind, el: src.el, left, right, stream }
+    for (const v of [left, right]) { try { v.play?.()?.catch?.(() => {}) } catch {} }
+    this._layoutCamera()
+    this._onLayout = () => this._layoutCamera()
+    left.addEventListener?.('loadedmetadata', this._onLayout)
     globalThis.addEventListener?.('resize', this._onLayout)
   }
 
   /**
-   * Both copies at the flat view's cover size times eyeScale, each with the
-   * video's centre on its eye's lens centre: the same mapping the eye
+   * Both copies at the flat view's cover size times the factor, each with the
+   * picture's centre on its eye's lens centre: the same mapping the eye
    * projection uses, so a point of the picture sits where the eye expects it.
    */
-  _layoutPassthrough() {
-    const v = this.passthrough?.video, r = this._rightEye
+  _layoutCamera() {
+    const s0 = this._split
     const box = this._wrappers[0]?.parentNode
-    if (!v || !r || !box) return
+    if (!s0 || !box) return
+    const { left: v, right: r } = s0
     const vw = v.videoWidth || 0, vh = v.videoHeight || 0
     const cw = box.clientWidth || 0, ch = box.clientHeight || 0
     if (!vw || !vh || !cw || !ch) return
@@ -274,24 +315,28 @@ export class StereoView {
     place(r, 1 - this._lensCentre)
   }
 
-  _joinPassthrough() {
-    const v = this.passthrough?.video
+  _joinCamera() {
+    const s0 = this._split
     if (this._onLayout) {
-      v?.removeEventListener?.('loadedmetadata', this._onLayout)
+      s0?.left?.removeEventListener?.('loadedmetadata', this._onLayout)
       globalThis.removeEventListener?.('resize', this._onLayout)
       this._onLayout = null
     }
     const [wl] = this._wrappers
     const container = wl?.parentNode
-    if (v && container && this._videoHome) {
+    if (s0?.kind === 'video' && container && this._videoHome) {
+      const v = s0.left
       if (this._videoHome.css != null) v.style.cssText = this._videoHome.css
       else Object.assign(v.style, { position: 'absolute', top: '0', left: '0', width: '100%', height: '100%', objectFit: 'cover' })
       container.insertBefore(v, this._videoHome.next || null)
+    } else if (s0?.kind === 'canvas') {
+      try { s0.left.srcObject = null } catch {}
+      try { for (const t of s0.stream?.getTracks?.() || []) t.stop?.() } catch {}
     }
+    if (s0?.right) { try { s0.right.srcObject = null } catch {} }
     for (const w of this._wrappers) w.remove?.()
     this._wrappers = []
-    if (this._rightEye) { try { this._rightEye.srcObject = null } catch {} }
-    this._rightEye = null
+    this._split = null
     this._videoHome = null
   }
 

@@ -4453,7 +4453,10 @@ console.log('\n── Bedienung unterwegs')
     && /eyeScale = 'fill'/.test(sview) && /toRef\.call\(B\.Matrix, this\.eyeFov\(cam\), aspect/.test(sview)
     && /engine\.setHardwareScalingLevel\(1 \/ \(globalThis\.devicePixelRatio \|\| 1\)\)/.test(sview)
     && /if \(window\.ajnaStereo\?\.active\) return/.test(main)
-    && /clip: cr \? rel\(cr\) : box/.test(readFileSync(new URL('../client/core/ArucoTracking.js', import.meta.url), 'utf8'))
+    && /boxes\.push\(\{ \.\.\.rel\(r\), clip: rel\(cr\) \}\)/.test(readFileSync(new URL('../client/core/ArucoTracking.js', import.meta.url), 'utf8'))
+    // SLAM: der WebGL-Canvas der Engine lässt sich nicht zweimal zeigen — sein captureStream in zwei Videos; Quellwechsel im Split wird erkannt.
+    && /stream = src\.el\.captureStream\?\.\(\)/.test(sview) && /this\._watch = setInterval\(\(\) => this\._checkSource\(\), 500\)/.test(sview)
+    && /passthrough: arPassthrough, slam: worldTracker,/.test(main)
     && /\.stereo-reticle \{ position: fixed; inset: 0; z-index: 16500; pointer-events: none; \}/.test(html)
     && /stereo-exit-eye/.test(sview) && /\.stereo-exit-eye\.right \{ left: 50%; \}/.test(html)
     && /postDelayed\(\(\) -> hideBars\(w\), 500\)/.test(splug) && /protected void handleOnResume\(\)/.test(splug)
@@ -4941,7 +4944,7 @@ console.log('\n── ArUco-Marker im Client')
   const frames = src('../client/core/FrameSource.js')
   check('ArUco-Overlay und Antippen rechnen je sichtbarer Videokopie (zwei im Stereo-Split), nicht über die volle Breite',
     /const boxes = this\._viewBoxes\(l\.frame, viewW, viewH, c\)/.test(aruco) && aruco.split('this._viewBoxes(l.frame, viewW, viewH, c)').length === 3
-    && /querySelectorAll\('video'\)/.test(aruco) && /ctx\.clip\(\)/.test(aruco))
+    && /querySelectorAll\?\.\('\.stereo-eye-video'\)/.test(aruco) && /ctx\.clip\(\)/.test(aruco))
   check('die Einstellung kennt Aus, ArUco und Bild + ArUco',
     /value="aruco"/.test(shell) && /ArUco-Tags<\/option>/.test(shell) && /Bild-Marker \+ ArUco-Tags/.test(shell))
   check('der Wert geht als Zeichenkette an die AR-Ansicht',

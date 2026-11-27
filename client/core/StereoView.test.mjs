@@ -244,6 +244,52 @@ test('the split renders at native resolution and puts the engine\'s scaling back
   delete globalThis.devicePixelRatio
 })
 
+test('with SLAM the camera image is the engine canvas: its captureStream in two videos, the canvas stays; on exit the stream stops', async () => {
+  const doc = mkDoc(), cam = mkCamera()
+  const container = mkEl('section'); container.clientWidth = 900; container.clientHeight = 408
+  const canvas = mkEl('canvas'); canvas.style.zIndex = '0'
+  let stopped = 0
+  const stream = { id: 'cap', getTracks: () => [{ stop() { stopped++ } }] }
+  canvas.captureStream = () => stream
+  const appCanvas = mkEl('canvas')
+  container.appendChild(canvas); container.appendChild(appCanvas)
+  const slam = { active: true, canvas }
+  const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: { enabled: false, video: null }, slam, native: noNative })
+  await sv.enter()
+  const wraps = container.children.filter(c => /stereo-eye-video/.test(c.className))
+  assert.equal(wraps.length, 2)
+  assert.equal(container.children.indexOf(canvas), 0, 'the engine canvas stays where it was')
+  assert.deepEqual(wraps.map(w => w.children[0].srcObject), [stream, stream], 'both eyes show the captured stream')
+  assert.deepEqual(wraps.map(w => w.children[0].tag), ['video', 'video'])
+  // No metadata yet (videoWidth 0): nothing laid out, no throw; once known, the layout follows.
+  wraps[0].children[0].videoWidth = 2700; wraps[0].children[0].videoHeight = 1224
+  for (const fn of wraps[0].children[0].listeners.loadedmetadata) fn()
+  assert.equal(wraps[0].children[0].style.height, '408.0px', 'fill: the half\'s height')
+  assert.equal(wraps[0].children[0].style.width, '900.0px')
+  sv.exit()
+  assert.equal(stopped, 1, 'capture stopped')
+  assert.equal(container.children.filter(c => /stereo-eye-video/.test(c.className)).length, 0)
+  assert.equal(container.children.indexOf(canvas), 0)
+})
+
+test('the source check swaps the split when SLAM takes over from the passthrough', async () => {
+  const doc = mkDoc(), cam = mkCamera()
+  const pt = mkPassthrough()
+  const canvas = mkEl('canvas'); canvas.captureStream = () => ({ id: 'cap', getTracks: () => [] })
+  pt.container.insertBefore(canvas, pt.video)
+  const slam = { active: false, canvas }
+  const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt, slam, native: noNative })
+  await sv.enter()
+  assert.equal(sv._split.kind, 'video')
+  pt.enabled = false; slam.active = true
+  sv._checkSource()
+  assert.equal(sv._split.kind, 'canvas')
+  assert.equal(pt.video.parentNode, pt.container, 'the passthrough video went back')
+  sv._checkSource()
+  assert.equal(sv._split.kind, 'canvas', 'unchanged source: nothing re-split')
+  sv.exit()
+})
+
 test('passthrough off → no second video', async () => {
   const doc = mkDoc(), cam = mkCamera()
   const pt = mkPassthrough(false)
