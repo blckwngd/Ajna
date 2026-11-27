@@ -288,8 +288,11 @@ export class StereoHud {
       const v = this._views[i]
       if (!pos) { v.card.style.visibility = 'hidden'; v.stack.style.visibility = 'hidden'; continue }
       v.card.style.visibility = ''; v.stack.style.visibility = ''
-      v.card.style.left = pos[0].toFixed(2) + '%'; v.card.style.top = pos[1].toFixed(2) + '%'
-      v.stack.style.left = pos[2].toFixed(2) + '%'; v.stack.style.top = pos[3].toFixed(2) + '%'
+      // Kept inside the eye: a box centred near the half's edge was cut off.
+      const halfW = v.root.clientWidth || 0
+      const keepIn = (x, el) => { const w = halfW ? (el.offsetWidth || 0) / halfW * 50 : 0; return Math.min(Math.max(x, w + 1), 99 - w) }
+      v.card.style.left = keepIn(pos[0], v.card).toFixed(2) + '%'; v.card.style.top = pos[1].toFixed(2) + '%'
+      v.stack.style.left = keepIn(pos[2], v.stack).toFixed(2) + '%'; v.stack.style.top = pos[3].toFixed(2) + '%'
     }
   }
 
