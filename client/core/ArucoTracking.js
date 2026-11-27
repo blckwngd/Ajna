@@ -34,9 +34,10 @@ export class ArucoTracking {
    * @param {{worldTracker?:object, arPassthrough?:object, geo:object, appCanvas?:HTMLCanvasElement,
    *          getPlayerLocal:()=>({x:number,z:number}|null), getRecordName?:(id:string)=>string}} o
    */
-  constructor({ worldTracker, arPassthrough, geo, appCanvas, getPlayerLocal, getRecordName }) {
+  constructor({ worldTracker, arPassthrough, geo, appCanvas, getPlayerLocal, getRecordName, getCameraKey = null }) {
     this.tracker = worldTracker || null
     this.passthrough = arPassthrough || null
+    this.getCameraKey = getCameraKey   // () => track label of the running camera — its own calibration counts
     this.geo = geo
     this.appCanvas = appCanvas || null
     this.getPlayerLocal = getPlayerLocal || (() => null)
@@ -339,8 +340,16 @@ export class ArucoTracking {
     }
     const fi = intr ? focalFromIntrinsics(intr, frame.width, frame.height) : null
     if (fi) return { f: fi, source: 'engine' }
-    const { fn, calibrated } = focalNorm()
+    const { fn, calibrated } = focalNorm(undefined, this._cameraKey())
     return { f: focalFromNorm(fn, frame.width, frame.height), source: calibrated ? 'calibrated' : 'default' }
+  }
+
+  /** The camera whose calibration applies: the passthrough's track label. With
+   *  the engine running the picture is ITS canvas or pixel array (its own camera
+   *  choice, its own intrinsics) — no key, the last stored value is the fallback. */
+  _cameraKey() {
+    if (this.tracker?.active) return null
+    try { return this.getCameraKey?.() || null } catch { return null }
   }
 
   // Motion-adaptive smoothing: a change below the threshold is treated as
@@ -559,14 +568,15 @@ export class ArucoTracking {
   }
 
   stats() {
-    const { fn, calibrated } = focalNorm()
+    const camera = this._cameraKey()
+    const { fn, calibrated } = focalNorm(undefined, camera)
     const src = this._mode === 'pixels' && this.tracker?.pixels ? { kind: 'pixels', w: this.tracker.pixels.cols, h: this.tracker.pixels.rows } : this.frames.source()
     return { running: this.running, enabled: this.enabled, mode: this._mode, pixelRot: this.cfg.pixelRot, stride: this._mode === 'grab' ? this._stride : 1,
       maxHz: this.cfg.maxHz, grabMs: this._cost.grabMs, detMs: this._cost.detMs, roi: !!this._cost.roi, procPx: this._cost.procPx || 0,
       source: src ? `${src.kind} ${src.w}×${src.h}` : null, frame: this._last?.frame ? `${this._last.frame.width}×${this._last.frame.height}` : null,
       candidates: this._cands.size, anchoredObjects: this._anchored?.count ?? 0, nearestAnchoredM: this._anchored?.nearestM ?? null,
       nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this.cfg.radiusM,
-      fn, calibrated, fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
+      fn, calibrated, camera, fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
       unknown: (this._last?.unknown || []).map(u => u.key), rateHz: this._rate(),
       calibrating: !!this._calib, headingSign: this.cfg.headingSign, thetaOffsetDeg: this.cfg.thetaOffsetDeg,
       yaw: this._lastYaw || null, yawFixDeg: typeof this.getYawFix === 'function' ? this.getYawFix() : null,
@@ -598,7 +608,7 @@ export class ArucoTracking {
    *  length (f per long edge). Returns the final status or null. */
   finishCalibration(save) {
     const s = this.calibrationStatus()
-    if (save && s?.fn) saveFocalNorm(s.fn)
+    if (save && s?.fn) saveFocalNorm(s.fn, undefined, this._cameraKey())
     this._calib = null
     if (!this.enabled) this.stop()
     return s

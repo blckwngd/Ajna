@@ -25,9 +25,31 @@ const CAMERA_CONSTRAINTS = { video: { facingMode: { ideal: 'environment' }, widt
 // Browser irgendeine Rückkamera — auf dem Fairphone 5 war das die Ultraweitwinkel
 // (105° über die lange Kante), die einem 38-mm-Tag schon bei 0,7 m die Pixel nimmt.
 export const CAMERA_ID_KEY = 'ajna.ar.camera_id'
-export function cameraConstraints() {
+/**
+ * The back camera to use when nobody chose one: Android numbers its cameras and
+ * 0 is the primary back camera (Camera2 convention; measured on the Fairphone 5
+ * with `dumpsys media.camera`: "camera 0, facing back" is the 5.56 mm main lens,
+ * "camera 2, facing back" the 2.19 mm ultra-wide — and with `facingMode` alone
+ * Chrome took the ultra-wide). Labels exist only after a camera permission;
+ * without them, or without a numbered back camera, null → facingMode decides.
+ * @param {Array<{kind:string, deviceId:string, label?:string}>} devices
+ * @returns {{id:string, label:string, n:number}|null}
+ */
+export function pickDefaultCamera(devices) {
+  let best = null
+  for (const d of devices || []) {
+    if (d.kind !== 'videoinput' || !/back|rear|environment|rück/i.test(d.label || '')) continue
+    const m = /camera\s*(\d+)/i.exec(d.label)
+    if (!m) continue
+    const n = +m[1]
+    if (!best || n < best.n) best = { id: d.deviceId, label: d.label, n }
+  }
+  return best
+}
+export async function cameraConstraints() {
   let id = null
   try { id = localStorage.getItem(CAMERA_ID_KEY) || null } catch {}
+  if (!id) { try { id = pickDefaultCamera(await navigator.mediaDevices.enumerateDevices())?.id || null } catch {} }
   if (!id) return CAMERA_CONSTRAINTS
   return { video: { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }
 }
@@ -101,6 +123,9 @@ export class ArPassthrough {
     return v
   }
 
+  /** The running camera's key for a per-camera calibration (track label), or null. */
+  get cameraLabel() { try { return this._stream?.getVideoTracks?.()[0]?.label || null } catch { return null } }
+
   /** @param {boolean} on */
   async setEnabled(on) { return on ? this.enable() : this.disable() }
   async toggle() { return this.setEnabled(!this._enabled) }
@@ -109,7 +134,7 @@ export class ArPassthrough {
     if (this._enabled) return
     const video = this._ensureVideo()
     try {
-      this._stream = await navigator.mediaDevices.getUserMedia(cameraConstraints())
+      this._stream = await navigator.mediaDevices.getUserMedia(await cameraConstraints())
     } catch (err) {
       // Gewählte Kamera weg (anderes Gerät, Browserwechsel)? Dann die Vorgabe.
       try { this._stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS) }
@@ -169,7 +194,7 @@ export class ArPassthrough {
         try { this._stream?.getTracks().forEach(t => { try { t.stop() } catch {} }) } catch {}
         this._stream = null
         try {
-          this._stream = await navigator.mediaDevices.getUserMedia(cameraConstraints())
+          this._stream = await navigator.mediaDevices.getUserMedia(await cameraConstraints())
           this._video.srcObject = this._stream
         } catch (err) {
           console.warn('[ar] Kamera-Reaktivierung fehlgeschlagen:', err?.message || err)

@@ -5010,8 +5010,13 @@ console.log('\n── ArUco-Marker im Client')
   check('verankerte Objekte bekommen keine Boden-Säule unter dem Schild', /if \(gameObject\._anchor\) return null/.test(src('../client/engine/LabelLayer.js')))
   check('der Platzhalter eines verankerten Objekts ist der Tag in Originalgröße mit Rahmen, kein Würfel',
     /this\._anchor = anchorOf\(data\)/.test(go) && /drawTag\(tex\.getContext\(\), tag\.dict, tag\.id, 256\)/.test(go) && /tagOuterSize\(tag\.dict, tag\.sizeM\)/.test(go) && /CreateLines\(`\$\{phName\}_frame/.test(go))
-  check('Brennweite aus den Engine-Intrinsics, sonst aus der Blatt-Kalibrierung',
-    /focalFromIntrinsics\(intr/.test(aruco) && /focalNorm\(\)/.test(aruco))
+  check('Brennweite aus den Engine-Intrinsics, sonst aus der Blatt-Kalibrierung — je Kamera, die Vorgabe ist die Hauptkamera (camera 0), nicht die Weitwinkel',
+    /focalFromIntrinsics\(intr/.test(aruco) && /focalNorm\(undefined, this\._cameraKey\(\)\)/.test(aruco)
+    && /saveFocalNorm\(s\.fn, undefined, this\._cameraKey\(\)\)/.test(aruco) && /getCameraKey: \(\) => arPassthrough\.cameraLabel/.test(main)
+    && /_cameraKey\(\) \{\n    if \(this\.tracker\?\.active\) return null/.test(aruco)
+    && /export function pickDefaultCamera\(devices\)/.test(pass) && /getUserMedia\(await cameraConstraints\(\)\)/.test(pass)
+    && /export const FN_BY_CAMERA_KEY = 'ajna\.aruco\.fn_by_camera'/.test(src('../client/core/MarkerCalibration.js'))
+    && /focalNorm\(undefined, cameraKeyOf\(v\)\)/.test(src('../client/core/ArFovCalibration.js')))
   check('im Rückfall hält die Schrittweite das Zeitbudget, im Worker die Taktgrenze',
     /strideFor\(\(m\.grabMs \|\| 0\), this\.cfg\.budgetMs\)/.test(aruco) && /1000 \/ cfg\.maxHz/.test(worker))
   check('die Bild-Targets lesen die Verankerung über anchors.js',

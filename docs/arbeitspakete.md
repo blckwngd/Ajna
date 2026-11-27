@@ -215,7 +215,11 @@ Telemetrie überstimmt ihn; `move` greift am Server). Schritt 3 gebaut
 (20.11., am Gerät noch nicht abgenommen): Detektor immer an, unbekannte Tags
 grau, Antippen → Größe → neues Objekt / an vorgemerktes Objekt binden /
 Verankerung erweitern; Bibliothek `addAnchorTag`/`removeAnchorTag`/
-`setAnchorMode`; Editor-Liste „Verankerung (Marker)".
+`setAnchorMode`; Editor-Liste „Verankerung (Marker)". Kamera (27.11.): die
+bisherige Kalibrierung (f/Kante 0,34) war die Ultraweitwinkel — Chrome nahm
+sie bei `facingMode` allein; Vorgabe ist jetzt die Hauptkamera (Android-ID 0,
+f/Kante 0,68 laut Kameradienst), Kalibrierung je Kamera (`marker.md`, „Welche
+Kamera").
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
 Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,

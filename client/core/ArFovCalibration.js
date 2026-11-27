@@ -12,7 +12,7 @@
 // horizontal folgt aus dem Canvas-Aspekt. Da Video (cover) und Canvas beide den
 // Screen-Aspekt füllen, genügt es, das vertikale FOV anzugleichen.
 
-import { focalNorm } from './MarkerCalibration.js'
+import { focalNorm, cameraKeyOf } from './MarkerCalibration.js'
 
 const FACTOR_KEY  = 'ajna.ar.fov_factor'
 const SENSOR_HFOV = 67 * Math.PI / 180   // Annahme typische Handy-Rückkamera (horizontal); Faktor korrigiert Abweichung
@@ -52,7 +52,7 @@ export class ArFovCalibration {
     if (!v?.videoWidth || !v?.videoHeight || !cw || !ch) return null
     const videoAspect = v.videoWidth / v.videoHeight
     const screenAspect = cw / ch
-    const cal = focalNorm()
+    const cal = focalNorm(undefined, cameraKeyOf(v))
     let sensorVFov
     if (cal.calibrated) {
       // f/longEdge → Winkel über die lange Kante; im Hochformat IST das die Höhe,

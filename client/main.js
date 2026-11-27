@@ -2248,6 +2248,7 @@ async function init() {
     worldTracker, arPassthrough, geo, appCanvas: canvas,
     getPlayerLocal: () => player?.root?.position || null,
     getRecordName: (id) => ajnaManager.getObjectById?.(id)?.name || id,
+    getCameraKey: () => arPassthrough.cameraLabel,
   })
   arucoTracking.enabled = ARUCO_ENABLED
   window.arucoTracking = arucoTracking   // Konsole: arucoTracking.stats(), ajnaArucoCfg.budgetMs …

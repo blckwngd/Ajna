@@ -1497,11 +1497,11 @@ export class MobileShell {
         <label class="meta" style="display:flex;align-items:center;gap:10px">
           <span style="white-space:nowrap">Kamera</span>
           <select data-field="ar-camera" class="settings-input" style="width:auto;margin:0;padding:6px 10px;max-width:60%">
-            <option value="" ${arCameraId ? '' : 'selected'}>Automatisch (Rückkamera)</option>
+            <option value="" ${arCameraId ? '' : 'selected'}>Automatisch (Hauptkamera)</option>
           </select>
         </label>
         <div class="meta" style="margin-top:6px">
-          Welche Rückkamera die AR-Ansicht nutzt. Die Hauptkamera sieht Tags weiter als die Weitwinkel. Nach dem Wechsel neu kalibrieren.
+          Welche Rückkamera die AR-Ansicht nutzt. Die Hauptkamera sieht Tags weiter als die Weitwinkel. Die Kalibrierung gilt je Kamera.
         </div>
         <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:12px">
           <span style="white-space:nowrap">Tracking: SLAM</span>

@@ -19,23 +19,52 @@
 // exactly determined four-point homography throws).
 
 export const FN_KEY = 'ajna.aruco.fn'
+// The focal length belongs to ONE lens. Measured on the Fairphone 5 (camera
+// service, 27.11.2026): main camera f 5.56 mm on an 8.19 mm sensor → f/edge
+// 0.68, ultra-wide 2.19 mm on 5.73 mm → 0.38. A value for one lens makes every
+// distance of the other wrong by nearly 2×, so a calibration is stored per
+// camera, keyed by the track label ("camera 0, facing back" — it outlives a
+// cleared deviceId). `FN_KEY` keeps the last result for callers that do not
+// know their camera (the engine's own stream).
+export const FN_BY_CAMERA_KEY = 'ajna.aruco.fn_by_camera'
 // Typical phone main camera (~65° horizontal field of view): the fallback when
 // nobody calibrated yet. Distances then carry the same relative error as f.
 export const DEFAULT_FN = 0.78
 
-/** @returns {{fn:number, calibrated:boolean}} */
-export function focalNorm(storage = globalThis.localStorage) {
+const validFn = v => v > 0.2 && v < 5
+function fnByCamera(storage) {
+  try { const m = JSON.parse(storage?.getItem(FN_BY_CAMERA_KEY) || '{}'); return m && typeof m === 'object' ? m : {} } catch { return {} }
+}
+/** The key a camera is calibrated under: the label of the video's track. */
+export function cameraKeyOf(video) {
+  try { return video?.srcObject?.getVideoTracks?.()[0]?.label || null } catch { return null }
+}
+/**
+ * @param {string|null} [camera] with a camera key only that camera's own calibration counts
+ * @returns {{fn:number, calibrated:boolean, camera:string|null}}
+ */
+export function focalNorm(storage = globalThis.localStorage, camera = null) {
   try {
-    const v = parseFloat(storage?.getItem(FN_KEY))
-    if (v > 0.2 && v < 5) return { fn: v, calibrated: true }
+    const v = parseFloat(camera ? fnByCamera(storage)[camera] : storage?.getItem(FN_KEY))
+    if (validFn(v)) return { fn: v, calibrated: true, camera }
   } catch {}
-  return { fn: DEFAULT_FN, calibrated: false }
+  return { fn: DEFAULT_FN, calibrated: false, camera }
 }
-export function saveFocalNorm(fn, storage = globalThis.localStorage) {
-  try { storage?.setItem(FN_KEY, Number(fn).toFixed(4)); return true } catch { return false }
+export function saveFocalNorm(fn, storage = globalThis.localStorage, camera = null) {
+  try {
+    const v = Number(fn).toFixed(4)
+    storage?.setItem(FN_KEY, v)
+    if (camera) storage?.setItem(FN_BY_CAMERA_KEY, JSON.stringify({ ...fnByCamera(storage), [camera]: +v }))
+    return true
+  } catch { return false }
 }
-export function clearFocalNorm(storage = globalThis.localStorage) {
-  try { storage?.removeItem(FN_KEY) } catch {}
+export function clearFocalNorm(storage = globalThis.localStorage, camera = null) {
+  try {
+    storage?.removeItem(FN_KEY)
+    if (!camera) { storage?.removeItem(FN_BY_CAMERA_KEY); return }
+    const m = fnByCamera(storage); delete m[camera]
+    Object.keys(m).length ? storage?.setItem(FN_BY_CAMERA_KEY, JSON.stringify(m)) : storage?.removeItem(FN_BY_CAMERA_KEY)
+  } catch {}
 }
 
 // Hartley normalisation: centre and scale so the mean distance is √2.

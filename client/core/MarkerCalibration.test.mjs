@@ -3,7 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { homography, rmsError, Estimator, calibrateFrame, focalNorm, saveFocalNorm, clearFocalNorm, DEFAULT_FN } from './MarkerCalibration.js'
+import { homography, rmsError, Estimator, calibrateFrame, focalNorm, saveFocalNorm, clearFocalNorm, cameraKeyOf, DEFAULT_FN } from './MarkerCalibration.js'
 import { sheetLayout, parseIds } from './MarkerSheet.js'
 
 const sheet = sheetLayout({ ids: parseIds('0-11', 250), mm: 30 })
@@ -98,11 +98,34 @@ test('homography needs four points and maps them back within noise', () => {
 test('stored focal length: fallback, save, range check', () => {
   const store = new Map()
   const storage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }
-  assert.deepEqual(focalNorm(storage), { fn: DEFAULT_FN, calibrated: false })
+  assert.deepEqual(focalNorm(storage), { fn: DEFAULT_FN, calibrated: false, camera: null })
   assert.ok(saveFocalNorm(0.7741, storage))
-  assert.deepEqual(focalNorm(storage), { fn: 0.7741, calibrated: true })
+  assert.deepEqual(focalNorm(storage), { fn: 0.7741, calibrated: true, camera: null })
   storage.setItem('ajna.aruco.fn', '42')   // nonsense survives a reload as "not calibrated"
   assert.equal(focalNorm(storage).calibrated, false)
   clearFocalNorm(storage)
   assert.equal(store.size, 0)
+})
+
+test("the focal length is kept per camera: the ultra-wide's value never serves the main camera", () => {
+  const store = new Map()
+  const storage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }
+  const MAIN = 'camera 0, facing back', WIDE = 'camera 2, facing back'
+  saveFocalNorm(0.3427, storage, WIDE)
+  assert.deepEqual(focalNorm(storage, WIDE), { fn: 0.3427, calibrated: true, camera: WIDE })
+  assert.deepEqual(focalNorm(storage, MAIN), { fn: DEFAULT_FN, calibrated: false, camera: MAIN }, 'another lens: not calibrated')
+  assert.deepEqual(focalNorm(storage), { fn: 0.3427, calibrated: true, camera: null }, 'camera unknown: the last result')
+  saveFocalNorm(0.68, storage, MAIN)
+  assert.equal(focalNorm(storage, WIDE).fn, 0.3427, 'the other camera keeps its own')
+  assert.equal(focalNorm(storage, MAIN).fn, 0.68)
+  assert.equal(focalNorm(storage).fn, 0.68)
+  clearFocalNorm(storage, MAIN)
+  assert.equal(focalNorm(storage, MAIN).calibrated, false)
+  assert.equal(focalNorm(storage, WIDE).fn, 0.3427)
+  clearFocalNorm(storage)
+  assert.equal(store.size, 0)
+  // the key is the track label
+  assert.equal(cameraKeyOf({ srcObject: { getVideoTracks: () => [{ label: MAIN }] } }), MAIN)
+  assert.equal(cameraKeyOf({ srcObject: null }), null)
+  assert.equal(cameraKeyOf(null), null)
 })

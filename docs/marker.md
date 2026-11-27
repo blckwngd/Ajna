@@ -516,6 +516,39 @@ im `AjnaManager`. Beim Entfernen des letzten Tags verschwinden `anchor` und
    `mobileAnchorWriter.telemetryFresh(id)` = true, `deferred` zählt, zehn
    Sekunden keine Schreibvorgänge, danach wieder.
 
+## Welche Kamera (27.11.2026)
+
+Die Brennweite 0,34–0,38 je lange Kante (105–112° Sichtfeld), die bisher am
+Fairphone 5 kalibriert wurde, gehört zur **Ultraweitwinkel**, nicht zur
+Hauptkamera. Nachgemessen am Kameradienst des Telefons
+(`adb shell dumpsys media.camera`, `availableFocalLengths` und
+`sensor.info.physicalSize`):
+
+| Android-ID | Chrome-Label | Linse | f | Sensorbreite | f/Kante |
+|---|---|---|---|---|---|
+| 0 | `camera 0, facing back` | Haupt | 5,56 mm | 8,19 mm | **0,68** (73°) |
+| 2 | `camera 2, facing back` | Ultraweit | 2,19 mm | 5,73 mm | **0,38** (105°) |
+| 1 | `camera 1, facing front` | Front | 3,23 mm | 5,23 mm | 0,62 |
+
+Mit `facingMode: environment` allein nahm Chrome die Ultraweitwinkel — darum
+die kurze Reichweite (0,7 m für 38 mm bei 1280 px) und das weite Sichtfeld der
+virtuellen Kamera. Zwei Folgen im Code:
+
+* **Vorgabe ist die Hauptkamera.** Ohne Wahl in den Einstellungen nimmt
+  `ArPassthrough` die am niedrigsten nummerierte Rückkamera (`pickDefaultCamera`:
+  Android-Konvention, ID 0 = primäre Rückkamera; Labels gibt es erst nach der
+  Kamerafreigabe, davor entscheidet weiter `facingMode`). Am Gerät geprüft:
+  „camera 0, facing back", 1920×1080.
+* **Kalibrierung je Kamera.** `ajna.aruco.fn_by_camera` hält f/Kante je
+  Track-Label (es überlebt eine gelöschte deviceId); `ajna.aruco.fn` bleibt der
+  letzte Wert für Aufrufer ohne Kamera. Detektor, Kalibrier-Panel und
+  `ArFovCalibration` fragen mit dem Label der laufenden Kamera. Läuft die
+  Engine, ist das Bild ihr Canvas (eigene Kamerawahl, eigene Intrinsics) —
+  dann kein Schlüssel. **Die Hauptkamera ist damit noch unkalibriert**
+  (Vorgabe 0,78, Hardware sagt 0,68): einmal das Blatt schräg abfilmen.
+
+Nicht geregelt: welche Linse die 8th-Wall-Engine für SLAM wählt.
+
 ## Offen
 
 * **Bild-Marker hochladen** im Editor; heute nur als URL im State-JSON.
