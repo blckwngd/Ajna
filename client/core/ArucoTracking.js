@@ -505,7 +505,8 @@ export class ArucoTracking {
     const viewW = c?.clientWidth || window.innerWidth, viewH = c?.clientHeight || window.innerHeight
     const boxes = this._viewBoxes(l.frame, viewW, viewH, c)
     const inside = (corners) => boxes.some(b => {
-      if (x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) return false
+      const c = b.clip
+      if (x < c.x || x > c.x + c.w || y < c.y || y > c.y + c.h) return false
       const P = corners.map(p => { const s = this.frames.toScreen(l.frame, p.x, p.y, b.w, b.h); return { x: b.x + s.x, y: b.y + s.y } })
       // point in convex quad with margin: inside if left of every edge (either winding) — test both
       let pos = 0, neg = 0
@@ -612,15 +613,25 @@ export class ArucoTracking {
    * from the engine canvas is the view itself.
    */
   _viewBoxes(frame, viewW, viewH, ref) {
-    const whole = [{ x: 0, y: 0, w: viewW, h: viewH }]
+    const all = { x: 0, y: 0, w: viewW, h: viewH }
+    const whole = [{ ...all, clip: all }]
     const v = this.passthrough?.video
-    if (frame?.kind !== 'video' || !v?.parentNode?.querySelectorAll) return whole
+    if (frame?.kind !== 'video' || !v?.parentNode) return whole
+    // In the split each copy sits in a clipping box (.stereo-eye-video) and
+    // reaches beyond it: the mapping is the video's, the clip the box's.
+    const wrapOf = (el) => el.parentNode?.classList?.contains?.('stereo-eye-video') ? el.parentNode : null
+    const container = wrapOf(v)?.parentNode || v.parentNode
+    if (!container?.querySelectorAll) return whole
     const base = ref?.getBoundingClientRect?.() || { left: 0, top: 0 }
+    const rel = (r) => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height })
     const boxes = []
-    for (const el of v.parentNode.querySelectorAll('video')) {
+    for (const el of container.querySelectorAll('video')) {
       if (el !== v && !el.classList?.contains('stereo-right-eye')) continue
       const r = el.getBoundingClientRect?.()
-      if (r && r.width > 0 && r.height > 0) boxes.push({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height })
+      if (!r || !(r.width > 0) || !(r.height > 0)) continue
+      const cr = wrapOf(el)?.getBoundingClientRect?.()
+      const box = rel(r)
+      boxes.push({ ...box, clip: cr ? rel(cr) : box })
     }
     return boxes.length ? boxes : whole
   }
@@ -665,7 +676,7 @@ export class ArucoTracking {
       for (const b of boxes) {
         const P = corners.map(p => { const s = this.frames.toScreen(l.frame, p.x, p.y, b.w, b.h); return { x: (b.x + s.x) * dpr, y: (b.y + s.y) * dpr } })
         ctx.save()
-        ctx.beginPath(); ctx.rect(b.x * dpr, b.y * dpr, b.w * dpr, b.h * dpr); ctx.clip()   // the crop stays in its eye
+        ctx.beginPath(); ctx.rect(b.clip.x * dpr, b.clip.y * dpr, b.clip.w * dpr, b.clip.h * dpr); ctx.clip()   // the copy stays in its eye
         ctx.strokeStyle = color; ctx.beginPath()
         P.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))
         ctx.closePath(); ctx.stroke()

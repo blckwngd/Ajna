@@ -23,6 +23,15 @@
 // by 180° (looking down moved the world down; measured 26.11.2026). The rig
 // cameras get a right-handed projection here, nothing else changes.
 //
+// One picture, two eyes: the camera image is flat, so it is shown once per
+// eye at the same place RELATIVE TO THAT EYE'S LENS CENTRE — the point Babylon's
+// VR rig shifts every eye's projection to (lensCenterOffset). Centred in its
+// half instead, the two copies lay 7.6 % of the screen apart and never fused
+// (Daydream, 27.11.2026). The eye projections use the flat view's camera fov
+// (ArFovCalibration matched it to the video) instead of the rig's ~125° VR
+// metrics, both zoomed out by `eyeScale` so the whole camera width fits a
+// half; video copy and eye share one mapping, as in the flat view.
+//
 // Parent: the player camera hangs under the player node (GPS/marker position).
 // Babylon's VR rig copies only the camera's LOCAL position and rotation into
 // the eye cameras and leaves them without a parent — the eyes stood at the
@@ -61,14 +70,14 @@ export class StereoView {
   /**
    * @param {{B: object, getCamera: () => object|null, passthrough?: {video: HTMLVideoElement|null, enabled: boolean}|null,
    *          hud?: {activate: () => void, deactivate: () => void}|null, native?: () => Promise<{enter: () => Promise<void>, exit: () => Promise<void>}|null>,
-   *          onEnter?: () => void, onExit?: () => void, doc?: Document, hostClass?: string}} o
+   *          onEnter?: () => void, onExit?: () => void, doc?: Document, hostClass?: string, eyeScale?: number}} o
    *   getCamera   the camera to split (the player camera; null → nothing happens)
    *   passthrough ArPassthrough (its <video> is doubled while the split is on)
    *   hud         StereoHud (reticle, title card, gaze-chosen actions); may be set later
    *   native      resolves the Stereo plugin in the app, null elsewhere
    */
   constructor({ B, getCamera, passthrough = null, hud = null, native = defaultNative, onEnter = null, onExit = null,
-                doc = globalThis.document, hostClass = 'stereo-on' }) {
+                doc = globalThis.document, hostClass = 'stereo-on', eyeScale = 0.5 }) {
     this.B = B
     this.getCamera = getCamera
     this.passthrough = passthrough
@@ -83,6 +92,11 @@ export class StereoView {
     this._hintTimer = null
     this._rightEye = null
     this._nativeOn = null
+    this._eyeScale = eyeScale    // flat-view pixels per eye pixel: 0.5 → the camera's full width fits one half
+    this._lensCentre = 0.576     // lens centre as a fraction of a half; set from the metrics on enter
+    this._wrappers = []          // the two clipping boxes around the video copies
+    this._videoHome = null       // {next, css} to put the video back
+    this._onLayout = null
     this._lockedOrientation = false
     this._fullscreen = false
     this._parentObserver = null
@@ -103,8 +117,9 @@ export class StereoView {
     // the DOM HUD are flat, and a barrel-warped scene can never lie on them
     // (27.11.2026). Cheap lenses then show a little pincushion — alignment wins.
     metrics.compensateDistortion = false
+    this._lensCentre = 0.5 + (Number(metrics.lensCenterOffset) || 0.152) / 2
     cam.setCameraRigMode(B.Camera.RIG_MODE_VR, { vrCameraMetrics: metrics })
-    this._fixHandedness(cam)
+    this._eyeProjection(cam)
     this._followParent(cam)
     this._cam = cam
     this._splitPassthrough()
@@ -136,16 +151,24 @@ export class StereoView {
     return this.enter()
   }
 
-  // ── right-handed scene → right-handed eye projections ────────────────────
-  _fixHandedness(cam) {
-    const scene = cam.getScene?.()
-    if (!scene?.useRightHandedSystem) return
+  /** The vertical fov of one eye: the player camera's (matched to the video), zoomed out by eyeScale. */
+  eyeFov(cam) { return 2 * Math.atan(Math.tan((cam.fov || 0.8) / 2) / this._eyeScale) }
+
+  // ── eye projections: the scene's handedness, the flat view's fov, the half's aspect ──
+  // Babylon's VR rig projects every eye LEFT-handed with its own metrics' fov
+  // and a fixed 0.8 aspect; here: the scene's handedness (right-handed scene →
+  // the picture was turned by 180°), the camera's fov and the real half, then
+  // the rig's lens-centre shift (vrHMatrix) as before.
+  _eyeProjection(cam) {
+    const rh = !!cam.getScene?.()?.useRightHandedSystem
     const B = this.B
+    const toRef = rh ? B.Matrix.PerspectiveFovRHToRef : B.Matrix.PerspectiveFovLHToRef
     for (const rc of cam._rigCameras || []) {
       rc.getProjectionMatrix = () => {
         const p = rc._cameraRigParams
-        B.Matrix.PerspectiveFovRHToRef(p.vrMetrics.aspectRatioFov, p.vrMetrics.aspectRatio, rc.minZ,
-          rc.ignoreCameraMaxZ ? 0 : rc.maxZ, p.vrWorkMatrix, true, rc.getEngine().isNDCHalfZRange)
+        const engine = rc.getEngine()
+        const aspect = (engine.getRenderWidth?.() / 2) / engine.getRenderHeight?.() || p.vrMetrics.aspectRatio
+        toRef.call(B.Matrix, this.eyeFov(cam), aspect, rc.minZ, rc.ignoreCameraMaxZ ? 0 : rc.maxZ, p.vrWorkMatrix, true, engine.isNDCHalfZRange)
         p.vrWorkMatrix.multiplyToRef(p.vrHMatrix, rc._projectionMatrix)
         return rc._projectionMatrix
       }
@@ -161,32 +184,82 @@ export class StereoView {
     this._parentObserver = cam.onAfterCheckInputsObservable?.add?.(sync) || null
   }
 
-  // ── passthrough: the same stream in both halves ──────────────────────────
+  // ── passthrough: the same stream once per eye, at the eye's lens centre ──
   _splitPassthrough() {
     const v = this.passthrough?.video
-    if (!v || !this.passthrough?.enabled || !this.doc?.createElement) return
-    v.style.width = '50%'
-    const r = this.doc.createElement('video')
+    const d = this.doc
+    if (!v || !this.passthrough?.enabled || !d?.createElement || !v.parentNode) return
+    const container = v.parentNode
+    this._videoHome = { next: v.nextSibling, css: typeof v.style.cssText === 'string' ? v.style.cssText : null }
+    const wrap = (side) => {
+      const w = d.createElement('div')
+      w.className = 'stereo-eye-video ' + side
+      Object.assign(w.style, { position: 'absolute', top: '0', height: '100%', width: '50%', left: side === 'left' ? '0' : '50%',
+        overflow: 'hidden', background: '#000', zIndex: v.style.zIndex || '0' })
+      return w
+    }
+    const r = d.createElement('video')
     r.className = 'stereo-right-eye'
     r.autoplay = true
     r.muted = true
     r.playsInline = true
     r.setAttribute?.('playsinline', '')
     r.srcObject = v.srcObject
-    Object.assign(r.style, {
-      position: 'absolute', top: '0', left: '50%', width: '50%', height: '100%',
-      objectFit: 'cover', background: '#000', display: 'block', zIndex: v.style.zIndex || '0'
-    })
-    v.parentNode?.insertBefore?.(r, v.nextSibling)
-    try { r.play?.()?.catch?.(() => {}) } catch {}
+    const wl = wrap('left'), wr = wrap('right')
+    container.insertBefore(wl, v.nextSibling)
+    container.insertBefore(wr, wl.nextSibling || null)
+    wl.appendChild(v)
+    wr.appendChild(r)
+    this._wrappers = [wl, wr]
     this._rightEye = r
+    try { r.play?.()?.catch?.(() => {}) } catch {}
+    this._layoutPassthrough()
+    this._onLayout = () => this._layoutPassthrough()
+    v.addEventListener?.('loadedmetadata', this._onLayout)
+    globalThis.addEventListener?.('resize', this._onLayout)
+  }
+
+  /**
+   * Both copies at the flat view's cover size times eyeScale, each with the
+   * video's centre on its eye's lens centre: the same mapping the eye
+   * projection uses, so a point of the picture sits where the eye expects it.
+   */
+  _layoutPassthrough() {
+    const v = this.passthrough?.video, r = this._rightEye
+    const box = this._wrappers[0]?.parentNode
+    if (!v || !r || !box) return
+    const vw = v.videoWidth || 0, vh = v.videoHeight || 0
+    const cw = box.clientWidth || 0, ch = box.clientHeight || 0
+    if (!vw || !vh || !cw || !ch) return
+    const s = Math.max(cw / vw, ch / vh) * this._eyeScale
+    const W = vw * s, H = vh * s, half = cw / 2, top = (ch - H) / 2
+    const place = (el, centre) => Object.assign(el.style, {
+      position: 'absolute', width: W.toFixed(1) + 'px', height: H.toFixed(1) + 'px',
+      left: (centre * half - W / 2).toFixed(1) + 'px', top: top.toFixed(1) + 'px', objectFit: 'fill', display: 'block', background: '#000'
+    })
+    place(v, this._lensCentre)
+    place(r, 1 - this._lensCentre)
   }
 
   _joinPassthrough() {
     const v = this.passthrough?.video
-    if (v) v.style.width = '100%'
-    this._rightEye?.remove?.()
+    if (this._onLayout) {
+      v?.removeEventListener?.('loadedmetadata', this._onLayout)
+      globalThis.removeEventListener?.('resize', this._onLayout)
+      this._onLayout = null
+    }
+    const [wl] = this._wrappers
+    const container = wl?.parentNode
+    if (v && container && this._videoHome) {
+      if (this._videoHome.css != null) v.style.cssText = this._videoHome.css
+      else Object.assign(v.style, { position: 'absolute', top: '0', left: '0', width: '100%', height: '100%', objectFit: 'cover' })
+      container.insertBefore(v, this._videoHome.next || null)
+    }
+    for (const w of this._wrappers) w.remove?.()
+    this._wrappers = []
+    if (this._rightEye) { try { this._rightEye.srcObject = null } catch {} }
     this._rightEye = null
+    this._videoHome = null
   }
 
   // ── the tap that ends it ─────────────────────────────────────────────────

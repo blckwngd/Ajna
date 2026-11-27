@@ -13,16 +13,19 @@ const B = {
   Camera: { RIG_MODE_NONE: 0, RIG_MODE_VR: 20 },
   VRCameraMetrics: { GetDefault: () => ({ compensateDistortion: false, interpupillaryDistance: 0.064 }) },
   _SetVrRigMode: (cam, p) => calls.push(['vr', cam.name, p.vrCameraMetrics]),
-  Matrix: { PerspectiveFovRHToRef: (fov, aspect, near, far, out) => calls.push(['rh', fov, aspect, near, far, out]) },
+  Matrix: {
+    PerspectiveFovRHToRef: (fov, aspect, near, far, out) => calls.push(['rh', +fov.toFixed(4), +aspect.toFixed(4), near, far, out]),
+    PerspectiveFovLHToRef: (fov, aspect, near, far, out) => calls.push(['lh', +fov.toFixed(4), +aspect.toFixed(4), near, far, out]),
+  },
 }
 const mkRig = (name) => ({
   name, parent: null, minZ: 0.1, maxZ: 100, ignoreCameraMaxZ: false, _projectionMatrix: 'P-' + name,
   _cameraRigParams: { vrMetrics: { aspectRatioFov: 1.1, aspectRatio: 0.8 }, vrWorkMatrix: { multiplyToRef: (h, out) => calls.push(['mul', h, out]) }, vrHMatrix: 'H-' + name },
-  getEngine: () => ({ isNDCHalfZRange: false }),
+  getEngine: () => ({ isNDCHalfZRange: false, getRenderWidth: () => 900, getRenderHeight: () => 408 }),
 })
 const mkObservable = () => { const fns = new Set(); return { add(fn) { fns.add(fn); return fn }, remove(fn) { fns.delete(fn) }, fire() { for (const f of fns) f() }, get size() { return fns.size } } }
 const mkCamera = (rightHanded = true) => ({
-  name: 'player', cameraRigMode: 0, _setRigMode: null, _rigCameras: [], parent: { name: 'go_player' },
+  name: 'player', fov: 1.0, cameraRigMode: 0, _setRigMode: null, _rigCameras: [], parent: { name: 'go_player' },
   onAfterCheckInputsObservable: mkObservable(),
   getScene: () => ({ useRightHandedSystem: rightHanded }),
   setCameraRigMode(mode, p) {
@@ -38,8 +41,10 @@ const mkEl = (tag) => {
     classList: { add: (c) => el.classes.add(c), remove: (c) => el.classes.delete(c), contains: (c) => el.classes.has(c) },
     setAttribute(k, v) { el.attrs[k] = v },
     addEventListener(t, fn) { (el.listeners[t] ||= []).push(fn) },
-    appendChild(c) { c.parentNode = el; el.children.push(c); return c },
-    insertBefore(c, ref) { c.parentNode = el; const i = ref ? el.children.indexOf(ref) : -1; i < 0 ? el.children.push(c) : el.children.splice(i, 0, c); return c },
+    appendChild(c) { c.remove(); c.parentNode = el; el.children.push(c); return c },
+    insertBefore(c, ref) { c.remove(); c.parentNode = el; const i = ref ? el.children.indexOf(ref) : -1; i < 0 ? el.children.push(c) : el.children.splice(i, 0, c); return c },
+    get nextSibling() { const k = el.parentNode?.children || []; return k[k.indexOf(el) + 1] || null },
+    removeEventListener(t, fn) { el.listeners[t] = (el.listeners[t] || []).filter(f => f !== fn) },
     remove() { if (el.parentNode) { const k = el.parentNode.children; k.splice(k.indexOf(el), 1); el.parentNode = null } },
     click() { for (const fn of el.listeners.click || []) fn() },
   }
@@ -52,11 +57,11 @@ const mkDoc = () => {
   return doc
 }
 const mkPassthrough = (enabled = true) => {
-  const container = mkEl('section')
-  const video = mkEl('video'); video.style.width = '100%'; video.style.zIndex = '0'; video.srcObject = 'the-stream'
+  const container = mkEl('section'); container.clientWidth = 900; container.clientHeight = 408
+  const video = mkEl('video'); video.style.cssText = 'position: absolute; width: 100%; height: 100%; object-fit: cover;'
+  video.style.zIndex = '0'; video.srcObject = 'the-stream'; video.videoWidth = 1920; video.videoHeight = 1080
   const canvas = mkEl('canvas')
   container.appendChild(video); container.appendChild(canvas)
-  video.nextSibling = canvas
   return { enabled, video, container, canvas }
 }
 const noNative = async () => null
@@ -90,7 +95,7 @@ test('the split puts the VR rig with lens correction on the player camera and ta
   assert.equal(exited, 1, 'exit without split does nothing')
 })
 
-test('a right-handed scene gets right-handed eye projections; a left-handed one keeps Babylon\'s', async () => {
+test('eye projections: the scene\'s handedness, the camera\'s fov zoomed out by eyeScale, the half\'s aspect, then the lens shift', async () => {
   calls.length = 0
   const cam = mkCamera(true)
   const sv = new StereoView({ B, getCamera: () => cam, doc: mkDoc(), native: noNative })
@@ -101,14 +106,18 @@ test('a right-handed scene gets right-handed eye projections; a left-handed one 
   assert.equal(R.getProjectionMatrix(), 'P-R')
   const rh = calls.filter(c => c[0] === 'rh')
   assert.equal(rh.length, 2)
-  assert.deepEqual(rh[0].slice(1, 5), [1.1, 0.8, 0.1, 100])
+  // fov 1.0 at eyeScale 0.5: tan(0.5)/0.5 → 2·atan(1.0926) = 1.6592; aspect (900/2)/408
+  assert.deepEqual(rh[0].slice(1, 5), [1.6592, 1.1029, 0.1, 100])
+  assert.equal(+sv.eyeFov(cam).toFixed(4), 1.6592)
   assert.deepEqual(calls.filter(c => c[0] === 'mul').map(c => c[1]), ['H-L', 'H-R'])
   sv.exit()
 
+  calls.length = 0
   const lh = mkCamera(false)
   const sv2 = new StereoView({ B, getCamera: () => lh, doc: mkDoc(), native: noNative })
   await sv2.enter()
-  assert.equal(lh._rigCameras[0].getProjectionMatrix, undefined, 'left-handed: untouched')
+  lh._rigCameras[0].getProjectionMatrix()
+  assert.equal(calls.filter(c => c[0] === 'lh').length, 1, 'left-handed scene: left-handed projection')
   sv2.exit()
 })
 
@@ -184,20 +193,29 @@ test('without a camera nothing happens', async () => {
   assert.equal(doc.body.children.length, 0)
 })
 
-test('the passthrough is doubled: left half stays, a right eye shows the same stream, both gone on exit', async () => {
+test('the passthrough is shown once per eye, each copy centred on its lens centre at the flat view\'s size × eyeScale; put back on exit', async () => {
   const doc = mkDoc(), cam = mkCamera()
   const pt = mkPassthrough()
   const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt, native: noNative })
   await sv.enter()
-  assert.equal(pt.video.style.width, '50%')
-  const right = pt.container.children.find(c => c.tag === 'video' && c !== pt.video)
-  assert.ok(right, 'right eye video exists')
-  assert.equal(right.srcObject, 'the-stream')
-  assert.equal(right.style.left, '50%'); assert.equal(right.style.width, '50%')
-  assert.equal(pt.container.children.indexOf(right), 1, 'right eye sits between video and canvas')
+  const wraps = pt.container.children.filter(c => /stereo-eye-video/.test(c.className))
+  assert.equal(wraps.length, 2, 'one clipping box per eye')
+  assert.deepEqual(wraps.map(w => w.style.left), ['0', '50%'])
+  assert.equal(pt.container.children.indexOf(wraps[1]), pt.container.children.indexOf(pt.canvas) - 1, 'the boxes sit before the canvas')
+  assert.equal(wraps[0].children[0], pt.video, 'the video moved into the left box')
+  const right = wraps[1].children[0]
+  assert.equal(right.tag, 'video'); assert.equal(right.srcObject, 'the-stream')
+  // 1920×1080 in 900×408: cover scale 0.46875, × 0.5 → 450 × 253.1; lens centre 0.576 of the 450 px half
+  assert.equal(pt.video.style.width, '450.0px'); assert.equal(pt.video.style.height, '253.1px')
+  assert.equal(pt.video.style.left, '34.2px', 'left eye: centre at 0.576 × 450 = 259.2 → left edge 34.2')
+  assert.equal(right.style.left, '-34.2px', 'right eye: centre at 0.424 × 450')
+  assert.equal(pt.video.style.top, '77.4px'); assert.equal(pt.video.style.objectFit, 'fill')
   sv.exit()
-  assert.equal(pt.video.style.width, '100%')
-  assert.ok(!pt.container.children.includes(right))
+  assert.equal(pt.video.parentNode, pt.container, 'video back in its container')
+  assert.equal(pt.container.children.indexOf(pt.video), pt.container.children.indexOf(pt.canvas) - 1, 'before the canvas again')
+  assert.equal(pt.video.style.cssText, 'position: absolute; width: 100%; height: 100%; object-fit: cover;')
+  assert.equal(pt.container.children.filter(c => /stereo-eye-video/.test(c.className)).length, 0)
+  assert.equal(right.srcObject, null)
 })
 
 test('passthrough off → no second video', async () => {
@@ -205,7 +223,7 @@ test('passthrough off → no second video', async () => {
   const pt = mkPassthrough(false)
   const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt, native: noNative })
   await sv.enter()
-  assert.equal(pt.video.style.width, '100%')
+  assert.equal(pt.video.parentNode, pt.container)
   assert.equal(pt.container.children.length, 2)
   sv.exit()
 })

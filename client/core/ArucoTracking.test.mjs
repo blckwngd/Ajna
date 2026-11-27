@@ -9,12 +9,16 @@ globalThis.window ||= { innerWidth: 900, innerHeight: 408, devicePixelRatio: 1 }
 globalThis.localStorage ||= { getItem: () => null, setItem() {} }
 const { ArucoTracking } = await import('./ArucoTracking.js')
 
-const rect = (left, top, width, height) => ({ left, top, width, height })
-const mkVideo = (r, cls = '') => ({ classList: { contains: (c) => cls.split(' ').includes(c) }, getBoundingClientRect: () => r, parentNode: null })
-const mkPassthrough = (...rects) => {
-  const vids = rects.map((r, i) => mkVideo(r, i ? 'stereo-right-eye' : ''))
-  const parent = { querySelectorAll: () => vids }
-  for (const v of vids) v.parentNode = parent
+const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height })
+const mkEl = (r, cls = '') => ({ classList: { contains: (c) => cls.split(' ').includes(c) }, getBoundingClientRect: () => r, parentNode: null })
+/** eyes: [{video: rect, box?: rect}] — with `box` the video sits in a clipping box (the stereo split). */
+const mkPassthrough = (...eyes) => {
+  const container = { querySelectorAll: () => vids }
+  const vids = eyes.map((e, i) => {
+    const v = mkEl(e.video, i ? 'stereo-right-eye' : '')
+    if (e.box) { const w = mkEl(e.box, 'stereo-eye-video'); w.parentNode = container; v.parentNode = w } else v.parentNode = container
+    return v
+  })
   return { enabled: true, video: vids[0] }
 }
 // A real detection from the phone (26.11.2026): 640×360 frame of a 1920×1080 stream.
@@ -28,25 +32,29 @@ const mk = (passthrough) => {
 }
 
 test('flat view: one box, the tag is hit where the cover crop puts it', () => {
-  const t = mk(mkPassthrough(rect(0, 0, 900, 408)))
-  assert.deepEqual(t._viewBoxes(frame, 900, 408, null), [{ x: 0, y: 0, w: 900, h: 408 }])
+  const t = mk(mkPassthrough({ video: rect(0, 0, 900, 408) }))
+  assert.deepEqual(t._viewBoxes(frame, 900, 408, null), [{ x: 0, y: 0, w: 900, h: 408, clip: { x: 0, y: 0, w: 900, h: 408 } }])
   // cover: scale 0.46875, crop 49 px top → centre (265,205) of the frame lands at (373, 239)
   assert.equal(t.tapTest(373, 239)?.kind, 'known')
   assert.equal(t.tapTest(163, 232), null)
 })
 
-test('stereo split: one box per eye, the tag is hit in each half and no longer at the full-width spot', () => {
-  const t = mk(mkPassthrough(rect(0, 0, 450, 408), rect(450, 0, 450, 408)))
-  assert.deepEqual(t._viewBoxes(frame, 900, 408, null), [{ x: 0, y: 0, w: 450, h: 408 }, { x: 450, y: 0, w: 450, h: 408 }])
-  // cover per half: scale 0.3778, crop 138 px left → centre lands at (163, 232) and (613, 232)
-  assert.equal(t.tapTest(163, 232)?.kind, 'known')
-  assert.equal(t.tapTest(613, 232)?.kind, 'known')
-  assert.equal(t.tapTest(373, 239), null, 'the old full-width mapping misses')
+test('stereo split: the copies reach beyond their eye boxes; mapping by the copy, clip by the box', () => {
+  // StereoView's layout for 1920×1080 in 900×408 at eyeScale 0.5: 450 × 253.1 px, left eye at x 34.2, right eye at 450 − 34.2
+  const t = mk(mkPassthrough({ video: rect(34.2, 77.4, 450, 253.1), box: rect(0, 0, 450, 408) }, { video: rect(415.8, 77.4, 450, 253.1), box: rect(450, 0, 450, 408) }))
+  const boxes = t._viewBoxes(frame, 900, 408, null)
+  assert.deepEqual(boxes.map(b => [b.x, b.w, b.clip.x, b.clip.w]), [[34.2, 450, 0, 450], [415.8, 450, 450, 450]])
+  // scale 0.234375: the tag's centre (265, 205) of the 640 frame → +186.3 / +144.1 from the copy's corner
+  assert.equal(t.tapTest(220, 221)?.kind, 'known', 'left eye')
+  assert.equal(t.tapTest(602, 221)?.kind, 'known', 'right eye')
+  assert.equal(t.tapTest(163, 232), null, 'the centred-copy mapping misses')
+  assert.equal(t.tapTest(373, 239), null, 'the full-width mapping misses')
 })
 
 test('a frame from the engine canvas, or no video: the whole view', () => {
-  const t = mk(mkPassthrough(rect(0, 0, 450, 408), rect(450, 0, 450, 408)))
-  assert.deepEqual(t._viewBoxes({ kind: 'canvas', width: 900, height: 408 }, 900, 408, null), [{ x: 0, y: 0, w: 900, h: 408 }])
+  const t = mk(mkPassthrough({ video: rect(34.2, 77.4, 450, 253.1), box: rect(0, 0, 450, 408) }, { video: rect(415.8, 77.4, 450, 253.1), box: rect(450, 0, 450, 408) }))
+  const all = { x: 0, y: 0, w: 900, h: 408 }
+  assert.deepEqual(t._viewBoxes({ kind: 'canvas', width: 900, height: 408 }, 900, 408, null), [{ ...all, clip: all }])
   const t2 = mk(null)
-  assert.deepEqual(t2._viewBoxes(frame, 900, 408, null), [{ x: 0, y: 0, w: 900, h: 408 }])
+  assert.deepEqual(t2._viewBoxes(frame, 900, 408, null), [{ ...all, clip: all }])
 })
