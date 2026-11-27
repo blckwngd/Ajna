@@ -29,8 +29,17 @@
 // half instead, the two copies lay 7.6 % of the screen apart and never fused
 // (Daydream, 27.11.2026). The eye projections use the flat view's camera fov
 // (ArFovCalibration matched it to the video) instead of the rig's ~125° VR
-// metrics, both zoomed out by `eyeScale` so the whole camera width fits a
-// half; video copy and eye share one mapping, as in the flat view.
+// metrics, both scaled by `eyeScale`: 'fill' (default) makes the camera image
+// fill the half's height — the flat view's size, the sides cropped by the
+// half — a number zooms the flat view's mapping by that factor (0.5: the whole
+// camera width in a half, black bands above and below). Video copy and eye
+// share one mapping either way.
+//
+// Sharpness: the app renders at a reduced scale for speed (720 × 326 on the
+// phone); magnified by the lenses that is mush, while the DOM text is drawn
+// at the screen's 2700 × 1224. The frame rate did not change with the render
+// size (12 fps at every level, 27.11.2026 — the scripting is the limit), so
+// the split renders at native resolution and puts the level back on exit.
 //
 // Parent: the player camera hangs under the player node (GPS/marker position).
 // Babylon's VR rig copies only the camera's LOCAL position and rotation into
@@ -70,14 +79,15 @@ export class StereoView {
   /**
    * @param {{B: object, getCamera: () => object|null, passthrough?: {video: HTMLVideoElement|null, enabled: boolean}|null,
    *          hud?: {activate: () => void, deactivate: () => void}|null, native?: () => Promise<{enter: () => Promise<void>, exit: () => Promise<void>}|null>,
-   *          onEnter?: () => void, onExit?: () => void, doc?: Document, hostClass?: string, eyeScale?: number}} o
+   *          onEnter?: () => void, onExit?: () => void, doc?: Document, hostClass?: string, eyeScale?: number|'fill',
+   *          nativeRender?: boolean}} o
    *   getCamera   the camera to split (the player camera; null → nothing happens)
    *   passthrough ArPassthrough (its <video> is doubled while the split is on)
    *   hud         StereoHud (reticle, title card, gaze-chosen actions); may be set later
    *   native      resolves the Stereo plugin in the app, null elsewhere
    */
   constructor({ B, getCamera, passthrough = null, hud = null, native = defaultNative, onEnter = null, onExit = null,
-                doc = globalThis.document, hostClass = 'stereo-on', eyeScale = 0.5 }) {
+                doc = globalThis.document, hostClass = 'stereo-on', eyeScale = 'fill', nativeRender = true }) {
     this.B = B
     this.getCamera = getCamera
     this.passthrough = passthrough
@@ -92,7 +102,10 @@ export class StereoView {
     this._hintTimer = null
     this._rightEye = null
     this._nativeOn = null
-    this._eyeScale = eyeScale    // flat-view pixels per eye pixel: 0.5 → the camera's full width fits one half
+    this._eyeScale = eyeScale    // 'fill' or a factor on the flat view's mapping
+    this._eyeScaleNow = typeof eyeScale === 'number' ? eyeScale : 0.5   // the factor in use; 'fill' is computed from the video
+    this._nativeRender = nativeRender
+    this._scalingBefore = null   // the engine's hardware scaling level to put back
     this._lensCentre = 0.576     // lens centre as a fraction of a half; set from the metrics on enter
     this._wrappers = []          // the two clipping boxes around the video copies
     this._videoHome = null       // {next, css} to put the video back
@@ -127,7 +140,14 @@ export class StereoView {
     this.doc?.documentElement?.classList?.add(this.hostClass)
     // The canvas just grew (tab bar gone) without a window resize: the engine
     // kept rendering 900 × 327 into a 900 × 408 canvas (phone, 27.11.2026).
-    try { cam.getEngine?.()?.resize?.() } catch {}
+    try {
+      const engine = cam.getEngine?.()
+      if (engine && this._nativeRender && engine.setHardwareScalingLevel) {
+        this._scalingBefore = engine.getHardwareScalingLevel()
+        engine.setHardwareScalingLevel(1 / (globalThis.devicePixelRatio || 1))
+      }
+      engine?.resize?.()
+    } catch {}
     this._splitPassthrough()
     this._showOverlay()
     try { this.hud?.activate?.() } catch (e) { console.warn('[stereo] HUD:', e?.message || e) }
@@ -146,7 +166,11 @@ export class StereoView {
     this._joinPassthrough()
     this._hideOverlay()
     this.doc?.documentElement?.classList?.remove(this.hostClass)
-    try { cam.getEngine?.()?.resize?.() } catch {}
+    try {
+      const engine = cam.getEngine?.()
+      if (engine && this._scalingBefore != null) { engine.setHardwareScalingLevel(this._scalingBefore); this._scalingBefore = null }
+      engine?.resize?.()
+    } catch {}
     this._leaveLandscape()
     try { this.onExit?.() } catch {}
   }
@@ -157,8 +181,8 @@ export class StereoView {
     return this.enter()
   }
 
-  /** The vertical fov of one eye: the player camera's (matched to the video), zoomed out by eyeScale. */
-  eyeFov(cam) { return 2 * Math.atan(Math.tan((cam.fov || 0.8) / 2) / this._eyeScale) }
+  /** The vertical fov of one eye: the player camera's (matched to the video), scaled by the factor in use. */
+  eyeFov(cam) { return 2 * Math.atan(Math.tan((cam.fov || 0.8) / 2) / this._eyeScaleNow) }
 
   // ── eye projections: the scene's handedness, the flat view's fov, the half's aspect ──
   // Babylon's VR rig projects every eye LEFT-handed with its own metrics' fov
@@ -237,7 +261,10 @@ export class StereoView {
     const vw = v.videoWidth || 0, vh = v.videoHeight || 0
     const cw = box.clientWidth || 0, ch = box.clientHeight || 0
     if (!vw || !vh || !cw || !ch) return
-    const s = Math.max(cw / vw, ch / vh) * this._eyeScale
+    const cover = Math.max(cw / vw, ch / vh)
+    if (this._eyeScale === 'fill') this._eyeScaleNow = (ch / vh) / cover   // the half's full height, no bands
+    else this._eyeScaleNow = this._eyeScale
+    const s = cover * this._eyeScaleNow
     const W = vw * s, H = vh * s, half = cw / 2, top = (ch - H) / 2
     const place = (el, centre) => Object.assign(el.style, {
       position: 'absolute', width: W.toFixed(1) + 'px', height: H.toFixed(1) + 'px',

@@ -253,6 +253,9 @@ async function init() {
   let _renderScale = 1, _fpsAccum = 0, _fpsFrames = 0
   const MAX_SCALE = 1.5
   scene.onAfterRenderObservable.add(() => {
+    // The stereo split renders at native resolution on purpose (StereoView) —
+    // at its 12 fps this loop would coarsen it again within a second.
+    if (window.ajnaStereo?.active) return
     const fps = engine.getFps()
     if (Number.isFinite(fps)) { _fpsAccum += fps; _fpsFrames++ }
     if (_fpsFrames < 60) return                       // ~1× pro Sekunde auswerten

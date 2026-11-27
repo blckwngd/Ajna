@@ -98,7 +98,7 @@ test('the split puts the VR rig with lens correction on the player camera and ta
 test('eye projections: the scene\'s handedness, the camera\'s fov zoomed out by eyeScale, the half\'s aspect, then the lens shift', async () => {
   calls.length = 0
   const cam = mkCamera(true)
-  const sv = new StereoView({ B, getCamera: () => cam, doc: mkDoc(), native: noNative })
+  const sv = new StereoView({ B, getCamera: () => cam, doc: mkDoc(), native: noNative, eyeScale: 0.5 })
   await sv.enter()
   const [L, R] = cam._rigCameras
   assert.equal(typeof L.getProjectionMatrix, 'function')
@@ -196,7 +196,7 @@ test('without a camera nothing happens', async () => {
 test('the passthrough is shown once per eye, each copy centred on its lens centre at the flat view\'s size × eyeScale; put back on exit', async () => {
   const doc = mkDoc(), cam = mkCamera()
   const pt = mkPassthrough()
-  const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt, native: noNative })
+  const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt, native: noNative, eyeScale: 0.5 })
   await sv.enter()
   const wraps = pt.container.children.filter(c => /stereo-eye-video/.test(c.className))
   assert.equal(wraps.length, 2, 'one clipping box per eye')
@@ -216,6 +216,32 @@ test('the passthrough is shown once per eye, each copy centred on its lens centr
   assert.equal(pt.video.style.cssText, 'position: absolute; width: 100%; height: 100%; object-fit: cover;')
   assert.equal(pt.container.children.filter(c => /stereo-eye-video/.test(c.className)).length, 0)
   assert.equal(right.srcObject, null)
+})
+
+test('eyeScale "fill" (default): the copy fills the half\'s height, the sides are cropped, the eye fov follows', async () => {
+  const doc = mkDoc(), cam = mkCamera()
+  const pt = mkPassthrough()
+  const sv = new StereoView({ B, getCamera: () => cam, doc, passthrough: pt, native: noNative })
+  await sv.enter()
+  // 1920×1080 in 900×408: cover 0.46875, fill factor (408/1080)/0.46875 = 0.8059 → 725.3 × 408
+  assert.equal(pt.video.style.width, '725.3px'); assert.equal(pt.video.style.height, '408.0px'); assert.equal(pt.video.style.top, '0.0px')
+  assert.equal(pt.video.style.left, '-103.5px', 'centre at 0.576 × 450 = 259.2')
+  const right = pt.container.children.filter(c => /stereo-eye-video/.test(c.className))[1].children[0]
+  assert.equal(right.style.left, '-171.9px', 'centre at 0.424 × 450 = 190.8')
+  assert.equal(+sv.eyeFov(cam).toFixed(4), 1.1914, 'tan(0.5)/0.8059 → 2·atan(0.6779)')
+  sv.exit()
+})
+
+test('the split renders at native resolution and puts the engine\'s scaling back', async () => {
+  const engine = { level: 1.25, getHardwareScalingLevel() { return this.level }, setHardwareScalingLevel(l) { this.level = l }, resized: 0, resize() { this.resized++ } }
+  const cam = mkCamera(); cam.getEngine = () => engine
+  globalThis.devicePixelRatio = 3
+  const sv = new StereoView({ B, getCamera: () => cam, doc: mkDoc(), native: noNative })
+  await sv.enter()
+  assert.equal(+engine.level.toFixed(4), 0.3333); assert.equal(engine.resized, 1)
+  sv.exit()
+  assert.equal(engine.level, 1.25); assert.equal(engine.resized, 2)
+  delete globalThis.devicePixelRatio
 })
 
 test('passthrough off → no second video', async () => {
