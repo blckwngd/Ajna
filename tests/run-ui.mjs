@@ -4414,6 +4414,28 @@ console.log('\n── Bedienung unterwegs')
   const plugin = readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/accessory/WandPlugin.java', import.meta.url), 'utf8')
   const wand = readFileSync(new URL('../client/core/WandManager.js', import.meta.url), 'utf8')
 
+  // Akku (02.12.2026): die Direktverbindung zu einem abwesenden Gerät ließ den
+  // Bluetooth-Stapel 12 von 13 Minuten scannen. Jetzt sucht ein gefilterter
+  // Low-Power-Scan ohne Ende, verbindet erst bei Sichtung — und nur, wenn die
+  // Geräte-Funktionen eingeschaltet sind.
+  {
+    const acc = (f) => readFileSync(new URL(`../android/app/src/main/java/de/blckwngd/ajna/accessory/${f}`, import.meta.url), 'utf8')
+    const search = acc('DeviceSearch.java'), uwbGatt = acc('UwbGatt.java'), wandGatt = acc('WandGatt.java')
+    const hub = readFileSync(new URL('../client/core/AccessoryHub.js', import.meta.url), 'utf8')
+    const aim = readFileSync(new URL('../client/core/aim/AimSession.js', import.meta.url), 'utf8')
+    const devfn = readFileSync(new URL('../client/core/deviceFunctions.js', import.meta.url), 'utf8')
+    check('BLE: bekannte Geräte werden per gefiltertem Low-Power-Scan gesucht (25-min-Neubewaffnung), verbunden erst bei Sichtung — kein g.connect()-Wiederholen mehr',
+      /ScanSettings\.SCAN_MODE_LOW_POWER/.test(search) && /setDeviceAddress\(address\)/.test(search) && /REARM_MS = 25 \* 60 \* 1000/.test(search)
+      && /search\.startByAddress\(address, this::openGatt\)/.test(uwbGatt) && /search\.startByAddress\(address, this::openGatt\)/.test(wandGatt)
+      && !/g\.connect\(\)/.test(uwbGatt) && !/g\.connect\(\)/.test(wandGatt)
+      && /if \(gatt != null \|\| search\.isRunning\(\)\)/.test(uwbGatt) && /if \(gatt != null \|\| search\.isRunning\(\)\)/.test(wandGatt))
+    check('Einstellungen → Geräte: Schalter „Geräte-Funktionen" — aus heißt kein Bluetooth, an sucht UWB-Tag und Uhren',
+      /data-field="devices-enabled"/.test(shell) && /setDevicesEnabled\(e\.target\.checked\)/.test(shell)
+      && /export const DEVICES_KEY = 'ajna\.devices\.enabled'/.test(devfn)
+      && /if \(devicesEnabled\(\)\) uwb\.autoReconnect\('viewer'\)/.test(hub) && /uwb\.stop\(\)\.catch/.test(hub)
+      && /if \(devicesEnabled\(\)\) connectWatches\(\)/.test(aim) && /addEventListener\(DEVICES_EVENT/.test(aim))
+  }
+
   check('der AR-Tab lädt die Szene direkt — keine Weiche „In Chrome öffnen" mehr',
     /_onArTab\(\) \{\s*this\._ensureAr\(\)/.test(shell) && !/xrSupported\(|_arPreview/.test(shell)
     && !/ar-hint|In Chrome öffnen/.test(html))

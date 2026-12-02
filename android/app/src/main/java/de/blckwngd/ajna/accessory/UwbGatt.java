@@ -79,8 +79,7 @@ public class UwbGatt {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private BluetoothGatt gatt;
-    private BluetoothLeScanner scanner;
-    private ScanCallback scanCallback;
+    private final DeviceSearch search;   // low-duty scan for the node; connects on sight (see DeviceSearch)
     private boolean wantConnected = false;
 
     public UwbGatt(Context context, Listener listener) {
@@ -88,57 +87,43 @@ public class UwbGatt {
         this.listener = listener;
         BluetoothManager bm = (BluetoothManager) appContext.getSystemService(Context.BLUETOOTH_SERVICE);
         this.adapter = bm != null ? bm.getAdapter() : null;
+        this.search = new DeviceSearch(adapter, main, listener::onLog);
     }
 
     public boolean isBluetoothAvailable() { return adapter != null && adapter.isEnabled(); }
     public boolean isConnected() { return gatt != null; }
 
+    /** Known node: search for its address at low duty, for as long as it takes. */
     public void connectByAddress(String address) {
         if (!isBluetoothAvailable()) { listener.onLog("Bluetooth off/unavailable"); return; }
+        if (gatt != null || search.isRunning()) { listener.onLog("UWB: already connecting/connected"); return; }
         wantConnected = true;
-        listener.onLog("UWB: connecting to " + address);
-        openGatt(adapter.getRemoteDevice(address));
+        listener.onLog("UWB: searching " + address + " (low power)");
+        search.startByAddress(address, this::openGatt);
     }
 
+    /** Unknown node: search by name prefix; the user dialled, so give up with a message. */
     public void connectByName(final String name) {
         if (!isBluetoothAvailable()) { listener.onLog("Bluetooth off/unavailable"); return; }
         wantConnected = true;
-        scanner = adapter.getBluetoothLeScanner();
-        if (scanner == null) { listener.onLog("No BLE scanner"); return; }
         listener.onLog("UWB: scanning for '" + name + "'");
-        scanCallback = new ScanCallback() {
-            @Override public void onScanResult(int callbackType, ScanResult result) {
-                BluetoothDevice d = result.getDevice();
-                String adv = result.getScanRecord() != null ? result.getScanRecord().getDeviceName() : null;
-                String dn = adv != null ? adv : d.getName();
-                if (dn != null && (dn.equals(name) || dn.startsWith(name))) {
-                    stopScan();
-                    listener.onLog("UWB: found " + dn + " @ " + d.getAddress());
-                    openGatt(d);
-                }
-            }
-            @Override public void onScanFailed(int errorCode) { listener.onLog("UWB scan failed: " + errorCode); }
-        };
-        scanner.startScan(scanCallback);
+        search.startByName(name, true, d -> {
+            listener.onLog("UWB: found " + d.getName() + " @ " + d.getAddress());
+            openGatt(d);
+        });
         main.postDelayed(() -> {
-            if (gatt == null && wantConnected) { stopScan(); listener.onLog("UWB scan timeout"); }
+            if (gatt == null && wantConnected && search.isRunning()) { search.stop(); listener.onLog("UWB scan timeout"); }
         }, SCAN_TIMEOUT_MS);
     }
 
-    private void stopScan() {
-        if (scanner != null && scanCallback != null) {
-            try { scanner.stopScan(scanCallback); } catch (Exception ignored) {}
-        }
-        scanCallback = null;
-    }
-
     private void openGatt(BluetoothDevice device) {
+        search.stop();
         gatt = device.connectGatt(appContext, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
     }
 
     public void close() {
         wantConnected = false;
-        stopScan();
+        search.stop();
         if (gatt != null) {
             try { gatt.disconnect(); } catch (Exception ignored) {}
             try { gatt.close(); } catch (Exception ignored) {}
@@ -204,8 +189,12 @@ public class UwbGatt {
                 g.requestMtu(REQUESTED_MTU);
             } else if (newState == BluetoothGatt.STATE_DISCONNECTED) {
                 listener.onDisconnected();
-                if (wantConnected) main.postDelayed(() -> { if (wantConnected) g.connect(); }, 2000);
-                else try { g.close(); } catch (Exception ignored) {}
+                // Back to the low-duty search instead of a blind reconnect: a direct
+                // reconnect to an absent node keeps the stack scanning at full duty.
+                String addr = g.getDevice() != null ? g.getDevice().getAddress() : null;
+                try { g.close(); } catch (Exception ignored) {}
+                if (gatt == g) gatt = null;
+                if (wantConnected && addr != null) main.postDelayed(() -> { if (wantConnected && gatt == null) connectByAddress(addr); }, 2000);
             }
         }
 

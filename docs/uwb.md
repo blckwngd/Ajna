@@ -223,6 +223,28 @@ Connect a node per role: `uwb.connect({ role, name })`; the AR camera consumes
 per role; the shared anchor transform is applied to each role's local position.
 `uwb.getWandRay()` returns the wand ray once the wand roles are connected.
 
+## Search and reconnect (02.12.2026)
+
+A remembered node is **searched, not dialled**. `connectGatt()` to an absent
+device makes the Bluetooth stack scan at high duty until its 30 s timeout;
+retried every 2 s (the old `g.connect()` loop) that kept the radio scanning
+12 of 13 minutes — measured with `dumpsys batterystats` on the Fairphone 5,
+1.6 mAh per 12 minutes, the second-largest item after GPS. Now
+`DeviceSearch.java` runs one `SCAN_MODE_LOW_POWER` scan (about 0.5 s every
+5 s) with an **address filter**, so the controller does the matching; it stays
+on for good (a tag may come into range at any time) and re-arms every 25
+minutes because Android downgrades older scans to opportunistic. The GATT
+opens only once the node advertised; after a drop the driver goes back to the
+search instead of reconnecting blindly. Dialling by name (the user pressed
+„UWB verbinden") still gives up after 12 s with a message. Both GATT drivers
+(UWB node, wand/NUS devices) share the class; a second `connect` for a role
+while one is pending is ignored (two parallel GATT clients were seen).
+
+The whole Bluetooth side hangs on **Settings → Geräte → Geräte-Funktionen**
+(`ajna.devices.enabled`): off = nothing is dialled or searched; on = the
+remembered UWB tag and the aim watches are searched. First run without a
+decision: on when a device was remembered before, else off.
+
 ## Future (decided, not yet implemented)
 
 **AR camera pose** is primarily ARKit/ARCore (visual-inertial 6DoF incl.

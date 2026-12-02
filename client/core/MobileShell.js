@@ -40,6 +40,7 @@ import { isMultiServer, serverLabelFor } from './ServerBadge.js'
 import { RANGE_DEFS, RANGE_EVENT, readRange, writeRange, valueFromSlider, sliderFromValue, formatRange }
   from './renderRange.js'
 import { isAdvanced, setAdvanced } from './advancedMode.js'
+import { devicesEnabled, setDevicesEnabled } from './deviceFunctions.js'
 import { getFabBar } from './FabBar.js'
 import { getAimSession } from './aim/AimSession.js'
 import { ACTIONS, ACTION_LABELS } from './aim/inputMapping.js'
@@ -1153,12 +1154,21 @@ export class MobileShell {
     // advanced mode was on, which aborted init() and with it everything set
     // up after the settings (the friends button, the chat window).
     const uwbTagName = escapeHtml((() => { try { return localStorage.getItem('ajna.uwb.tag_name') || '' } catch { return '' } })())
+    const devicesOn = devicesEnabled()
     return `
-      <!-- Geräte: nur Verbinden + Status + Tür zu den geräte-spezifischen
-           Einstellungen (alles, was nur mit verbundenem Gerät sinnvoll ist,
-           liegt im jeweiligen Modal). -->
+      <!-- Geräte: ein Schalter für alles mit Bluetooth, darunter nur Verbinden +
+           Status + Tür zu den geräte-spezifischen Einstellungen (alles, was nur
+           mit verbundenem Gerät sinnvoll ist, liegt im jeweiligen Modal). -->
       ${this._fold('devices', t('Geräte'), `
-        <div class="settings-row">
+        <label class="meta" style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" data-field="devices-enabled" ${devicesOn ? 'checked' : ''}>
+          ${t('Geräte-Funktionen')}
+        </label>
+        <div class="meta" style="margin-top:4px">
+          ${t('Sucht per Bluetooth nach bekannten Geräten und hält die Verbindung, auch im Hintergrund. Aus: kein Bluetooth.')}
+        </div>
+        ${devicesOn ? `
+        <div class="settings-row" style="margin-top:14px">
           <div class="label">
             <div>Zauberstab</div>
             <div class="meta" data-role="wand-status">${this.wandConnected ? 'verbunden' : 'nicht verbunden'}</div>
@@ -1197,6 +1207,7 @@ export class MobileShell {
           </div>
           <button class="settings-btn-inline" data-action="aim-settings">Einstellungen</button>
         </div>
+        ` : ''}
       `)}
 `
   }
@@ -1869,7 +1880,7 @@ export class MobileShell {
         <div class="meta" style="margin-bottom:10px">${this.uwbConnected ? 'verbunden' : 'nicht verbunden'}</div>
         <label class="meta" style="display:flex;align-items:center;gap:8px">
           <input type="checkbox" data-field="uwb-autoconnect" ${autoConnect ? 'checked' : ''}>
-          Bekanntes Gerät beim Start automatisch verbinden
+          Bekanntes Gerät automatisch verbinden, sobald es in Reichweite ist
         </label>
         <div class="meta" style="margin-top:8px;font-weight:600">Bekannte Geräte</div>
         ${devHtml}
@@ -2019,6 +2030,11 @@ export class MobileShell {
 
     action('wand')?.addEventListener('click', () => this._toggleWand(root))
     action('uwb')?.addEventListener('click', () => this._toggleUwb(root))
+    // Geräte-Funktionen: der Hub und die Zeige-Sitzung hören auf das Ereignis.
+    root.querySelector('[data-field="devices-enabled"]')?.addEventListener('change', (e) => {
+      setDevicesEnabled(e.target.checked)
+      this._renderSettings()
+    })
     action('wand-settings')?.addEventListener('click', () => this._openWandModal())
     action('uwb-settings')?.addEventListener('click', () => this._openUwbModal())
     action('aim-settings')?.addEventListener('click', () => this._openAimModal())

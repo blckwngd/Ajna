@@ -58,8 +58,7 @@ public class WandGatt {
 
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic rxChar;
-    private BluetoothLeScanner scanner;
-    private ScanCallback scanCallback;
+    private final DeviceSearch search;   // low-duty scan for the device; connects on sight (see DeviceSearch)
     private boolean wantConnected = false;
     private boolean connected = false;   // fully connected (NUS ready) — guards duplicate status emits
 
@@ -68,60 +67,41 @@ public class WandGatt {
         this.listener = listener;
         BluetoothManager bm = (BluetoothManager) appContext.getSystemService(Context.BLUETOOTH_SERVICE);
         this.adapter = bm != null ? bm.getAdapter() : null;
+        this.search = new DeviceSearch(adapter, main, listener::onLog);
     }
 
     public boolean isBluetoothAvailable() {
         return adapter != null && adapter.isEnabled();
     }
 
-    /** Connect by MAC address (e.g. "AA:BB:CC:DD:EE:FF"). */
+    /** Known device: search for its address at low duty, for as long as it takes. */
     public void connectByAddress(String address) {
         if (!isBluetoothAvailable()) { listener.onLog("Bluetooth off/unavailable"); return; }
+        if (gatt != null || search.isRunning()) { listener.onLog("Already connecting/connected"); return; }
         wantConnected = true;
-        BluetoothDevice device = adapter.getRemoteDevice(address);
-        listener.onLog("Connecting to " + address);
-        openGatt(device);
+        listener.onLog("Searching " + address + " (low power)");
+        search.startByAddress(address, this::openGatt);
     }
 
-    /** Discover by advertised name, then connect to the first match. */
+    /** Discover by advertised name; the user dialled, so give up with a message. */
     public void connectByName(final String name) {
         if (!isBluetoothAvailable()) { listener.onLog("Bluetooth off/unavailable"); return; }
         wantConnected = true;
-        scanner = adapter.getBluetoothLeScanner();
-        if (scanner == null) { listener.onLog("No BLE scanner"); return; }
         listener.onLog("Scanning for '" + name + "'");
-        scanCallback = new ScanCallback() {
-            @Override public void onScanResult(int callbackType, ScanResult result) {
-                BluetoothDevice d = result.getDevice();
-                String adv = result.getScanRecord() != null ? result.getScanRecord().getDeviceName() : null;
-                String dn = adv != null ? adv : d.getName();
-                if (dn != null && dn.equals(name)) {
-                    stopScan();
-                    listener.onLog("Found " + name + " @ " + d.getAddress());
-                    openGatt(d);
-                }
-            }
-            @Override public void onScanFailed(int errorCode) {
-                listener.onLog("Scan failed: " + errorCode);
-            }
-        };
-        scanner.startScan(scanCallback);
+        search.startByName(name, false, d -> {
+            listener.onLog("Found " + name + " @ " + d.getAddress());
+            openGatt(d);
+        });
         main.postDelayed(() -> {
-            if (gatt == null && wantConnected) {
-                stopScan();
+            if (gatt == null && wantConnected && search.isRunning()) {
+                search.stop();
                 listener.onLog("Scan timeout for '" + name + "'");
             }
         }, SCAN_TIMEOUT_MS);
     }
 
-    private void stopScan() {
-        if (scanner != null && scanCallback != null) {
-            try { scanner.stopScan(scanCallback); } catch (Exception ignored) {}
-        }
-        scanCallback = null;
-    }
-
     private void openGatt(BluetoothDevice device) {
+        search.stop();
         gatt = device.connectGatt(appContext, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
     }
 
@@ -179,7 +159,7 @@ public class WandGatt {
     public void close() {
         wantConnected = false;
         connected = false;
-        stopScan();
+        search.stop();
         if (gatt != null) {
             try { gatt.disconnect(); } catch (Exception ignored) {}
             try { gatt.close(); } catch (Exception ignored) {}
@@ -208,12 +188,12 @@ public class WandGatt {
                 // Only report a REAL connection loss — not each failed retry (those
                 // never became "connected"). Prevents the "getrennt getrennt …" storm.
                 if (wasConnected) listener.onDisconnected();
-                // Auto-reconnect if the user still wants the wand bound.
-                if (wantConnected) {
-                    main.postDelayed(() -> { if (wantConnected) g.connect(); }, 2000);
-                } else {
-                    try { g.close(); } catch (Exception ignored) {}
-                }
+                // Back to the low-duty search instead of a blind reconnect: a direct
+                // reconnect to an absent device keeps the stack scanning at full duty.
+                String addr = g.getDevice() != null ? g.getDevice().getAddress() : null;
+                try { g.close(); } catch (Exception ignored) {}
+                if (gatt == g) gatt = null;
+                if (wantConnected && addr != null) main.postDelayed(() -> { if (wantConnected && gatt == null) connectByAddress(addr); }, 2000);
             }
         }
 

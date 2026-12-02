@@ -11,6 +11,8 @@
 import { DeviceManager } from './DeviceManager.js'
 import { phoneDevice, keysDevice, remoteDevice, nusDevice, wandDevice, aimPlugin } from './devices.js'
 
+import { devicesEnabled, DEVICES_EVENT } from '../deviceFunctions.js'
+
 const KEY = '__ajnaAimSession'
 const WATCHES = 'ajna.aim.watches'     // advertised names of watches the player added
 
@@ -74,8 +76,19 @@ export function getAimSession({ ajna, hub = null, notify = () => {} } = {}) {
     plugin: () => plugin,
   }
 
-  // Reconnect remembered watches.
-  for (const n of loadWatches()) session.addWatch(n).catch(() => {})
+  // Reconnect remembered watches — only with the device functions on (Settings →
+  // Geräte); switching off disconnects them, switching on dials again.
+  const connectWatches = () => { for (const n of loadWatches()) session.addWatch(n).catch(() => {}) }
+  const dropWatches = () => {
+    for (const n of loadWatches()) {
+      const id = `nus:${n}`
+      const d = manager.devices.get(id)
+      manager.unregister(id)
+      Promise.resolve(d?.disconnect?.()).catch(() => {})
+    }
+  }
+  if (devicesEnabled()) connectWatches()
+  window.addEventListener(DEVICES_EVENT, (ev) => { if (ev.detail) connectWatches(); else dropWatches() })
   // Silence detection for the pointing source.
   setInterval(() => manager.tick(), 1000)
 

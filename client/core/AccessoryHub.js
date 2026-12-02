@@ -26,6 +26,8 @@ import { PositionFilter } from './PositionFilter.js'
 import { wmm } from './geomag/WorldMagneticModel.js'
 import { messageLog } from './MessageLog.js'
 
+import { devicesEnabled, DEVICES_EVENT } from './deviceFunctions.js'
+
 const KEY = '__ajnaAccessoryHub'
 const perfNow = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()
 
@@ -189,12 +191,15 @@ export function getAccessoryHub({ ajna } = {}) {
     } catch (e) { console.warn('[hub] declination failed', e?.message || e) }
   })
 
-  // Reconnect a previously paired UWB tag on boot — native BLE by stored address,
-  // no scan and no user gesture. Fires only if a device was remembered from an
-  // earlier successful connect and the user hasn't disabled it (default on). This
-  // is the "läuft einfach" case: no per-session tapping. Fire-and-forget; a
-  // missing/out-of-range tag just fails silently and stays reconnectable manually.
-  uwb.autoReconnect('viewer').catch(() => {})
+  // Reconnect a previously paired UWB tag — native BLE by stored address, no
+  // user gesture: the driver searches at low duty and connects when the tag is
+  // in range (DeviceSearch). Only with the device functions on (Settings →
+  // Geräte): off means no Bluetooth at all; switching off drops what is connected.
+  if (devicesEnabled()) uwb.autoReconnect('viewer').catch(() => {})
+  window.addEventListener(DEVICES_EVENT, (ev) => {
+    if (ev.detail) uwb.autoReconnect('viewer').catch(() => {})
+    else { uwb.stop().catch(() => {}); wand.stop().catch(() => {}) }
+  })
 
   const hub = {
     ajna, wand, uwb, audio, announcer, gps, positionSource, originFilter,

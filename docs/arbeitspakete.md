@@ -227,6 +227,32 @@ Start-Trägheit (Ursprung erst vom echten Fix), SLAM-Pendeln nach dem
 Residuen-Fix nachmessen, 4b Erweitern/Scannen der Konstellation, Kamera-Agent
 (feste Kamera als Beobachter), Gyro+Flow-Brücke zwischen Markern.
 
+### 0i · Akku — *gestartet 02.12.*
+
+Gemessen am Fairphone 5 (21 min, Karte/Objektliste/Einstellungen, Debug-Build):
+Anteile der App laut `batterystats` Bildschirm 120 mAh, GNSS 5,5, CPU 2,9,
+Bluetooth-Scan 1,6, Sensoren 0,7 (je 12:49 min). Ursachen, nach Gewicht:
+(1) GPS im Vordergrund dauernd auf HIGH_ACCURACY/1 s, drinnen ohne Fix;
+(2) UWB-Auto-Verbindung zum gemerkten, abwesenden Tag — Direktverbindung,
+30-s-Timeout, 2 s später erneut, zwei GATT-Clients parallel → Bluetooth-Stapel
+scannt praktisch durchgehend; (3) Geolocation-Plugin rechnet mit 15 Hz die
+Kompassrichtung (Hauptlast des App-Hauptthreads, läuft auch gesperrt weiter),
+dazu Chromiums 60-Hz-Sensoren für die `deviceorientation`-Listener von
+Kompass.js und MapGpsControl; (4) Karte zeichnet mit 24 fps wegen bewegter
+Marker (Glätter 20 Hz); (5) Realtime-Reconnect alle 2 s zu toten Servern aus
+der Serverliste. Werkzeuge: `top -H`, `simpleperf record --app`, DevTools-
+Profil, `dumpsys batterystats|location|sensorservice|bluetooth_manager`.
+
+**Steht (02.12.):** Schalter „Geräte-Funktionen" (Einstellungen → Geräte,
+`ajna.devices.enabled`), BLE-Suche als gefilterter Low-Power-Scan ohne Ende
+statt Direktverbindungs-Schleife (`DeviceSearch.java`, `uwb.md` „Search and
+reconnect").
+
+**Offen, in dieser Reihenfolge:** Geolocation-Watch bei Pause beenden und nach
+Minuten ohne Fix zurückstufen; Backoff für scheiternde Server; `deviceorientation`
+erst bei sichtbarem Kompass/Karten-Pfeil; Marker-Glätter 10 Hz bzw. aussetzen bei
+verdeckter Karte; Release-Build nachmessen (CheckJNI fällt weg).
+
 ### 0d · Weltchat in der Umgebung — *eigenes Paket, nicht jetzt*
 
 Nachrichten von Spielern in der eigenen Umgebung lesen, ohne Gespräch und
