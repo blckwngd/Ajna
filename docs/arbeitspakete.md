@@ -219,7 +219,13 @@ Verankerung erweitern; Bibliothek `addAnchorTag`/`removeAnchorTag`/
 bisherige Kalibrierung (f/Kante 0,34) war die Ultraweitwinkel — Chrome nahm
 sie bei `facingMode` allein; Vorgabe ist jetzt die Hauptkamera (Android-ID 0,
 f/Kante 0,68 laut Kameradienst), Kalibrierung je Kamera (`marker.md`, „Welche
-Kamera").
+Kamera"). Abnahme Schritt 3 (07.12.): „Neues Objekt anlegen" geht; aus dem
+Rucksack ins Marker-Sammelobjekt scheiterte, weil der Hinweis-Toast „Tippe in
+die Szene …" als klickbarer Toast genau über dem nahen Objekt lag und den
+Tipp abfing (Verlauf ging auf, Stück blieb im Rucksack) — Hinweis jetzt
+unanklickbar, Nachbau mit Playwright gegen Wegwerf-PocketBase; dabei
+mitgefunden: der tolerante Pick verglich CSS- mit Render-Pixeln (bei
+Render-Scale > 1 bis zu ein Viertel Bildschirm daneben), behoben.
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
 Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,

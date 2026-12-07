@@ -64,6 +64,10 @@ export class Toast {
          Genau das war der Fall: klickbar setzte den Zeiger auf „Hand", aber
          das Element konnte gar kein Klick-Ereignis empfangen. */
       .ajna-toast.klickbar { cursor: pointer; pointer-events: auto; }
+      /* While a hint asks the player to tap the scene, no toast may catch
+         that tap — not even an older clickable one stacked above the hint
+         (the stack sits where a near object is). */
+      .ajna-toast-container:has(.ajna-toast.unanklickbar) .ajna-toast { pointer-events: none; }
       .ajna-toast.klickbar:hover { filter: brightness(1.18); }
       .ajna-toast.klickbar:focus-visible { outline: 2px solid #4a9d5f; outline-offset: 2px; }
       .ajna-toast .toast-title {
@@ -90,7 +94,7 @@ export class Toast {
    *   sonst stünde dieselbe Zeile zweimal im Fenster (einmal als Gespräch,
    *   einmal als System-Hinweis).
    */
-  show(text, { title, timeout = DEFAULT_TIMEOUT, log = true, onClick = null, hinweis = null } = {}) {
+  show(text, { title, timeout = DEFAULT_TIMEOUT, log = true, onClick = null, hinweis = null, klickbar = true } = {}) {
     // Kurzlebige Toasts zusätzlich in den persistenten Verlauf (Chat-/Debug-
     // Fenster), damit Hinweise/Fehler später nachvollziehbar bleiben.
     if (log) { try { window.ajnaLog?.push(title ? `${title}: ${text}` : text, 'system') } catch {} }
@@ -117,21 +121,30 @@ export class Toast {
     // sagen, OHNE dass sich sofort ein Fenster über die Szene legt — wer
     // antworten will, tippt auf die Meldung. Das Fenster aufzudrängen hat die
     // Sicht in genau dem Moment blockiert, in dem man die Figur ansieht.
-    el.classList.add('klickbar')
-    el.setAttribute('role', 'button')
-    el.setAttribute('tabindex', '0')
-    el.title = 'Öffnet den Chat'
-    const oeffnen = () => {
-      el.classList.remove('show')
-      setTimeout(() => el.remove(), 200)
-      try { onClick ? onClick() : window.ajnaLogPanel?.open() } catch (err) {
-        console.warn('[toast] Öffnen:', err?.message || err)
+    //
+    // `klickbar: false` for a hint that asks the player to tap the scene
+    // ("Tippe in die Szene …"): the toast sits at the bottom centre, exactly
+    // where a near object is — and caught the tap meant for it, opening the
+    // log instead (placing from the inventory, 07.12.2026). Such a hint is
+    // only to be read; the tap goes through to what lies beneath.
+    if (!klickbar) el.classList.add('unanklickbar')
+    if (klickbar) {
+      el.classList.add('klickbar')
+      el.setAttribute('role', 'button')
+      el.setAttribute('tabindex', '0')
+      el.title = 'Öffnet den Chat'
+      const oeffnen = () => {
+        el.classList.remove('show')
+        setTimeout(() => el.remove(), 200)
+        try { onClick ? onClick() : window.ajnaLogPanel?.open() } catch (err) {
+          console.warn('[toast] Öffnen:', err?.message || err)
+        }
       }
+      el.addEventListener('click', oeffnen)
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); oeffnen() }
+      })
     }
-    el.addEventListener('click', oeffnen)
-    el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); oeffnen() }
-    })
 
     this.container.appendChild(el)
 

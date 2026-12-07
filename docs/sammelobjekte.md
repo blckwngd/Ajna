@@ -120,6 +120,11 @@ entscheidet für Karte, AR, Minimap und Nähe-Liste gemeinsam, was gezeigt wird.
   Figur. Das Stück (oder der ganze Stapel) landet am Sammelobjekt, Versatz 0.
   Tippt man ein gewöhnliches Objekt an, wird an dessen Stelle abgelegt; neben
   alles andere wie bisher. Voraussetzung: `edit` auf dem Sammelobjekt.
+  Der Hinweis „Tippe in die Szene …" ist bewusst **nicht** anklickbar
+  (`klickbar: false`), und solange er steht, fängt auch keine andere Meldung
+  im Stapel einen Tipp: Die Toasts stehen unten in der Mitte, genau dort, wo
+  ein nahes Objekt im Bild ist — als klickbarer Toast fing der Hinweis den
+  Tipp ab und öffnete den Verlauf, das Stück blieb im Rucksack (07.12.2026).
 * **Herausnehmen** im Kontextmenü oder im Editor — eine Ebene höher, die
   Weltlage bleibt.
 * **Editor:** Abschnitt „Sammelobjekt" (Haken „Enthält Objekte", Abzeichen,

@@ -1076,7 +1076,7 @@ async function init() {
       _placing = { rec, ids: liste }
       window.map.getContainer().style.cursor = 'crosshair'
       const was = liste.length > 1 ? `${liste.length}× „${rec.name || 'Objekt'}"` : `„${rec.name || 'Objekt'}"`
-      toast.show(`Tippe auf die Karte – oder auf ein Sammelobjekt –, um ${was} zu platzieren`, { title: 'Platzieren' })
+      toast.show(`Tippe auf die Karte – oder auf ein Sammelobjekt –, um ${was} zu platzieren`, { title: 'Platzieren', klickbar: false })
     },
     getDevices: () => inventoryDevices(_hub),
   })

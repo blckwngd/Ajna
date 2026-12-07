@@ -1599,13 +1599,17 @@ async function init() {
     return root.getAbsolutePosition ? root.getAbsolutePosition() : root.position
   }
 
-  const pickGameObjectTolerant = (px, py) => {
+  const pickGameObjectTolerant = (cssX, cssY) => {
     const cam = scene.activeCamera
     if (!cam) return null
     const rw = engine.getRenderWidth(), rh = engine.getRenderHeight()
-    // pointerX/Y + Vector3.Project liegen im Render-Pixel-Raum; Toleranz in
-    // CSS-px → mit dem Render/CSS-Verhältnis skalieren (DPI-unabhängig).
+    // scene.pointerX/Y are CSS pixels (clientX minus the canvas edge);
+    // Vector3.Project answers in render pixels. The two differ as soon as the
+    // adaptive render scale is above 1 (phones under load) — compared raw, the
+    // fallback missed by a quarter of the screen at the bottom edge. So the
+    // tap is scaled into render pixels, like the tolerance.
     const dpr = rw / (canvas.clientWidth || rw)
+    const px = cssX * dpr, py = cssY * dpr
     const tol = TOUCH_TOLERANCE_CSS * dpr
     const band = SCREEN_TIE_BAND * dpr
     const vp = cam.viewport.toGlobal(rw, rh)
@@ -1704,8 +1708,10 @@ async function init() {
     _placingRecord = { rec, ids: Array.isArray(ids) && ids.length ? ids : [rec.id] }
     if (!_toast) _toast = new Toast()
     const n = _placingRecord.ids.length
+    // Not clickable: the hint lies where a near object is shown, and a tap on
+    // it must reach the object, not open the log.
     _toast.show(`Tippe in die Szene – oder auf ein Sammelobjekt –, um ${n > 1 ? `${n}× ` : ''}„${rec.name || 'Objekt'}" abzulegen`,
-      { title: 'Platzieren' })
+      { title: 'Platzieren', klickbar: false })
   }
 
   // In der Mobile-Shell stellt map.js bereits ein GLOBALES Inventar (body-FAB,
@@ -1747,7 +1753,7 @@ async function init() {
       _placingRecord = { rec, ids: liste }
       if (!_toast) _toast = new Toast()
       const was = liste.length > 1 ? `${liste.length}× „${rec.name || 'Objekt'}"` : `„${rec.name || 'Objekt'}"`
-      _toast.show(`Tippe in die Szene – oder auf ein Sammelobjekt –, um ${was} abzulegen`, { title: 'Platzieren' })
+      _toast.show(`Tippe in die Szene – oder auf ein Sammelobjekt –, um ${was} abzulegen`, { title: 'Platzieren', klickbar: false })
     },
     getDevices: () => inventoryDevices(accessories),
   })

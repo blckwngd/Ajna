@@ -1713,6 +1713,26 @@ console.log('\n── Toast als Weg ins Gespräch')
     /klickbar \{[^}]*pointer-events: auto/.test(t))
   check('der Container bleibt ansonsten durchlaessig',
     /ajna-toast-container \{[\s\S]{0,900}pointer-events: none/.test(t))
+  // DER HINWEIS FING DEN TIPP AB (07.12.2026): „Tippe in die Szene …" stand
+  // als klickbarer Toast unten in der Mitte — genau dort, wo ein nahes Objekt
+  // im Bild ist. Der Tipp auf das Sammelobjekt öffnete den Verlauf, und das
+  // Stück blieb im Rucksack. Ein Hinweis zum Tippen darf selbst nichts fangen.
+  check('ein Toast kann unanklickbar sein', /klickbar = true \} = \{\}\) \{/.test(t) && /if \(klickbar\) \{\s*\n\s*el\.classList\.add\('klickbar'\)/.test(t))
+  // Auch eine ÄLTERE klickbare Meldung direkt über dem Hinweis fing den Tipp
+  // (im Nachbau: „Kamera nicht verfügbar"). Solange ein Tipp-Hinweis steht,
+  // ist der ganze Stapel durchlässig.
+  check('solange ein Tipp-Hinweis steht, fängt kein Toast den Tipp',
+    /if \(!klickbar\) el\.classList\.add\('unanklickbar'\)/.test(t)
+    && /\.ajna-toast-container:has\(\.ajna-toast\.unanklickbar\) \.ajna-toast \{ pointer-events: none; \}/.test(t))
+  const mainSrc = readFileSync(new URL('../client/main.js', import.meta.url), 'utf8')
+  const mapSrc = readFileSync(new URL('../client/map.js', import.meta.url), 'utf8')
+  check('die Platzieren-Hinweise lassen den Tipp durch',
+    (mainSrc.match(/Tippe in die Szene – oder auf ein Sammelobjekt –[^\n]*\n?[^\n]*klickbar: false/g) || []).length === 2
+    && /Tippe auf die Karte – oder auf ein Sammelobjekt –[^\n]*klickbar: false/.test(mapSrc))
+  // scene.pointerX ist CSS, Vector3.Project ist Render — bei Render-Scale > 1
+  // (Telefon unter Last) lagen die beiden bis zu ein Viertel Bildschirm auseinander.
+  check('der tolerante Pick rechnet den Tipp in Render-Pixel um',
+    /const pickGameObjectTolerant = \(cssX, cssY\) =>[\s\S]{0,900}const px = cssX \* dpr, py = cssY \* dpr/.test(mainSrc))
 
   const shell = readFileSync(new URL('../client/core/MobileShell.js', import.meta.url), 'utf8')
   // „Sprechen" legte den Verlauf sofort ueber die Szene — genau dann, wenn man
