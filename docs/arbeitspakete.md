@@ -254,6 +254,11 @@ Schreibvorgänge ohne Serverwahl gehen jetzt nicht mehr an einen getrennten
 Standard (`AjnaManager._writeTarget`: einziger verbundener Server springt
 ein, sonst klare Fehlermeldung), „Als Standard" steht in der Serverzeile,
 Fehler beim Anlegen am Tag erscheinen als Toast.
+Abnahme Mobil + Telemetrie (09.12., Dev-Server, fixierter Tag 0 als Bezug
+neben mobilem Tag 7): Objekt folgt dem Tag und wird geschrieben (GPS 14 m →
+vertrauenswürdig); fremder Eintrag → `telemetryFresh` exakt 10 s, Beobachter
+schweigt (Zähler `deferred`), danach frei. Schritt 3 damit am Gerät
+abgenommen bis auf das Hochladen von Bild-Markern.
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
 Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,
