@@ -46,10 +46,27 @@ export function pickDefaultCamera(devices) {
   }
   return best
 }
+/**
+ * The device list WITH labels. Chromium names the cameras only after the page
+ * has used a camera permission — on the first start the list is nameless, the
+ * default pick finds nothing and `facingMode` alone takes the ultra-wide (seen
+ * on the Fairphone 5, 09.12.2026). Then open any back camera once, small, stop
+ * it and ask again (the 8th Wall engine does the same).
+ */
+export async function enumerateLabelled() {
+  const md = navigator.mediaDevices
+  let devs = await md.enumerateDevices()
+  const cams = devs.filter(d => d.kind === 'videoinput')
+  if (!cams.length || cams.some(d => d.label)) return devs
+  let probe = null
+  try { probe = await md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 } }, audio: false }) } catch { return devs }
+  try { devs = await md.enumerateDevices() } finally { try { probe.getTracks().forEach(t => t.stop()) } catch {} }
+  return devs
+}
 export async function cameraConstraints() {
   let id = null
   try { id = localStorage.getItem(CAMERA_ID_KEY) || null } catch {}
-  if (!id) { try { id = pickDefaultCamera(await navigator.mediaDevices.enumerateDevices())?.id || null } catch {} }
+  if (!id) { try { id = pickDefaultCamera(await enumerateLabelled())?.id || null } catch {} }
   if (!id) return CAMERA_CONSTRAINTS
   return { video: { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }
 }

@@ -5077,6 +5077,13 @@ console.log('\n── ArUco-Marker im Client')
     /strideFor\(\(m\.grabMs \|\| 0\), this\.cfg\.budgetMs\)/.test(aruco) && /1000 \/ cfg\.maxHz/.test(worker))
   check('die Bild-Targets lesen die Verankerung über anchors.js',
     /import \{ anchorOf \} from '\.\/anchors\.js'/.test(mt) && /tag\.kind !== 'image'/.test(mt))
+  check('ohne Kamera-Beschriftungen öffnet die Vorgabe-Wahl einmal kurz eine Kamera, sonst nähme facingMode die Weitwinkel',
+    /export async function enumerateLabelled\(\)/.test(pass) && /if \(!cams\.length \|\| cams\.some\(d => d\.label\)\) return devs/.test(pass)
+    && /probe\.getTracks\(\)\.forEach\(t => t\.stop\(\)\)/.test(pass) && /pickDefaultCamera\(await enumerateLabelled\(\)\)/.test(pass))
+  check('mit laufender Engine verweigert sich die Blatt-Kalibrierung (Engine wählt die Kamera, Intrinsics gelten)',
+    /blockedReason\(\) \{\n    return this\.tracking\.tracker\?\.active \?/.test(src('../client/core/ArucoCalibrationHud.js'))
+    && /if \(this\._blocked\) \{\n      root\.querySelector\('\.aruco-calib-hint'\)\.textContent = this\._blocked/.test(src('../client/core/ArucoCalibrationHud.js'))
+    && /if \(this\._blocked\) \{ this\._blocked = null; return \}/.test(src('../client/core/ArucoCalibrationHud.js')))
   check('die Kalibrierung ist aus den Einstellungen erreichbar und nennt das Blatt',
     /data-action="aruco-calibrate"/.test(shell) && /ajna:aruco-calibrate/.test(main) && /print\.html\?ids=0-11&amp;mm=30/.test(shell))
   check('die Bibliothek liegt als CommonJS unter core/vendor, mit Herkunft',

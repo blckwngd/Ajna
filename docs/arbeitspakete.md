@@ -228,7 +228,12 @@ mitgefunden: der tolerante Pick verglich CSS- mit Render-Pixeln (bei
 Render-Scale > 1 bis zu ein Viertel Bildschirm daneben), behoben. Zweiter
 Fund am Gerät (09.12.): die Mengenabfrage „wie viele ablegen?" blitzte nur
 auf — `onObjectsChanged` feuert dort 4×/s und zeichnete die Fußzeile jedes
-Mal neu; die Frage übersteht jetzt das Neuzeichnen.
+Mal neu; die Frage übersteht jetzt das Neuzeichnen. Kalibrierung (09.12.):
+der Nutzer maß 0,343 — das war die Weitwinkel, denn SLAM lief, und mit SLAM
+wählt die Engine die Kamera (Fairphone 5 → Weitwinkel); das Panel verweigert
+sich jetzt bei laufender Engine, und die Passthrough-Vorgabe holt sich beim
+ersten Start die Kamera-Labels (`marker.md`, „Welche Kamera").
+Hauptkamera-Kalibrierung weiter offen: SLAM aus, dann messen.
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
 Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,

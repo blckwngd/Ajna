@@ -538,7 +538,16 @@ virtuellen Kamera. Zwei Folgen im Code:
   `ArPassthrough` die am niedrigsten nummerierte Rückkamera (`pickDefaultCamera`:
   Android-Konvention, ID 0 = primäre Rückkamera; Labels gibt es erst nach der
   Kamerafreigabe, davor entscheidet weiter `facingMode`). Am Gerät geprüft:
-  „camera 0, facing back", 1920×1080.
+  „camera 0, facing back", 1920×1080. Nachtrag 09.12.: beim ersten Start
+  der App sind die Labels leer, die Wahl ging leer aus und `facingMode` nahm
+  wieder die Weitwinkel — `enumerateLabelled` öffnet dann einmal kurz eine
+  Rückkamera (320 px), stoppt sie und fragt erneut (die Engine macht es
+  genauso). **Mit SLAM wählt die Engine die Kamera**, am Fairphone 5 die
+  Weitwinkel (ihre Geräteliste greift nur bei Samsung/Huawei/ASUS, sonst
+  `facingMode`); der Detektor rechnet dann mit ihren Intrinsics. Das
+  Kalibrier-Panel verweigert sich darum bei laufender Engine — gemessen hätte
+  es den Canvas-Ausschnitt der Weitwinkel (0,34 statt 0,38 wegen des
+  Cover-Zuschnitts) und den Rückfallwert `ajna.aruco.fn` überschrieben.
 * **Kalibrierung je Kamera.** `ajna.aruco.fn_by_camera` hält f/Kante je
   Track-Label (es überlebt eine gelöschte deviceId); `ajna.aruco.fn` bleibt der
   letzte Wert für Aufrufer ohne Kamera. Detektor, Kalibrier-Panel und

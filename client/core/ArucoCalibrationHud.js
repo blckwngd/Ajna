@@ -16,8 +16,18 @@ export class ArucoCalibrationHud {
 
   get active() { return !!this._root }
 
+  /** Why no calibration can run now, or null: with the engine running the
+   *  picture is ITS canvas — its own camera choice (the ultra-wide on the
+   *  Fairphone 5) and crop, focal length from its intrinsics. A sheet
+   *  measurement there would land on the wrong camera and overwrite the
+   *  passthrough's fallback value (09.12.2026). */
+  blockedReason() {
+    return this.tracking.tracker?.active ? t('Zum Kalibrieren SLAM ausschalten – mit SLAM wählt die Engine die Kamera.') : null
+  }
+
   start() {
     if (this._root) return
+    this._blocked = this.blockedReason()
     const root = document.createElement('div')
     root.className = 'aruco-calib'
     Object.assign(root.style, {
@@ -39,6 +49,12 @@ export class ArucoCalibrationHud {
     this._ok = root.querySelector('.aruco-calib-ok')
     this._ok.addEventListener('click', () => this.finish(true))
     root.querySelector('.aruco-calib-cancel').addEventListener('click', () => this.finish(false))
+    if (this._blocked) {
+      root.querySelector('.aruco-calib-hint').textContent = this._blocked
+      this._status.textContent = ''
+      this._ok.style.display = 'none'
+      return
+    }
     this.tracking.startCalibration({ onUpdate: (s) => this._render(s) })
   }
 
@@ -58,8 +74,9 @@ export class ArucoCalibrationHud {
 
   finish(save) {
     if (!this._root) return
-    const result = this.tracking.finishCalibration(save)
     this._root.remove(); this._root = null
+    if (this._blocked) { this._blocked = null; return }
+    const result = this.tracking.finishCalibration(save)
     this.onDone(result, !!save && !!result?.fn)
   }
 }
