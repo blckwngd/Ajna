@@ -69,6 +69,7 @@ export class ArucoTracking {
     this._jit = { rawPx: [], smoothPx: [], relMm: [] }   // Zitter-Diagnose je Erkennung (letzte 45)
     this._objects = []
     this._cands = new Map()       // "dict:id" → [{objId, lat, lon, alt, headingDeg, tag, d}] nearest first
+    this._far = new Map()         // the same for EVERY known anchor, no radius: a unique tag ID identifies itself
     this._anchored = null
     this._ignored = new Set()     // "dict:id" für diese Sitzung ausgeblendet (Antippen → Ignorieren)
     this.telemetryFresh = null    // (objId) => boolean, vom MobileAnchorWriter gesetzt
@@ -126,7 +127,7 @@ export class ArucoTracking {
     if (!this.geo?.origin) return
     const p = this.getPlayerLocal?.()
     if (!p) return
-    const cands = new Map()
+    const cands = new Map(), far = new Map()
     let anchored = 0, nearestM = Infinity, nearestId = null
     // Indoors GPS reported 100 m accuracy and moved the player 184 m in the scene
     // while a MOBILE tag (no snap holding the player) was tracked → the tag left
@@ -147,18 +148,19 @@ export class ArucoTracking {
       const d = Math.hypot(l.x - p.x, l.z - p.z)
       anchored++
       if (d < nearestM) { nearestM = d; nearestId = o.id }
-      if (d > radius && now - (this._seenAt.get(o.id) || 0) > STICKY_MS) continue
+      const near = d <= radius || now - (this._seenAt.get(o.id) || 0) <= STICKY_MS
       const alt = a.legacy?.alt != null ? a.legacy.alt : (Number.isFinite(o.altitude) ? o.altitude : 1.2)
       const headingDeg = a.legacy?.headingDeg != null ? a.legacy.headingDeg : (+o.heading || 0)
       for (const tag of tags) {
         const key = arucoKey(tag)
-        const list = cands.get(key) || []
-        list.push({ objId: o.id, lat: o.lat, lon: o.lon, alt, headingDeg, tag, mode: a.mode, d })
-        cands.set(key, list)
+        const c = { objId: o.id, lat: o.lat, lon: o.lon, alt, headingDeg, tag, mode: a.mode, d }
+        far.set(key, [...(far.get(key) || []), c])
+        if (near) cands.set(key, [...(cands.get(key) || []), c])
       }
     }
     for (const list of cands.values()) list.sort((a, b) => a.d - b.d)
     this._cands = cands
+    this._far = far
     this._anchored = { count: anchored, nearestM: Number.isFinite(nearestM) ? nearestM : null, nearestId }
   }
 
@@ -421,7 +423,14 @@ export class ArucoTracking {
       const side = sideOf(m.corners)
       if (side * (m.pxScale || 1) < this.cfg.minSide) continue   // minimum in PROCESSED pixels (follow window is sharper)
       const key = `${m.dict}:${m.id}`
-      const list = this._cands.get(key)
+      let list = this._cands.get(key)
+      if (!list || !list.length) {
+        // Nothing within reach: the radius only ever told duplicates apart, so a
+        // tag ID carried by exactly one known anchor identifies itself however
+        // far GPS puts the player (indoors it drifted 300 m, 09.12.2026).
+        const f = this._far.get(key)
+        if (f && f.length === 1) list = f
+      }
       if (!list || !list.length) continue
       const cand = list[0]
       seen.add(key)

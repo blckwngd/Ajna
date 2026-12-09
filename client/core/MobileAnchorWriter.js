@@ -15,15 +15,21 @@ const MIN_TURN_DEG = 3
 const BACKOFF_MS = 60000
 const TELEMETRY_FRESH_MS = 10000   // a foreign write keeps the observer quiet this long
 const OWN_WINDOW_MS = 3000         // record changes this soon after our own write are ours
+const TRUSTED_GPS_M = 25           // observer position counts as known below this GPS accuracy
+const TRUSTED_SNAP_MS = 10000      // … or this soon after a fixed tag placed the player
 
 export class MobileAnchorWriter {
   /**
    * @param {{geo:object, manager:object, lock:object, getObject:(id:string)=>object|null,
    *          getRecord:(id:string)=>object|null, anchorOf:(rec:object)=>object|null}} o
    */
-  constructor({ geo, manager, lock, getObject, getRecord, anchorOf }) {
+  constructor({ geo, manager, lock, getObject, getRecord, anchorOf, getGpsAccuracyM = null, getLastFixedSnapAt = null }) {
     this.geo = geo; this.manager = manager; this.lock = lock
     this.getObject = getObject; this.getRecord = getRecord; this.anchorOf = anchorOf
+    this.getGpsAccuracyM = getGpsAccuracyM        // () => metres, or null
+    this.getLastFixedSnapAt = getLastFixedSnapAt  // () => performance.now() of the last fixed-tag snap
+    this.untrusted = 0          // writes skipped because the observer's own position is not known well enough
+    this._untrustedWarned = false
     this.enabled = true
     this._last = new Map()      // id → { lat, lon, heading, at }
     this._backoff = new Map()   // id → until
@@ -52,10 +58,34 @@ export class MobileAnchorWriter {
     return st
   }
 
+  /**
+   * Is the observer's own position good enough to derive an object's from it?
+   * The written pose is observer position + relative vector: with indoor GPS at
+   * 100 m "accuracy" the player drifted 300 m and a mobile object would have
+   * walked along (09.12.2026). Trusted: a decent GPS fix, or a fixed tag that
+   * placed the player a moment ago (the intended setup — a fixed reference next
+   * to the mobile object).
+   */
+  observerTrusted(now = this.now()) {
+    let acc = null, snapAt = 0
+    try { acc = this.getGpsAccuracyM?.() } catch {}
+    try { snapAt = this.getLastFixedSnapAt?.() || 0 } catch {}
+    if (snapAt && now - snapAt < TRUSTED_SNAP_MS) return true
+    if (!this.getGpsAccuracyM) return true          // nobody measures → old behaviour
+    return Number.isFinite(acc) && acc <= TRUSTED_GPS_M
+  }
+
   /** Per frame. */
   update(now = this.now()) {
     if (!this.enabled || !this.geo?.origin) return
-    for (const id of this.lock.lockedIds?.() || []) {
+    const locked = this.lock.lockedIds?.() || []
+    if (locked.length && !this.observerTrusted(now)) {
+      this.untrusted++
+      if (!this._untrustedWarned) { this._untrustedWarned = true; console.warn('[anchor] eigene Lage zu ungenau (GPS > 25 m, kein fixierter Tag) — mobile Objekte werden nicht geschrieben') }
+      return
+    }
+    this._untrustedWarned = false
+    for (const id of locked) {
       if (this._inflight.has(id)) continue
       if ((this._backoff.get(id) || 0) > now) continue
       const rec = this.getRecord(id)

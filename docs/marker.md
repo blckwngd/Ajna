@@ -587,9 +587,16 @@ also fiel der Tag aus dem 25-m-Kandidatenkreis. Jetzt wächst der Radius auf
 das Doppelte der GPS-Genauigkeit, und ein in der letzten Minute erkannter Tag
 bleibt Kandidat, egal was der Abstand sagt (`STICKY_MS`). Offen bleibt die
 Kehrseite: der Beobachter schreibt die Lage eines mobilen Objekts aus seiner
-eigenen, GPS-getragenen Position — springt die, springt das Objekt mit. Ein
-mobiler Tag ohne festen Bezug (zweiter, fixierter Tag im Bild, UWB oder SLAM
-mit plausiblem Fix) ist nur so genau wie das GPS des Beobachters.
+eigenen, GPS-getragenen Position — springt die, springt das Objekt mit. Darum
+zwei weitere Regeln (gleicher Tag, GPS wanderte danach auf 316 m): (1) ein
+Tag, dessen ID genau **ein** bekanntes Objekt trägt, identifiziert sich
+selbst, egal wie weit GPS den Spieler setzt — der Radius dient nur noch dazu,
+**Dubletten** auseinanderzuhalten (`_far`); (2) der Beobachter schreibt
+mobile Lagen nur, wenn seine eigene Position belastbar ist: GPS-Genauigkeit
+≤ 25 m oder ein fixierter Tag hat ihn in den letzten 10 s gesetzt
+(`MobileAnchorWriter.observerTrusted`, Zähler `untrusted`). Der gedachte
+Aufbau ist also: **fixierter Tag als Bezug neben dem mobilen Objekt** — drinnen
+ohne ihn bleibt das mobile Objekt, wo es ist.
 * **Kalibrierung je Kamera.** `ajna.aruco.fn_by_camera` hält f/Kante je
   Track-Label (es überlebt eine gelöschte deviceId); `ajna.aruco.fn` bleibt der
   letzte Wert für Aufrufer ohne Kamera. Detektor, Kalibrier-Panel und

@@ -439,6 +439,7 @@ async function init() {
   // Kamera, SLAM-Position, gemessene Skala u/m, Zeitstempel). SLAM trägt die
   // Bewegung davon weiter, bis Zeit-/Distanz-Budget erschöpft ist.
   let _markerAnchor = null
+  let _lastFixedSnapAt = 0   // performance.now() of the last fixed-tag snap — the observer's position is trusted for a while
   window.addEventListener('ajna:slam-realign', () => { _slamTheta = null; _slamOrigin = null })   // Nord + Ursprung neu
   // Eine Figur hat etwas gesagt (MessageLogPanel._onChat): Sprechblase über
   // ihr, zusätzlich zum Toast — so sieht man, WER gesprochen hat.
@@ -817,7 +818,7 @@ async function init() {
         const target = _markerSnapTarget(q, snap)
         if (snap.kind === 'aruco') {
           const at = arucoTracking?._last?.at || 0
-          if (at !== _snapAppliedAt) { _snapAppliedAt = at; player.root.position.set(target.x - _camBase.x, target.y - _camBase.y, target.z - _camBase.z) }
+          if (at !== _snapAppliedAt) { _snapAppliedAt = at; _lastFixedSnapAt = performance.now(); player.root.position.set(target.x - _camBase.x, target.y - _camBase.y, target.z - _camBase.z) }
         }
         // Anker für die Koppelnavigation: Geo-Ziel + SLAM-Position + GEMESSENE
         // Skala dieses Frames (der Marker misst die SLAM-Einheiten!).
@@ -972,7 +973,7 @@ async function init() {
           // Nachführen pro Bild ließ die Welt beim Schwenken hinterherziehen.
           const at = arucoTracking?._last?.at || 0
           if (msnap.kind !== 'aruco' || at !== _snapAppliedAt) {
-            _snapAppliedAt = at
+            _snapAppliedAt = at; _lastFixedSnapAt = performance.now()
             const target = _markerSnapTarget(q, msnap)
             const rp = player.root.position
             rp.set(target.x - _camBase.x, target.y - _camBase.y, target.z - _camBase.z)
@@ -2350,6 +2351,8 @@ async function init() {
     geo, manager: ajnaManager, lock: anchorLock, anchorOf,
     getObject: (id) => objectMap.get(id) || null,
     getRecord: (id) => ajnaManager.getObjectById?.(id) || null,
+    getGpsAccuracyM: () => { const a = window.gps?.data?.accuracy; return Number.isFinite(a) ? a : null },
+    getLastFixedSnapAt: () => _lastFixedSnapAt,
   })
   window.mobileAnchorWriter = mobileWriter
   // Frische Telemetrie (Agent schreibt die Roboterlage) macht den mobilen Tag zur Referenz.
