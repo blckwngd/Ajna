@@ -25,6 +25,7 @@ import { centerCorners, sideOf, focalFromIntrinsics, focalFromNorm, relCamFromPo
 
 const RADIUS_M = 25           // same activation radius as the image markers
 const TICK_MS = 3000          // candidate selection rhythm
+const STICKY_MS = 60000       // a tag seen this recently stays a candidate whatever the distance
 const SNAP_MAX_AGE_MS = 250   // a snap older than this is stale
 const MIN_CALIB_FRAMES = 100  // accepted frames before "Übernehmen" makes sense
 const DICT_CODES = { ARUCO_MIP_36h12: 250, ARUCO: 1024, ARUCO_4X4_1000: 1000 }
@@ -34,7 +35,9 @@ export class ArucoTracking {
    * @param {{worldTracker?:object, arPassthrough?:object, geo:object, appCanvas?:HTMLCanvasElement,
    *          getPlayerLocal:()=>({x:number,z:number}|null), getRecordName?:(id:string)=>string}} o
    */
-  constructor({ worldTracker, arPassthrough, geo, appCanvas, getPlayerLocal, getRecordName, getCameraKey = null }) {
+  constructor({ worldTracker, arPassthrough, geo, appCanvas, getPlayerLocal, getRecordName, getCameraKey = null, getGpsAccuracyM = null }) {
+    this.getGpsAccuracyM = getGpsAccuracyM   // () => metres of the current fix, or null — widens the candidate radius
+    this._seenAt = new Map()                 // objId → performance.now() of the last identified sighting
     this.tracker = worldTracker || null
     this.passthrough = arPassthrough || null
     this.getCameraKey = getCameraKey   // () => track label of the running camera — its own calibration counts
@@ -125,6 +128,15 @@ export class ArucoTracking {
     if (!p) return
     const cands = new Map()
     let anchored = 0, nearestM = Infinity, nearestId = null
+    // Indoors GPS reported 100 m accuracy and moved the player 184 m in the scene
+    // while a MOBILE tag (no snap holding the player) was tracked → the tag left
+    // the 25 m radius and showed as unknown (Fairphone 5, 09.12.2026). The
+    // radius grows with the GPS error, and a tag identified within the last
+    // minute stays a candidate whatever the distance says.
+    const now = performance.now()
+    let acc = null
+    try { acc = this.getGpsAccuracyM?.() } catch {}
+    const radius = Math.max(this.cfg.radiusM, Number.isFinite(acc) ? 2 * acc : 0)
     for (const o of this._objects) {
       if (!o || !Number.isFinite(o.lat) || !Number.isFinite(o.lon)) continue
       const a = anchorOf(o)
@@ -135,7 +147,7 @@ export class ArucoTracking {
       const d = Math.hypot(l.x - p.x, l.z - p.z)
       anchored++
       if (d < nearestM) { nearestM = d; nearestId = o.id }
-      if (d > this.cfg.radiusM) continue
+      if (d > radius && now - (this._seenAt.get(o.id) || 0) > STICKY_MS) continue
       const alt = a.legacy?.alt != null ? a.legacy.alt : (Number.isFinite(o.altitude) ? o.altitude : 1.2)
       const headingDeg = a.legacy?.headingDeg != null ? a.legacy.headingDeg : (+o.heading || 0)
       for (const tag of tags) {
@@ -413,6 +425,7 @@ export class ArucoTracking {
       if (!list || !list.length) continue
       const cand = list[0]
       seen.add(key)
+      this._seenAt.set(cand.objId, performance.now())
       m.corners = this._smoothCorners(key, m.corners)
       const centred = centerCorners(m.corners, frame.width, frame.height)
       const posit = this._posit(cand.tag.sizeM * 1000, f)

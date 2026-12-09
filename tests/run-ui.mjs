@@ -5084,6 +5084,10 @@ console.log('\n── ArUco-Marker im Client')
     /import \{ listCameras \} from '\.\/ArPassthrough\.js'/.test(shell) && /async _refreshCameraList\(\) \{/.test(shell)
     && /if \(tabId === 'settings'\) this\._refreshCameraList\(\)/.test(shell) && /\(await listCameras\(\)\)\.filter\(c => c\.id\)/.test(shell) && !/import\('\.\/ArPassthrough\.js'\)/.test(shell))
   const wt = src('../client/core/WorldTracker.js')
+  check('der Kandidatenradius wächst mit der GPS-Genauigkeit, ein erkannter Tag bleibt eine Minute Kandidat (GPS trug den Spieler 184 m weg)',
+    /const STICKY_MS = 60000/.test(aruco) && /const radius = Math\.max\(this\.cfg\.radiusM, Number\.isFinite\(acc\) \? 2 \* acc : 0\)/.test(aruco)
+    && /if \(d > radius && now - \(this\._seenAt\.get\(o\.id\) \|\| 0\) > STICKY_MS\) continue/.test(aruco)
+    && /this\._seenAt\.set\(cand\.objId, performance\.now\(\)\)/.test(aruco) && /getGpsAccuracyM: \(\) => \{ const a = window\.gps\?\.data\?\.accuracy/.test(main))
   check('die Kamerawahl speichert das Label, nicht die deviceId (wechselt in der WebView je Start); passt nichts mehr, zurück auf Automatisch',
     /cams\.find\(d => d\.label === want \|\| d\.deviceId === want\)/.test(pass) && /o\.value = c\.label; o\.textContent = c\.label/.test(shell)
     && /if \(chosen && cams\.length && !cams\.some\(c => c\.label === chosen\)\)/.test(shell))

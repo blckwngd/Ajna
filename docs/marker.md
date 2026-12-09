@@ -578,6 +578,18 @@ virtuellen Kamera. Zwei Folgen im Code:
   (gemessen 09.12.: gespeicherte ID passte zu nichts → `OverconstrainedError`
   → `facingMode` → Weitwinkel); eine Wahl, zu der keine Kamera mehr passt,
   fällt auf „Automatisch" zurück.
+
+**Kandidaten und GPS (09.12.2026):** Beim Abnehmen des Modus „Mobil" wurde
+Tag 7 mitten im Verfolgen grau (unbekannt). Gemessen: das GPS meldete drinnen
+100 m Genauigkeit und setzte den Spieler in der Szene 184 m weit weg; bei
+fixierten Tags hält der Snap den Spieler, bei mobilen gibt es keinen Snap,
+also fiel der Tag aus dem 25-m-Kandidatenkreis. Jetzt wächst der Radius auf
+das Doppelte der GPS-Genauigkeit, und ein in der letzten Minute erkannter Tag
+bleibt Kandidat, egal was der Abstand sagt (`STICKY_MS`). Offen bleibt die
+Kehrseite: der Beobachter schreibt die Lage eines mobilen Objekts aus seiner
+eigenen, GPS-getragenen Position — springt die, springt das Objekt mit. Ein
+mobiler Tag ohne festen Bezug (zweiter, fixierter Tag im Bild, UWB oder SLAM
+mit plausiblem Fix) ist nur so genau wie das GPS des Beobachters.
 * **Kalibrierung je Kamera.** `ajna.aruco.fn_by_camera` hält f/Kante je
   Track-Label (es überlebt eine gelöschte deviceId); `ajna.aruco.fn` bleibt der
   letzte Wert für Aufrufer ohne Kamera. Detektor, Kalibrier-Panel und

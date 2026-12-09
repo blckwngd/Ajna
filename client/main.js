@@ -2259,6 +2259,7 @@ async function init() {
     getPlayerLocal: () => player?.root?.position || null,
     getRecordName: (id) => ajnaManager.getObjectById?.(id)?.name || id,
     getCameraKey: () => arPassthrough.cameraLabel,
+    getGpsAccuracyM: () => { const a = window.gps?.data?.accuracy; return Number.isFinite(a) ? a : null },
   })
   arucoTracking.enabled = ARUCO_ENABLED
   window.arucoTracking = arucoTracking   // Konsole: arucoTracking.stats(), ajnaArucoCfg.budgetMs …

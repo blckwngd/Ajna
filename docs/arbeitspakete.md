@@ -239,6 +239,11 @@ Hauptkamera kalibriert (09.12.): 0,734; Kameraliste der Einstellungen füllt
 sich jetzt bei jedem Öffnen (vorher einmal beim Start, da noch namenlos).
 Entscheidung 09.12.: auch die SLAM-Engine öffnet die gewählte Kamera
 (`WorldTracker._pinCamera`), vorher nahm sie am Fairphone 5 die Weitwinkel.
+Abnahme Editor-Liste (09.12.): in Ordnung. Modus „Mobil": Tag wurde beim
+Verfolgen grau — GPS (100 m) trug den Spieler 184 m weg, kein Snap bei
+mobilen Tags; Kandidatenradius wächst jetzt mit der GPS-Genauigkeit, erkannte
+Tags bleiben eine Minute Kandidat. Offen: mobile Lage ist nur so gut wie die
+Beobachterposition (`marker.md`, „Kandidaten und GPS").
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
 Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,
