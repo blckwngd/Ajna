@@ -26,6 +26,7 @@ import { infoHint } from './InfoHint.js'
 import { NearbyList } from './NearbyList.js'
 import { ObjectActions } from './ObjectActions.js'
 import { Toast } from './Toast.js'
+import { listCameras } from './ArPassthrough.js'
 import { interactionReply, protokolliereInteraktion } from './InteractionReply.js'
 import { privacy } from './PrivacyPolicy.js'
 import { messageLog, CATS } from './MessageLog.js'
@@ -598,6 +599,7 @@ export class MobileShell {
     } else {
       window.arPause?.()
     }
+    if (tabId === 'settings') this._refreshCameraList()
 
     // „Objekte"-Liste nur bei offenem Tab live halten (Subscription + Timer).
     this._nearby?.setActive(tabId === 'nearby')
@@ -1289,6 +1291,23 @@ export class MobileShell {
       </section>`
   }
 
+  /** Fill the camera select with the back cameras the browser names right now;
+   *  entries without a deviceId (no permission yet) are useless and skipped. */
+  async _refreshCameraList() {
+    const camSel = document.querySelector('#mobileSettings [data-field="ar-camera"]')
+    if (!camSel) return
+    let cams = []
+    try { cams = (await listCameras()).filter(c => c.id) } catch {}
+    let chosen = ''
+    try { chosen = localStorage.getItem('ajna.ar.camera_id') || '' } catch {}
+    for (const o of [...camSel.options]) if (o.value) o.remove()
+    for (const c of cams) {
+      const o = document.createElement('option'); o.value = c.id; o.textContent = c.label
+      if (c.id === chosen) o.selected = true
+      camSel.appendChild(o)
+    }
+  }
+
   _renderSettings() {
     // Zusatzfunktionen nur auf Wunsch — siehe core/advancedMode.js.
     const erweitert = isAdvanced()
@@ -1512,7 +1531,7 @@ export class MobileShell {
           </select>
         </label>
         <div class="meta" style="margin-top:6px">
-          Welche Rückkamera die AR-Ansicht nutzt. Die Hauptkamera sieht Tags weiter als die Weitwinkel. Die Kalibrierung gilt je Kamera.
+          Welche Rückkamera die AR-Ansicht nutzt. Die Hauptkamera sieht Tags weiter als die Weitwinkel. Die Kalibrierung gilt je Kamera. Die Liste füllt sich, sobald die AR-Ansicht einmal lief.
         </div>
         <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:12px">
           <span style="white-space:nowrap">Tracking: SLAM</span>
@@ -2178,18 +2197,14 @@ export class MobileShell {
       } catch {}
     })
 
-    // Kamera-Auswahl: Liste nachladen (Labels gibt es erst nach einer Freigabe),
-    // Wahl speichern, laufende AR-Ansicht wechselt sofort.
+    // Kamera-Auswahl: Wahl speichern, laufende AR-Ansicht wechselt sofort. Die
+    // Liste füllt _refreshCameraList — hier und bei jedem Öffnen der
+    // Einstellungen, denn beim Start kennt der Browser die Kameras noch nicht
+    // (ein namenloser Eintrag ohne ID, bis einmal eine Kamera lief). Ein
+    // dynamischer import() lief im Mobil-Bündel nie durch (Gerät, 09.12.2026).
     const camSel = root.querySelector('[data-field="ar-camera"]')
     if (camSel) {
-      import('./ArPassthrough.js').then(async ({ listCameras }) => {
-        const cams = await listCameras()
-        for (const c of cams) {
-          const o = document.createElement('option'); o.value = c.id; o.textContent = c.label
-          if (c.id === arCameraId) o.selected = true
-          camSel.appendChild(o)
-        }
-      }).catch(() => {})
+      this._refreshCameraList()
       camSel.addEventListener('change', () => {
         try { camSel.value ? localStorage.setItem('ajna.ar.camera_id', camSel.value) : localStorage.removeItem('ajna.ar.camera_id') } catch {}
         window.dispatchEvent(new CustomEvent('ajna:ar-camera', { detail: camSel.value || null }))

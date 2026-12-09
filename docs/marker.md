@@ -553,7 +553,15 @@ virtuellen Kamera. Zwei Folgen im Code:
   Kamera-Stream da war — der Stream wurde danach trotzdem angeschlossen, und
   zwei Kameras liefen nebeneinander (Hauptkamera im Passthrough, Weitwinkel in
   der Engine). `enable()` zählt jetzt Generationen; ein spätes `disable()`
-  gewinnt, der verspätete Stream wird gestoppt.
+  gewinnt, der verspätete Stream wird gestoppt. Die Kameraliste der
+  Einstellungen blieb leer: sie wurde einmal beim Start gebaut, wenn der
+  Browser nur einen namenlosen Eintrag ohne ID kennt, und der dynamische
+  `import()` von `ArPassthrough.js` lief im Mobil-Bündel nie durch (drei
+  Bündel teilen sich `webpackChunkajna`). Jetzt fest eingebunden und bei jedem
+  Öffnen der Einstellungen neu gefüllt. Hauptkamera am Gerät kalibriert
+  (09.12.): f/Kante 0,734 bei 1920×1080 — höher als die 0,68 aus den
+  Sensordaten, plausibel, wenn der 16:9-Videomodus den Sensor seitlich
+  beschneidet; Gegenprobe mit einem Tag in gemessener Entfernung steht aus.
 * **Kalibrierung je Kamera.** `ajna.aruco.fn_by_camera` hält f/Kante je
   Track-Label (es überlebt eine gelöschte deviceId); `ajna.aruco.fn` bleibt der
   letzte Wert für Aufrufer ohne Kamera. Detektor, Kalibrier-Panel und

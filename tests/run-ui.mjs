@@ -5080,6 +5080,9 @@ console.log('\n── ArUco-Marker im Client')
   check('ohne Kamera-Beschriftungen öffnet die Vorgabe-Wahl einmal kurz eine Kamera, sonst nähme facingMode die Weitwinkel',
     /export async function enumerateLabelled\(\)/.test(pass) && /if \(!cams\.length \|\| cams\.some\(d => d\.label\)\) return devs/.test(pass)
     && /probe\.getTracks\(\)\.forEach\(t => t\.stop\(\)\)/.test(pass) && /pickDefaultCamera\(await enumerateLabelled\(\)\)/.test(pass))
+  check('die Kameraliste der Einstellungen wird bei jedem Öffnen neu gefüllt, fest eingebunden statt nachgeladen',
+    /import \{ listCameras \} from '\.\/ArPassthrough\.js'/.test(shell) && /async _refreshCameraList\(\) \{/.test(shell)
+    && /if \(tabId === 'settings'\) this\._refreshCameraList\(\)/.test(shell) && /\(await listCameras\(\)\)\.filter\(c => c\.id\)/.test(shell) && !/import\('\.\/ArPassthrough\.js'\)/.test(shell))
   check('ein disable() während des Kamera-Öffnens gewinnt — sonst laufen zwei Kameras nebeneinander',
     /const gen = \+\+this\._gen/.test(pass) && /if \(gen !== this\._gen\) \{ stream\.getTracks\(\)\.forEach\(t => \{ try \{ t\.stop\(\) \} catch \{\} \}\); return \}/.test(pass) && /disable\(\) \{\n    this\._gen\+\+/.test(pass))
   check('mit laufender Engine verweigert sich die Blatt-Kalibrierung (Engine wählt die Kamera, Intrinsics gelten)',

@@ -235,7 +235,8 @@ sich jetzt bei laufender Engine, und die Passthrough-Vorgabe holt sich beim
 ersten Start die Kamera-Labels; ein `disable()` während des Kamera-Öffnens
 gewinnt jetzt, vorher liefen am Gerät zwei Kameras nebeneinander (`marker.md`,
 „Welche Kamera").
-Hauptkamera-Kalibrierung weiter offen: SLAM aus, dann messen.
+Hauptkamera kalibriert (09.12.): 0,734; Kameraliste der Einstellungen füllt
+sich jetzt bei jedem Öffnen (vorher einmal beim Start, da noch namenlos).
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
 Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,
