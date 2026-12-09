@@ -412,11 +412,33 @@ export class AjnaManager {
   //  Objects — Write
   // ===================================================================
 
-  /** createObject ohne explizite Server-Wahl → Default-Client. */
+  /**
+   * Where a write without a server choice goes: the default server — unless
+   * the user disconnected it. Objects created there are invisible to them (no
+   * live data from a disconnected server), which is how "Tag 7" ended up on
+   * the wrong server (09.12.2026). Then the single connected, logged-in server
+   * stands in; with none or several the caller gets a clear error instead of
+   * a silent misplacement.
+   */
+  _writeTarget(serverId) {
+    if (serverId) {
+      const c = this.clients.get(serverId)
+      if (!c) throw new Error(`AjnaManager: unknown server "${serverId}"`)
+      return c
+    }
+    const off = (c) => !!this.registry?.byId?.(c.id)?.disconnected
+    const d = this.defaultClient
+    if (d && !off(d)) return d
+    const alive = Array.from(this.clients.values()).filter(c => !off(c) && c.isLoggedIn() && c._realtimeReady)
+    if (alive.length === 1) return alive[0]
+    throw new Error(alive.length
+      ? 'Standard-Server ist getrennt – in der Serverliste einen anderen Standard setzen'
+      : 'Kein verbundener Server – Standard-Server verbinden oder wechseln')
+  }
+
+  /** createObject ohne explizite Server-Wahl → Default-Client (siehe _writeTarget). */
   async createObject(data, { serverId } = {}) {
-    const c = serverId ? this.clients.get(serverId) : this.defaultClient
-    if (!c) throw new Error(`AjnaManager: unknown server "${serverId}"`)
-    return c.createObject(data)
+    return this._writeTarget(serverId).createObject(data)
   }
 
   async updateObject(compositeId, data) {
@@ -434,8 +456,7 @@ export class AjnaManager {
 
   /** Einen Baum in einem Aufruf anlegen — siehe AjnaClient.createTree. */
   async createTree(objects, { serverId } = {}) {
-    const c = serverId ? this.clients.get(serverId) : this.defaultClient
-    if (!c) throw new Error(`AjnaManager: unknown server "${serverId}"`)
+    const c = this._writeTarget(serverId)
     return c.createTree(objects)
   }
 

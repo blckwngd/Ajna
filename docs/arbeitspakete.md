@@ -248,7 +248,12 @@ Radius (2 × Genauigkeit), der nächste gilt, Dubletten im Radius = Konflikt
 (roter Rahmen, Log); mobile Lagen werden nur mit belastbarer
 Beobachterposition geschrieben (GPS ≤ 25 m oder fixierter Tag in den letzten
 10 s) — `marker.md`, „Kandidaten und GPS". Abnahme „Mobil folgt dem Tag"
-braucht darum drinnen einen fixierten Tag als Bezug im Bild.
+braucht darum drinnen einen fixierten Tag als Bezug im Bild. Mehr-Server
+(09.12.): „Tag 7" war auf dem getrennten Standard-Server entstanden —
+Schreibvorgänge ohne Serverwahl gehen jetzt nicht mehr an einen getrennten
+Standard (`AjnaManager._writeTarget`: einziger verbundener Server springt
+ein, sonst klare Fehlermeldung), „Als Standard" steht in der Serverzeile,
+Fehler beim Anlegen am Tag erscheinen als Toast.
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
 Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,

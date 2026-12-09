@@ -229,6 +229,7 @@ export class ServerDialog {
         <div class="sd-action-row">
           <button class="sd-login-toggle">${s.isLoggedIn ? 'Logout' : 'Login'}</button>
           <button class="sd-connect-toggle" ${s.isLoggedIn ? '' : 'disabled'}>${s.isConnected ? 'Trennen' : 'Verbinden'}</button>
+          <button class="sd-default" ${s.isDefault || !s.isLoggedIn ? 'hidden' : ''}>Als Standard</button>
           <button class="sd-details">Details …</button>
         </div>
       </div>
@@ -284,11 +285,17 @@ export class ServerDialog {
       }
     })
 
+    // Neue Objekte landen auf dem Standard-Server — der Knopf dazu stand nur im
+    // Profil und wurde nicht gefunden (09.12.2026); hier ist er sichtbar.
+    row.querySelector('.sd-default').addEventListener('click', () => {
+      try { this.ajna.setDefaultServer(s.id); this._setStatus(`Standard: ${s.label}`) }
+      catch (err) { this._setStatus(`Fehler: ${err?.message || err}`, 'error') }
+    })
     row.querySelector('.sd-connect-toggle').addEventListener('click', async () => {
       try {
         if (s.isConnected) {
           await this.ajna.disconnectServer(s.id)
-          this._setStatus(`Getrennt: ${s.label}`)
+          this._setStatus(s.isDefault ? `Getrennt: ${s.label} – Standard wechseln, sonst scheitern neue Objekte` : `Getrennt: ${s.label}`)
         } else {
           await this.ajna.connectServer(s.id)
           this._setStatus(`Verbunden: ${s.label}`)

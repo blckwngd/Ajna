@@ -1885,7 +1885,13 @@ async function init() {
     // Unbekannten ArUco-Tag angetippt? → anlegen / binden / erweitern (Schritt 3).
     if (arucoTracking?.enabled && !_tagBind?.open) {
       const hit = arucoTracking.tapTest(scene.pointerX, scene.pointerY)
-      if (hit?.kind === 'unknown') { _bindTag(hit.det).catch(err => console.warn('[marker] binden:', err?.message || err)); return }
+      if (hit?.kind === 'unknown') {
+        _bindTag(hit.det).catch(err => {
+          console.warn('[marker] binden:', err?.message || err)
+          try { if (!_toast) _toast = new Toast(); _toast.show(err?.message || String(err), { title: t('Marker') }) } catch {}
+        })
+        return
+      }
     }
 
     // Wenn der Tap einen In-World-Button getroffen hat: hier nichts mehr

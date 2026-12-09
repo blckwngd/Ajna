@@ -712,6 +712,13 @@ console.log('\n── Karma-Anzeige')
   check('Serverzeile hat keine Verwaltungsknöpfe mehr',
     !/sd-rename|sd-remove|sd-set-default/.test(sd))
   check('Serverzeile führt ins Profil', /sd-details/.test(sd))
+  const amSrc = readFileSync(new URL('../client/core/AjnaManager.js', import.meta.url), 'utf8')
+  const mainSrc = readFileSync(new URL('../client/main.js', import.meta.url), 'utf8')
+  check('Schreiben ohne Serverwahl geht nicht an einen getrennten Standard-Server; „Als Standard" steht in der Serverzeile',
+    /_writeTarget\(serverId\) \{/.test(amSrc) && /if \(d && !off\(d\)\) return d/.test(amSrc)
+    && /if \(alive\.length === 1\) return alive\[0\]/.test(amSrc) && /return this\._writeTarget\(serverId\)\.createObject\(data\)/.test(amSrc)
+    && /class="sd-default"/.test(sd) && /this\.ajna\.setDefaultServer\(s\.id\); this\._setStatus/.test(sd)
+    && /_toast\.show\(err\?\.message \|\| String\(err\), \{ title: t\('Marker'\) \}\)/.test(mainSrc))
   const sp = readFileSync(new URL('../client/core/ServerProfile.js', import.meta.url), 'utf8')
   check('Profil trägt Karma, Freigabe und Verwaltung',
     /renderKarma/.test(sp) && /privacy\.setLevel/.test(sp) &&
