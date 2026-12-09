@@ -2464,16 +2464,30 @@ console.log('\n── Inventar-Stapel')
   check('und für ein einzelnes Stück genau eines',
     rumpf._stapelVon(ohneMerker).length === 1)
 
+  // DIE FRAGE VERSCHWAND (07.12.2026, Telefon): onObjectsChanged feuert auf
+  // einem belebten Server 4×/s, jedes Mal zeichnet _render die Fußzeile neu —
+  // „wie viele ablegen?" blitzte auf und war weg. Offen bleibt sie jetzt, bis
+  // jemand antwortet oder abbricht; nur ihre Grenze folgt dem Stapel.
+  const inv = readFileSync(new URL('../client/core/InventoryUI.js', import.meta.url), 'utf8')
+  check('die Mengenabfrage übersteht ein Neuzeichnen',
+    /_frageMenge\(rec, stapel\) \{\s*\n\s*this\._quantityAsk = \{ rec \}/.test(inv)
+    && /if \(this\._quantityAsk\) \{[\s\S]{0,500}return\s*\n\s*\}\s*\n\s*this\._quantityAsk = null\s*\n\s*\}\s*\n[\s\S]{0,120}this\._renderFoot\(\)/.test(inv))
+  check('Abbrechen und Schließen räumen sie weg',
+    /ab\.addEventListener\('click', \(\) => \{ this\._quantityAsk = null; this\._renderFoot\(\) \}\)/.test(inv)
+    && /close\(\) \{[^\n]*this\._quantityAsk = null/.test(inv))
+  check('abgelegt wird der Stapel von JETZT, nicht der von vorhin',
+    /const aktuell = this\._stapelVon\(rec\)[\s\S]{0,300}aktuell\.slice\(0, n\)/.test(inv))
+
   // Die Verdrahtung: Menge fragen nur bei mehr als einem Stück, und beide
   // Ansichten müssen mehrere IDs ablegen können. (Das DOM des Fensters baut
   // der Stub nicht nach — geprüft wird deshalb der Code, der es steuert.)
-  const inv = readFileSync(new URL('../client/core/InventoryUI.js', import.meta.url), 'utf8')
+  const invSrc = readFileSync(new URL('../client/core/InventoryUI.js', import.meta.url), 'utf8')
   check('ein einzelnes Stück fragt nicht nach der Menge',
-    /stapel\.length > 1\s*\)\s*this\._frageMenge[\s\S]{0,120}else[\s\S]{0,80}onPlace\?\.\(rec, \[rec\.id\]\)/.test(inv))
+    /stapel\.length > 1\s*\)\s*this\._frageMenge[\s\S]{0,120}else[\s\S]{0,80}onPlace\?\.\(rec, \[rec\.id\]\)/.test(invSrc))
   check('die Menge wird auf den Stapel begrenzt',
-    /Math\.min\(stapel\.length,/.test(inv))
+    /Math\.min\(aktuell\.length,/.test(invSrc))
   check('und nur so viele IDs weitergereicht wie gewählt',
-    /stapel\.slice\(0, n\)\.map\(r => r\.id\)/.test(inv))
+    /aktuell\.slice\(0, n\)\.map\(r => r\.id\)/.test(invSrc))
 
   for (const [datei, was] of [['../client/main.js', '3D'], ['../client/map.js', 'Karte']]) {
     const q = readFileSync(new URL(datei, import.meta.url), 'utf8')

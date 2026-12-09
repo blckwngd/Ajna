@@ -86,6 +86,7 @@ export class InventoryUI {
     this.container = container || document.body
     this._open = false
     this._selectedId = null
+    this._quantityAsk = null   // { rec } while "wie viele ablegen?" is shown
     this._injectStyles()
     this._buildDom()
     // Live-Refresh: Inventar ändert sich, sobald Objekte auf-/abgelegt werden.
@@ -94,7 +95,7 @@ export class InventoryUI {
 
   toggle() { this._open ? this.close() : this.open() }
   open()  { this._open = true;  this.root.hidden = false; this._render() }
-  close() { this._open = false; this.root.hidden = true; this._selectedId = null }
+  close() { this._open = false; this.root.hidden = true; this._selectedId = null; this._quantityAsk = null }
   /** Neu zeichnen, falls offen (z. B. nach Geräte-Statuswechsel). */
   refresh() { if (this._open) this._render() }
 
@@ -176,6 +177,22 @@ export class InventoryUI {
     this._devicesEl.innerHTML = ''
     for (const d of devices) this._devicesEl.appendChild(this._deviceTile(d))
 
+    // THE QUESTION SURVIVES A REDRAW. Objects change several times a second
+    // on a busy server (realtime; measured 4×/s on the phone, 07.12.2026), and
+    // every change redrew the footer — "wie viele ablegen?" flashed up and was
+    // gone before anyone could answer. While the question is open, only its
+    // bounds follow the stack; it closes itself when the stack is gone.
+    if (this._quantityAsk) {
+      const stapel = this._stapelVon(this._quantityAsk.rec)
+      const eingabe = this._footEl.querySelector('.ajna-inv-menge')
+      if (stapel.length > 1 && eingabe) {
+        eingabe.max = String(stapel.length)
+        const von = this._footEl.querySelector('.ajna-inv-von')
+        if (von) von.textContent = `von ${stapel.length}`
+        return
+      }
+      this._quantityAsk = null
+    }
     // Fußzeile für die aktuelle Auswahl aktualisieren.
     this._renderFoot()
   }
@@ -215,6 +232,7 @@ export class InventoryUI {
    * ablegen will — der häufigere Fall — drückt einmal.
    */
   _frageMenge(rec, stapel) {
+    this._quantityAsk = { rec }
     const foot = this._footEl
     foot.innerHTML = ''
     foot.hidden = false
@@ -245,10 +263,13 @@ export class InventoryUI {
     los.className = 'ajna-inv-act'
     los.textContent = '📍 Platzieren'
     const ablegen = () => {
+      // The stack as it is NOW — pieces may have come or gone while asking.
+      const aktuell = this._stapelVon(rec)
+      if (!aktuell.length) { this.close(); return }
       // Begrenzen statt ablehnen: Wer 99 tippt, meint „alle“.
-      const n = Math.max(1, Math.min(stapel.length, Math.round(Number(eingabe.value) || 1)))
+      const n = Math.max(1, Math.min(aktuell.length, Math.round(Number(eingabe.value) || 1)))
       this.close()
-      this.onPlace?.(rec, stapel.slice(0, n).map(r => r.id))
+      this.onPlace?.(rec, aktuell.slice(0, n).map(r => r.id))
     }
     los.addEventListener('click', ablegen)
     eingabe.addEventListener('keydown', (e) => { if (e.key === 'Enter') ablegen() })
@@ -258,7 +279,7 @@ export class InventoryUI {
     ab.type = 'button'
     ab.className = 'ajna-inv-act'
     ab.textContent = 'Abbrechen'
-    ab.addEventListener('click', () => this._renderFoot())
+    ab.addEventListener('click', () => { this._quantityAsk = null; this._renderFoot() })
     zeile.appendChild(ab)
 
     foot.appendChild(zeile)

@@ -225,7 +225,10 @@ die Szene …" als klickbarer Toast genau über dem nahen Objekt lag und den
 Tipp abfing (Verlauf ging auf, Stück blieb im Rucksack) — Hinweis jetzt
 unanklickbar, Nachbau mit Playwright gegen Wegwerf-PocketBase; dabei
 mitgefunden: der tolerante Pick verglich CSS- mit Render-Pixeln (bei
-Render-Scale > 1 bis zu ein Viertel Bildschirm daneben), behoben.
+Render-Scale > 1 bis zu ein Viertel Bildschirm daneben), behoben. Zweiter
+Fund am Gerät (09.12.): die Mengenabfrage „wie viele ablegen?" blitzte nur
+auf — `onObjectsChanged` feuert dort 4×/s und zeichnete die Fußzeile jedes
+Mal neu; die Frage übersteht jetzt das Neuzeichnen.
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
 Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,
