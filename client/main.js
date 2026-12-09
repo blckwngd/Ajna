@@ -2260,7 +2260,7 @@ async function init() {
     getPlayerLocal: () => player?.root?.position || null,
     getRecordName: (id) => ajnaManager.getObjectById?.(id)?.name || id,
     getCameraKey: () => arPassthrough.cameraLabel,
-    getGpsAccuracyM: () => { const a = window.gps?.data?.accuracy; return Number.isFinite(a) ? a : null },
+    getGpsFix: () => { const d = window.gps?.data; return d && Number.isFinite(d.lat) && Number.isFinite(d.lon) ? { lat: d.lat, lon: d.lon, accuracy: Number.isFinite(d.accuracy) ? d.accuracy : null } : null },
   })
   arucoTracking.enabled = ARUCO_ENABLED
   window.arucoTracking = arucoTracking   // Konsole: arucoTracking.stats(), ajnaArucoCfg.budgetMs …

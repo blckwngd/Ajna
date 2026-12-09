@@ -242,8 +242,10 @@ Entscheidung 09.12.: auch die SLAM-Engine öffnet die gewählte Kamera
 Abnahme Editor-Liste (09.12.): in Ordnung. Modus „Mobil": Tag wurde beim
 Verfolgen grau — GPS (100 m) trug den Spieler 184 m weg, kein Snap bei
 mobilen Tags; Kandidatenradius wächst jetzt mit der GPS-Genauigkeit, erkannte
-Tags bleiben eine Minute Kandidat; eine Tag-ID mit genau einem Objekt
-identifiziert sich ohne Radius; mobile Lagen werden nur mit belastbarer
+Zwilling (gleiche ID an zwei Orten, 5 km) setzte den Spieler an den
+falschen Ort → Kandidaten werden jetzt an der GPS-Position gemessen, nur im
+Radius (2 × Genauigkeit), der nächste gilt, Dubletten im Radius = Konflikt
+(roter Rahmen, Log); mobile Lagen werden nur mit belastbarer
 Beobachterposition geschrieben (GPS ≤ 25 m oder fixierter Tag in den letzten
 10 s) — `marker.md`, „Kandidaten und GPS". Abnahme „Mobil folgt dem Tag"
 braucht darum drinnen einen fixierten Tag als Bezug im Bild.

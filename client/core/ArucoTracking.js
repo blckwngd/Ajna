@@ -25,7 +25,6 @@ import { centerCorners, sideOf, focalFromIntrinsics, focalFromNorm, relCamFromPo
 
 const RADIUS_M = 25           // same activation radius as the image markers
 const TICK_MS = 3000          // candidate selection rhythm
-const STICKY_MS = 60000       // a tag seen this recently stays a candidate whatever the distance
 const SNAP_MAX_AGE_MS = 250   // a snap older than this is stale
 const MIN_CALIB_FRAMES = 100  // accepted frames before "Übernehmen" makes sense
 const DICT_CODES = { ARUCO_MIP_36h12: 250, ARUCO: 1024, ARUCO_4X4_1000: 1000 }
@@ -35,9 +34,10 @@ export class ArucoTracking {
    * @param {{worldTracker?:object, arPassthrough?:object, geo:object, appCanvas?:HTMLCanvasElement,
    *          getPlayerLocal:()=>({x:number,z:number}|null), getRecordName?:(id:string)=>string}} o
    */
-  constructor({ worldTracker, arPassthrough, geo, appCanvas, getPlayerLocal, getRecordName, getCameraKey = null, getGpsAccuracyM = null }) {
-    this.getGpsAccuracyM = getGpsAccuracyM   // () => metres of the current fix, or null — widens the candidate radius
-    this._seenAt = new Map()                 // objId → performance.now() of the last identified sighting
+  constructor({ worldTracker, arPassthrough, geo, appCanvas, getPlayerLocal, getRecordName, getCameraKey = null, getGpsFix = null }) {
+    this.getGpsFix = getGpsFix               // () => {lat, lon, accuracy}|null — candidates are measured from here
+    this._chosen = new Map()                 // "dict:id" → objId chosen last (hysteresis between twins)
+    this._conflictLoggedAt = new Map()       // "dict:id" → performance.now() of the last conflict message
     this.tracker = worldTracker || null
     this.passthrough = arPassthrough || null
     this.getCameraKey = getCameraKey   // () => track label of the running camera — its own calibration counts
@@ -68,8 +68,7 @@ export class ArucoTracking {
     this._smooth = new Map()      // tag key → { corners, rel } — geglättete Werte gegen das Eckenrauschen
     this._jit = { rawPx: [], smoothPx: [], relMm: [] }   // Zitter-Diagnose je Erkennung (letzte 45)
     this._objects = []
-    this._cands = new Map()       // "dict:id" → [{objId, lat, lon, alt, headingDeg, tag, d}] nearest first
-    this._far = new Map()         // the same for EVERY known anchor, no radius: a unique tag ID identifies itself
+    this._cands = new Map()       // "dict:id" → [{objId, lat, lon, alt, headingDeg, tag, d, conflict}] nearest first
     this._anchored = null
     this._ignored = new Set()     // "dict:id" für diese Sitzung ausgeblendet (Antippen → Ignorieren)
     this.telemetryFresh = null    // (objId) => boolean, vom MobileAnchorWriter gesetzt
@@ -122,22 +121,24 @@ export class ArucoTracking {
     this._clearOverlay()
   }
 
-  // ── candidates: anchored objects with ArUco tags around the player ───────
+  // ── candidates: anchored objects with ArUco tags, nearest to the GPS fix ─
   _tick() {
     if (!this.geo?.origin) return
-    const p = this.getPlayerLocal?.()
+    // Reference point = the GPS fix, not the player's scene position. After a
+    // snap to the WRONG twin (same tag ID at two places 5 km apart, 09.12.2026)
+    // the player stood at the twin, the twin was "nearest", and the GPS gate
+    // rejected the real fix as 5 km off — a self-locking mistake.
+    let g = null
+    try { g = this.getGpsFix?.() } catch {}
+    const fromGps = !!g && Number.isFinite(g.lat) && Number.isFinite(g.lon)
+    const p = fromGps ? this.geo.toLocal(g.lat, g.lon, 0) : this.getPlayerLocal?.()
     if (!p) return
-    const cands = new Map(), far = new Map()
+    const acc = fromGps && Number.isFinite(g.accuracy) ? g.accuracy : null
+    // Inside this radius two objects with the same ID are a CONFLICT; it grows
+    // with the GPS error (indoors 100 m "accuracy" meant 300 m of drift).
+    const radius = Math.max(this.cfg.radiusM, acc ? 2 * acc : 0)
+    const cands = new Map()
     let anchored = 0, nearestM = Infinity, nearestId = null
-    // Indoors GPS reported 100 m accuracy and moved the player 184 m in the scene
-    // while a MOBILE tag (no snap holding the player) was tracked → the tag left
-    // the 25 m radius and showed as unknown (Fairphone 5, 09.12.2026). The
-    // radius grows with the GPS error, and a tag identified within the last
-    // minute stays a candidate whatever the distance says.
-    const now = performance.now()
-    let acc = null
-    try { acc = this.getGpsAccuracyM?.() } catch {}
-    const radius = Math.max(this.cfg.radiusM, Number.isFinite(acc) ? 2 * acc : 0)
     for (const o of this._objects) {
       if (!o || !Number.isFinite(o.lat) || !Number.isFinite(o.lon)) continue
       const a = anchorOf(o)
@@ -148,20 +149,46 @@ export class ArucoTracking {
       const d = Math.hypot(l.x - p.x, l.z - p.z)
       anchored++
       if (d < nearestM) { nearestM = d; nearestId = o.id }
-      const near = d <= radius || now - (this._seenAt.get(o.id) || 0) <= STICKY_MS
       const alt = a.legacy?.alt != null ? a.legacy.alt : (Number.isFinite(o.altitude) ? o.altitude : 1.2)
       const headingDeg = a.legacy?.headingDeg != null ? a.legacy.headingDeg : (+o.heading || 0)
       for (const tag of tags) {
         const key = arucoKey(tag)
-        const c = { objId: o.id, lat: o.lat, lon: o.lon, alt, headingDeg, tag, mode: a.mode, d }
-        far.set(key, [...(far.get(key) || []), c])
-        if (near) cands.set(key, [...(cands.get(key) || []), c])
+        const list = cands.get(key) || []
+        list.push({ objId: o.id, lat: o.lat, lon: o.lon, alt, headingDeg, tag, mode: a.mode, d, conflict: null })
+        cands.set(key, list)
       }
     }
-    for (const list of cands.values()) list.sort((a, b) => a.d - b.d)
+    // Only objects inside the radius can be the tag in view: the same print
+    // shown 6.6 km from its only object (09.12.2026) must stay "unknown" instead
+    // of snapping the player across town. Among those the nearest wins; a second
+    // one inside is a conflict: drawn red, logged; the previous choice holds
+    // while it stays inside, so GPS jitter does not flip between twins.
+    for (const [key, all] of cands) {
+      all.sort((a, b) => a.d - b.d)
+      const inside = all.filter(c => c.d <= radius)
+      if (!inside.length) { cands.delete(key); continue }
+      if (inside.length > 1) {
+        const prev = inside.find(c => c.objId === this._chosen.get(key))
+        if (prev && prev !== inside[0]) { inside.splice(inside.indexOf(prev), 1); inside.unshift(prev) }
+        inside[0].conflict = inside.slice(1).map(c => c.objId)
+        this._logConflict(key, inside[0], radius)
+      }
+      this._chosen.set(key, inside[0].objId)
+      cands.set(key, inside)
+    }
     this._cands = cands
-    this._far = far
-    this._anchored = { count: anchored, nearestM: Number.isFinite(nearestM) ? nearestM : null, nearestId }
+    this._anchored = { count: anchored, nearestM: Number.isFinite(nearestM) ? nearestM : null, nearestId, radiusM: radius, ref: fromGps ? 'gps' : 'player' }
+  }
+
+  /** Once a minute per tag: console and the message log (window.ajnaLog). */
+  _logConflict(key, c, radius) {
+    const now = performance.now()
+    if (now - (this._conflictLoggedAt.get(key) || 0) < 60000) return
+    this._conflictLoggedAt.set(key, now)
+    const names = [c.objId, ...c.conflict].map(id => this.getRecordName(id)).join(', ')
+    const text = `Marker-Konflikt: Tag ${key} gehört zu mehreren Objekten im Umkreis von ${Math.round(radius)} m (${names}) – das nächste gilt.`
+    console.warn('[marker]', text)
+    try { if (typeof window !== 'undefined') window.ajnaLog?.push?.(text, 'system') } catch {}
   }
 
   _dicts() {
@@ -423,24 +450,16 @@ export class ArucoTracking {
       const side = sideOf(m.corners)
       if (side * (m.pxScale || 1) < this.cfg.minSide) continue   // minimum in PROCESSED pixels (follow window is sharper)
       const key = `${m.dict}:${m.id}`
-      let list = this._cands.get(key)
-      if (!list || !list.length) {
-        // Nothing within reach: the radius only ever told duplicates apart, so a
-        // tag ID carried by exactly one known anchor identifies itself however
-        // far GPS puts the player (indoors it drifted 300 m, 09.12.2026).
-        const f = this._far.get(key)
-        if (f && f.length === 1) list = f
-      }
+      const list = this._cands.get(key)
       if (!list || !list.length) continue
       const cand = list[0]
       seen.add(key)
-      this._seenAt.set(cand.objId, performance.now())
       m.corners = this._smoothCorners(key, m.corners)
       const centred = centerCorners(m.corners, frame.width, frame.height)
       const posit = this._posit(cand.tag.sizeM * 1000, f)
       const pose = this._resolveAmbiguity(key, null, centred, cand.tag.sizeM * 1000, f, posit)
       if (!pose || !pose.bestTranslation) continue
-      out.push({ key, objId: cand.objId, cand, corners: m.corners, side, hamming: m.hamming,
+      out.push({ key, objId: cand.objId, cand, conflict: !!cand.conflict, corners: m.corners, side, hamming: m.hamming,
         pose, f, fSource: source, distM: distanceM(pose.bestTranslation) })
     }
     for (const k of this._smooth.keys()) if (!seen.has(k)) this._smooth.delete(k)   // lost tags start fresh
@@ -608,7 +627,8 @@ export class ArucoTracking {
       maxHz: this.cfg.maxHz, grabMs: this._cost.grabMs, detMs: this._cost.detMs, roi: !!this._cost.roi, procPx: this._cost.procPx || 0,
       source: src ? `${src.kind} ${src.w}×${src.h}` : null, frame: this._last?.frame ? `${this._last.frame.width}×${this._last.frame.height}` : null,
       candidates: this._cands.size, anchoredObjects: this._anchored?.count ?? 0, nearestAnchoredM: this._anchored?.nearestM ?? null,
-      nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this.cfg.radiusM,
+      nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this._anchored?.radiusM ?? this.cfg.radiusM, candidateRef: this._anchored?.ref ?? null,
+      conflicts: (this._last?.detections || []).filter(d => d.conflict).map(d => d.key),
       fn, calibrated, camera, engineFn: this._engineFn(), fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
       unknown: (this._last?.unknown || []).map(u => u.key), rateHz: this._rate(),
       calibrating: !!this._calib, headingSign: this.cfg.headingSign, thetaOffsetDeg: this.cfg.thetaOffsetDeg,
@@ -725,7 +745,7 @@ export class ArucoTracking {
         ctx.restore()
       }
     }
-    for (const d of dets) draw(d.corners, '#ffcf6f', `${this.getRecordName(d.objId)} · ${d.distM.toFixed(2)} m`)
+    for (const d of dets) draw(d.corners, d.conflict ? '#ff5252' : '#ffcf6f', `${this.getRecordName(d.objId)} · ${d.distM.toFixed(2)} m${d.conflict ? ' · Konflikt' : ''}`)
     ctx.lineWidth = 1.5 * dpr
     for (const u of unknown) draw(u.corners, 'rgba(200,210,220,0.8)', `ID ${u.id} · antippen`)
   }

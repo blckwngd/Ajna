@@ -5084,15 +5084,15 @@ console.log('\n── ArUco-Marker im Client')
     /import \{ listCameras \} from '\.\/ArPassthrough\.js'/.test(shell) && /async _refreshCameraList\(\) \{/.test(shell)
     && /if \(tabId === 'settings'\) this\._refreshCameraList\(\)/.test(shell) && /\(await listCameras\(\)\)\.filter\(c => c\.id\)/.test(shell) && !/import\('\.\/ArPassthrough\.js'\)/.test(shell))
   const wt = src('../client/core/WorldTracker.js')
-  check('eine Tag-ID mit genau einem bekannten Objekt identifiziert sich ohne Radius; mobile Lagen nur mit belastbarer Beobachterposition',
-    /this\._far = far/.test(aruco) && /if \(f && f\.length === 1\) list = f/.test(aruco)
-    && /observerTrusted\(now = this\.now\(\)\) \{/.test(src('../client/core/MobileAnchorWriter.js')) && /const TRUSTED_GPS_M = 25/.test(src('../client/core/MobileAnchorWriter.js'))
+  check('Marker-Kandidaten werden an der GPS-Position gemessen, der nächste gilt; Dubletten im Radius sind ein Konflikt (rot, Log, Wahl hält)',
+    /getGpsFix: \(\) => \{ const d = window\.gps\?\.data/.test(main) && /const p = fromGps \? this\.geo\.toLocal\(g\.lat, g\.lon, 0\) : this\.getPlayerLocal\?\.\(\)/.test(aruco)
+    && /const radius = Math\.max\(this\.cfg\.radiusM, acc \? 2 \* acc : 0\)/.test(aruco) && /const inside = all\.filter\(c => c\.d <= radius\)/.test(aruco) && /if \(!inside\.length\) \{ cands\.delete\(key\); continue \}/.test(aruco)
+    && /inside\.find\(c => c\.objId === this\._chosen\.get\(key\)\)/.test(aruco) && /this\._logConflict\(key, inside\[0\], radius\)/.test(aruco)
+    && /window\.ajnaLog\?\.push\?\.\(text, 'system'\)/.test(aruco) && /d\.conflict \? '#ff5252' : '#ffcf6f'/.test(aruco) && !/_far|STICKY_MS|_seenAt/.test(aruco))
+  check('mobile Lagen nur mit belastbarer Beobachterposition (GPS ≤ 25 m oder fixierter Tag in den letzten 10 s)',
+    /observerTrusted\(now = this\.now\(\)\) \{/.test(src('../client/core/MobileAnchorWriter.js')) && /const TRUSTED_GPS_M = 25/.test(src('../client/core/MobileAnchorWriter.js'))
     && /if \(locked\.length && !this\.observerTrusted\(now\)\) \{/.test(src('../client/core/MobileAnchorWriter.js'))
     && /getLastFixedSnapAt: \(\) => _lastFixedSnapAt/.test(main) && /_snapAppliedAt = at; _lastFixedSnapAt = performance\.now\(\)/.test(main))
-  check('der Kandidatenradius wächst mit der GPS-Genauigkeit, ein erkannter Tag bleibt eine Minute Kandidat (GPS trug den Spieler 184 m weg)',
-    /const STICKY_MS = 60000/.test(aruco) && /const radius = Math\.max\(this\.cfg\.radiusM, Number\.isFinite\(acc\) \? 2 \* acc : 0\)/.test(aruco)
-    && /const near = d <= radius \|\| now - \(this\._seenAt\.get\(o\.id\) \|\| 0\) <= STICKY_MS/.test(aruco)
-    && /this\._seenAt\.set\(cand\.objId, performance\.now\(\)\)/.test(aruco) && /getGpsAccuracyM: \(\) => \{ const a = window\.gps\?\.data\?\.accuracy/.test(main))
   check('die Kamerawahl speichert das Label, nicht die deviceId (wechselt in der WebView je Start); passt nichts mehr, zurück auf Automatisch',
     /cams\.find\(d => d\.label === want \|\| d\.deviceId === want\)/.test(pass) && /o\.value = c\.label; o\.textContent = c\.label/.test(shell)
     && /if \(chosen && cams\.length && !cams\.some\(c => c\.label === chosen\)\)/.test(shell))

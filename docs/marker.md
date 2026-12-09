@@ -583,15 +583,23 @@ virtuellen Kamera. Zwei Folgen im Code:
 Tag 7 mitten im Verfolgen grau (unbekannt). Gemessen: das GPS meldete drinnen
 100 m Genauigkeit und setzte den Spieler in der Szene 184 m weit weg; bei
 fixierten Tags hält der Snap den Spieler, bei mobilen gibt es keinen Snap,
-also fiel der Tag aus dem 25-m-Kandidatenkreis. Jetzt wächst der Radius auf
-das Doppelte der GPS-Genauigkeit, und ein in der letzten Minute erkannter Tag
-bleibt Kandidat, egal was der Abstand sagt (`STICKY_MS`). Offen bleibt die
-Kehrseite: der Beobachter schreibt die Lage eines mobilen Objekts aus seiner
+also fiel der Tag aus dem 25-m-Kandidatenkreis. Dazu kam am selben Tag der
+Zwilling: dieselbe Tag-ID an zwei Orten 5 km auseinander — der Snap setzte den
+Spieler an den **falschen** Ort, von dort war der Zwilling „der nächste", und
+die GPS-Plausibilität verwarf den echten Fix als 5 km daneben: ein Irrtum,
+der sich selbst festhält. Regel seit 09.12. (Vorgabe des Users): Kandidaten
+werden **an der GPS-Position** gemessen, nicht an der Spielerposition in der
+Szene; nur Objekte **im Radius** (max. 25 m, 2 × GPS-Genauigkeit) kommen in
+Frage — derselbe Druck 6,6 km von seinem einzigen Objekt entfernt bleibt
+„unbekannt", statt den Spieler quer durch die Stadt zu setzen —, und unter
+denen gilt **das nächste**. Liegt ein zweites Objekt mit derselben ID
+**innerhalb**, ist das ein **Konflikt** — roter Rahmen mit
+„Konflikt" im Overlay, einmal pro Minute eine Meldung in Konsole und
+Nachrichten-Verlauf („Marker-Konflikt: Tag … gehört zu mehreren Objekten im
+Umkreis von … m"); die bisherige Wahl hält, solange sie im Radius bleibt
+(kein Flattern um die Mitte). Offen bleibt die Kehrseite: der Beobachter schreibt die Lage eines mobilen Objekts aus seiner
 eigenen, GPS-getragenen Position — springt die, springt das Objekt mit. Darum
-zwei weitere Regeln (gleicher Tag, GPS wanderte danach auf 316 m): (1) ein
-Tag, dessen ID genau **ein** bekanntes Objekt trägt, identifiziert sich
-selbst, egal wie weit GPS den Spieler setzt — der Radius dient nur noch dazu,
-**Dubletten** auseinanderzuhalten (`_far`); (2) der Beobachter schreibt
+eine weitere Regel: der Beobachter schreibt
 mobile Lagen nur, wenn seine eigene Position belastbar ist: GPS-Genauigkeit
 ≤ 25 m oder ein fixierter Tag hat ihn in den letzten 10 s gesetzt
 (`MobileAnchorWriter.observerTrusted`, Zähler `untrusted`). Der gedachte
