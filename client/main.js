@@ -1000,7 +1000,11 @@ async function init() {
   window.addEventListener('ajna:ar-fov-slider', ev => arFov?.setSliderVisible(!!ev.detail))
   // Kamera gewechselt (Einstellungen): Passthrough neu holen; der ArUco-Worker
   // folgt dem neuen Track von selbst (Quelle wird je Bild geprüft).
-  window.addEventListener('ajna:ar-camera', () => { arPassthrough.switchCamera().then(() => arFov?.apply()).catch(() => {}) })
+  window.addEventListener('ajna:ar-camera', () => {
+    // The engine pins the chosen camera at start (WorldTracker._pinCamera) → restart it.
+    if (worldTracker.active) { _slamOff(); _slamOn(); return }
+    arPassthrough.switchCamera().then(() => arFov?.apply()).catch(() => {})
+  })
 
   // Kompass-Kalibrier-/Drift-Indikator (liest Geräte-Kompass mit, bewertet Güte).
   const compass = new CompassCalibration({ parent: arRoot })

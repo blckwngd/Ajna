@@ -1300,10 +1300,17 @@ export class MobileShell {
     try { cams = (await listCameras()).filter(c => c.id) } catch {}
     let chosen = ''
     try { chosen = localStorage.getItem('ajna.ar.camera_id') || '' } catch {}
+    // The value is the label: deviceIds do not survive an app restart in the
+    // WebView (ArPassthrough.chosenCameraId). A stale choice matching no camera
+    // goes back to automatic instead of silently failing at open time.
+    if (chosen && cams.length && !cams.some(c => c.label === chosen)) {
+      chosen = ''
+      try { localStorage.removeItem('ajna.ar.camera_id') } catch {}
+    }
     for (const o of [...camSel.options]) if (o.value) o.remove()
     for (const c of cams) {
-      const o = document.createElement('option'); o.value = c.id; o.textContent = c.label
-      if (c.id === chosen) o.selected = true
+      const o = document.createElement('option'); o.value = c.label; o.textContent = c.label
+      if (c.label === chosen) o.selected = true
       camSel.appendChild(o)
     }
   }

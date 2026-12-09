@@ -49,6 +49,8 @@ function loadEngine() {
   return _enginePromise
 }
 
+import { chosenCameraId } from './ArPassthrough.js'
+
 export class WorldTracker {
   /** @param {{scene:object, appCanvas:HTMLCanvasElement, skybox?:object, dpr?:number}} opts */
   constructor({ scene, appCanvas, skybox, dpr }) {
@@ -68,6 +70,8 @@ export class WorldTracker {
   }
 
   get active() { return this._active }
+  /** Label of the camera the engine opened (its calibration key), or null. */
+  get cameraLabel() { return this._cameraLabel || null }
   /** The engine's camera canvas while running (fallback frame source for the ArUco detector). */
   get canvas() { return this._canvas }
   /** Latest grayscale camera frame from the engine's own pipeline
@@ -187,18 +191,58 @@ export class WorldTracker {
       ])
       window.addEventListener('resize', this._onResize)
       window.addEventListener('orientationchange', this._onResize)
+      await this._pinCamera()
       XR8.run({ canvas })
       this._active = true
       this.generation++
+    } catch (err) {
+      this._unpinCamera()
+      throw err
     } finally {
       this._starting = false
     }
+  }
+
+  /**
+   * Make the engine open the camera the settings chose. 8th Wall has no option
+   * for it: its own device pick runs only on Samsung/Huawei/ASUS, elsewhere
+   * `facingMode: environment` decides — the ultra-wide on the Fairphone 5, half
+   * the tag range of the main camera (09.12.2026). So while the engine runs,
+   * getUserMedia gets the deviceId added when the caller asked for a back camera
+   * without one; if that camera cannot be opened, the engine's own request goes
+   * through. The label of what opened is kept as the calibration key.
+   */
+  async _pinCamera() {
+    this._cameraLabel = null
+    if (this._gumOrig) return
+    let id = null
+    try { id = await chosenCameraId() } catch {}
+    const md = navigator.mediaDevices
+    if (!md?.getUserMedia) return
+    const orig = md.getUserMedia.bind(md)
+    this._gumOrig = orig
+    md.getUserMedia = async (c) => {
+      const v = c?.video
+      const pin = id && v && typeof v === 'object' && !v.deviceId && !/user|front/i.test(JSON.stringify(v.facingMode || ''))
+      let s
+      if (pin) {
+        try { s = await orig({ ...c, video: { ...v, deviceId: { exact: id } } }) }
+        catch (err) { console.warn('[slam] gewählte Kamera nicht zu öffnen, Engine wählt:', err?.message || err); s = await orig(c) }
+      } else s = await orig(c)
+      try { this._cameraLabel = s?.getVideoTracks?.()[0]?.label || this._cameraLabel } catch {}
+      return s
+    }
+  }
+  _unpinCamera() {
+    if (this._gumOrig) { try { navigator.mediaDevices.getUserMedia = this._gumOrig } catch {} this._gumOrig = null }
   }
 
   /** Stoppt SLAM, gibt die Kamera frei, stellt Szene/Skybox wieder her. */
   stop() {
     if (!this._active) return
     try { window.XR8?.stop?.() } catch {}
+    this._unpinCamera()
+    this._cameraLabel = null
     try { window.XR8?.clearCameraPipelineModules?.() } catch {}
     window.removeEventListener('resize', this._onResize)
     window.removeEventListener('orientationchange', this._onResize)

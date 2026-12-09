@@ -63,10 +63,25 @@ export async function enumerateLabelled() {
   try { devs = await md.enumerateDevices() } finally { try { probe.getTracks().forEach(t => t.stop()) } catch {} }
   return devs
 }
+/** The camera to use: the one chosen in the settings, else the default back
+ *  camera (pickDefaultCamera) — a deviceId, or null when nothing is known. The
+ *  passthrough and the SLAM engine (WorldTracker) ask here, so both run the
+ *  same camera. */
+export async function chosenCameraId() {
+  // The setting holds the camera's LABEL ("camera 0, facing back"): deviceIds
+  // change between app starts in the WebView (seen 09.12.2026 — a stored id
+  // matched nothing, exact → OverconstrainedError, and facingMode took the
+  // ultra-wide again). Older entries with an id still match while it lasts.
+  let want = null
+  try { want = localStorage.getItem(CAMERA_ID_KEY) || null } catch {}
+  let devs = []
+  try { devs = await enumerateLabelled() } catch {}
+  const cams = devs.filter(d => d.kind === 'videoinput')
+  const hit = want ? cams.find(d => d.label === want || d.deviceId === want) : null
+  return hit?.deviceId || pickDefaultCamera(devs)?.id || null
+}
 export async function cameraConstraints() {
-  let id = null
-  try { id = localStorage.getItem(CAMERA_ID_KEY) || null } catch {}
-  if (!id) { try { id = pickDefaultCamera(await enumerateLabelled())?.id || null } catch {} }
+  const id = await chosenCameraId()
   if (!id) return CAMERA_CONSTRAINTS
   return { video: { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }
 }

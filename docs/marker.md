@@ -562,6 +562,22 @@ virtuellen Kamera. Zwei Folgen im Code:
   (09.12.): f/Kante 0,734 bei 1920×1080 — höher als die 0,68 aus den
   Sensordaten, plausibel, wenn der 16:9-Videomodus den Sensor seitlich
   beschneidet; Gegenprobe mit einem Tag in gemessener Entfernung steht aus.
+* **Die Engine nimmt dieselbe Kamera** (Entscheidung 09.12.2026). 8th Wall
+  hat dafür keine Option — seine eigene Gerätewahl läuft nur auf
+  Samsung/Huawei/ASUS, sonst entscheidet `facingMode`. `WorldTracker`
+  umhüllt darum während des Engine-Starts `getUserMedia`: fragt die Engine
+  nach einer Rückkamera ohne `deviceId`, bekommt sie die aus `chosenCameraId()`
+  (Einstellung oder Vorgabe `camera 0`) hinzugesetzt; lässt sich die nicht
+  öffnen, geht ihre eigene Anfrage durch. Das Label der geöffneten Kamera ist
+  der Kalibrierschlüssel auch im Engine-Modus (`tracker.cameraLabel`);
+  `arucoTracking.stats().engineFn` zeigt die Engine-Brennweite je lange
+  Canvas-Kante zum Vergleich mit der Blatt-Kalibrierung. Kamerawechsel in den
+  Einstellungen startet eine laufende Engine neu. Preis: SLAM sieht mit der
+  Hauptkamera nur 73° statt 105°. Die Einstellung speichert das **Label** der
+  Kamera, nicht die deviceId: die wechselt in der WebView mit jedem App-Start
+  (gemessen 09.12.: gespeicherte ID passte zu nichts → `OverconstrainedError`
+  → `facingMode` → Weitwinkel); eine Wahl, zu der keine Kamera mehr passt,
+  fällt auf „Automatisch" zurück.
 * **Kalibrierung je Kamera.** `ajna.aruco.fn_by_camera` hält f/Kante je
   Track-Label (es überlebt eine gelöschte deviceId); `ajna.aruco.fn` bleibt der
   letzte Wert für Aufrufer ohne Kamera. Detektor, Kalibrier-Panel und

@@ -5069,7 +5069,7 @@ console.log('\n── ArUco-Marker im Client')
   check('Brennweite aus den Engine-Intrinsics, sonst aus der Blatt-Kalibrierung — je Kamera, die Vorgabe ist die Hauptkamera (camera 0), nicht die Weitwinkel',
     /focalFromIntrinsics\(intr/.test(aruco) && /focalNorm\(undefined, this\._cameraKey\(\)\)/.test(aruco)
     && /saveFocalNorm\(s\.fn, undefined, this\._cameraKey\(\)\)/.test(aruco) && /getCameraKey: \(\) => arPassthrough\.cameraLabel/.test(main)
-    && /_cameraKey\(\) \{\n    if \(this\.tracker\?\.active\) return null/.test(aruco)
+    && /_cameraKey\(\) \{\n    if \(this\.tracker\?\.active\) return this\.tracker\.cameraLabel \|\| null/.test(aruco)
     && /export function pickDefaultCamera\(devices\)/.test(pass) && /getUserMedia\(await cameraConstraints\(\)\)/.test(pass)
     && /export const FN_BY_CAMERA_KEY = 'ajna\.aruco\.fn_by_camera'/.test(src('../client/core/MarkerCalibration.js'))
     && /focalNorm\(undefined, cameraKeyOf\(v\)\)/.test(src('../client/core/ArFovCalibration.js')))
@@ -5079,10 +5079,20 @@ console.log('\n── ArUco-Marker im Client')
     /import \{ anchorOf \} from '\.\/anchors\.js'/.test(mt) && /tag\.kind !== 'image'/.test(mt))
   check('ohne Kamera-Beschriftungen öffnet die Vorgabe-Wahl einmal kurz eine Kamera, sonst nähme facingMode die Weitwinkel',
     /export async function enumerateLabelled\(\)/.test(pass) && /if \(!cams\.length \|\| cams\.some\(d => d\.label\)\) return devs/.test(pass)
-    && /probe\.getTracks\(\)\.forEach\(t => t\.stop\(\)\)/.test(pass) && /pickDefaultCamera\(await enumerateLabelled\(\)\)/.test(pass))
+    && /probe\.getTracks\(\)\.forEach\(t => t\.stop\(\)\)/.test(pass) && /pickDefaultCamera\(devs\)\?\.id/.test(pass) && /devs = await enumerateLabelled\(\)/.test(pass))
   check('die Kameraliste der Einstellungen wird bei jedem Öffnen neu gefüllt, fest eingebunden statt nachgeladen',
     /import \{ listCameras \} from '\.\/ArPassthrough\.js'/.test(shell) && /async _refreshCameraList\(\) \{/.test(shell)
     && /if \(tabId === 'settings'\) this\._refreshCameraList\(\)/.test(shell) && /\(await listCameras\(\)\)\.filter\(c => c\.id\)/.test(shell) && !/import\('\.\/ArPassthrough\.js'\)/.test(shell))
+  const wt = src('../client/core/WorldTracker.js')
+  check('die Kamerawahl speichert das Label, nicht die deviceId (wechselt in der WebView je Start); passt nichts mehr, zurück auf Automatisch',
+    /cams\.find\(d => d\.label === want \|\| d\.deviceId === want\)/.test(pass) && /o\.value = c\.label; o\.textContent = c\.label/.test(shell)
+    && /if \(chosen && cams\.length && !cams\.some\(c => c\.label === chosen\)\)/.test(shell))
+  check('die Engine öffnet dieselbe Kamera wie der Passthrough: deviceId untergeschoben, Rückfall auf ihre Wahl, Label als Kalibrierschlüssel',
+    /export async function chosenCameraId\(\)/.test(pass) && /const id = await chosenCameraId\(\)/.test(pass)
+    && /import \{ chosenCameraId \} from '\.\/ArPassthrough\.js'/.test(wt) && /await this\._pinCamera\(\)\n      XR8\.run\(\{ canvas \}\)/.test(wt)
+    && /deviceId: \{ exact: id \}/.test(wt) && /s = await orig\(c\) \}/.test(wt) && /this\._unpinCamera\(\)\n    this\._cameraLabel = null/.test(wt)
+    && /get cameraLabel\(\) \{ return this\._cameraLabel \|\| null \}/.test(wt)
+    && /if \(worldTracker\.active\) \{ _slamOff\(\); _slamOn\(\); return \}/.test(main) && /engineFn: this\._engineFn\(\)/.test(aruco))
   check('ein disable() während des Kamera-Öffnens gewinnt — sonst laufen zwei Kameras nebeneinander',
     /const gen = \+\+this\._gen/.test(pass) && /if \(gen !== this\._gen\) \{ stream\.getTracks\(\)\.forEach\(t => \{ try \{ t\.stop\(\) \} catch \{\} \}\); return \}/.test(pass) && /disable\(\) \{\n    this\._gen\+\+/.test(pass))
   check('mit laufender Engine verweigert sich die Blatt-Kalibrierung (Engine wählt die Kamera, Intrinsics gelten)',

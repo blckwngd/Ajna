@@ -345,10 +345,10 @@ export class ArucoTracking {
   }
 
   /** The camera whose calibration applies: the passthrough's track label. With
-   *  the engine running the picture is ITS canvas or pixel array (its own camera
-   *  choice, its own intrinsics) — no key, the last stored value is the fallback. */
+   *  the engine running the picture is ITS canvas or pixel array — the camera it
+   *  opened (WorldTracker pins the chosen one); its intrinsics come first anyway. */
   _cameraKey() {
-    if (this.tracker?.active) return null
+    if (this.tracker?.active) return this.tracker.cameraLabel || null
     try { return this.getCameraKey?.() || null } catch { return null }
   }
 
@@ -567,6 +567,17 @@ export class ArucoTracking {
       relMmP50: q(j.relMm, 0.5), relMmMax: q(j.relMm, 1) }
   }
 
+  /** The engine's focal length per long canvas edge — to compare with the sheet
+   *  calibration of the same camera (the canvas is a cover crop of the picture:
+   *  in portrait with a taller canvas the long edges coincide). */
+  _engineFn() {
+    const intr = this.tracker?.active ? this.tracker.reality?.intrinsics : null
+    const c = this.tracker?.canvas
+    if (!intr || !c) return null
+    const f = focalFromIntrinsics(intr, c.width, c.height)
+    return f ? +(f / Math.max(c.width, c.height)).toFixed(4) : null
+  }
+
   stats() {
     const camera = this._cameraKey()
     const { fn, calibrated } = focalNorm(undefined, camera)
@@ -576,7 +587,7 @@ export class ArucoTracking {
       source: src ? `${src.kind} ${src.w}×${src.h}` : null, frame: this._last?.frame ? `${this._last.frame.width}×${this._last.frame.height}` : null,
       candidates: this._cands.size, anchoredObjects: this._anchored?.count ?? 0, nearestAnchoredM: this._anchored?.nearestM ?? null,
       nearestAnchoredId: this._anchored?.nearestId ?? null, radiusM: this.cfg.radiusM,
-      fn, calibrated, camera, fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
+      fn, calibrated, camera, engineFn: this._engineFn(), fSource: this._last?.detections?.[0]?.fSource || null, detections: this._last?.detections?.length || 0,
       unknown: (this._last?.unknown || []).map(u => u.key), rateHz: this._rate(),
       calibrating: !!this._calib, headingSign: this.cfg.headingSign, thetaOffsetDeg: this.cfg.thetaOffsetDeg,
       yaw: this._lastYaw || null, yawFixDeg: typeof this.getYawFix === 'function' ? this.getYawFix() : null,

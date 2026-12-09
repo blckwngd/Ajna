@@ -237,6 +237,8 @@ gewinnt jetzt, vorher liefen am Gerät zwei Kameras nebeneinander (`marker.md`,
 „Welche Kamera").
 Hauptkamera kalibriert (09.12.): 0,734; Kameraliste der Einstellungen füllt
 sich jetzt bei jedem Öffnen (vorher einmal beim Start, da noch namenlos).
+Entscheidung 09.12.: auch die SLAM-Engine öffnet die gewählte Kamera
+(`WorldTracker._pinCamera`), vorher nahm sie am Fairphone 5 die Weitwinkel.
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
 Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,
