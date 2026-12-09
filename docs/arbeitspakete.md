@@ -232,7 +232,9 @@ Mal neu; die Frage übersteht jetzt das Neuzeichnen. Kalibrierung (09.12.):
 der Nutzer maß 0,343 — das war die Weitwinkel, denn SLAM lief, und mit SLAM
 wählt die Engine die Kamera (Fairphone 5 → Weitwinkel); das Panel verweigert
 sich jetzt bei laufender Engine, und die Passthrough-Vorgabe holt sich beim
-ersten Start die Kamera-Labels (`marker.md`, „Welche Kamera").
+ersten Start die Kamera-Labels; ein `disable()` während des Kamera-Öffnens
+gewinnt jetzt, vorher liefen am Gerät zwei Kameras nebeneinander (`marker.md`,
+„Welche Kamera").
 Hauptkamera-Kalibrierung weiter offen: SLAM aus, dann messen.
 
 **Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,

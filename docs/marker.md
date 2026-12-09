@@ -548,6 +548,12 @@ virtuellen Kamera. Zwei Folgen im Code:
   Kalibrier-Panel verweigert sich darum bei laufender Engine — gemessen hätte
   es den Canvas-Ausschnitt der Weitwinkel (0,34 statt 0,38 wegen des
   Cover-Zuschnitts) und den Rückfallwert `ajna.aruco.fn` überschrieben.
+  Dabei mitgefunden: öffnet der AR-Tab den Passthrough und schaltet die
+  Reichweiten-Automatik gleich darauf SLAM an, kam `disable()` an, bevor der
+  Kamera-Stream da war — der Stream wurde danach trotzdem angeschlossen, und
+  zwei Kameras liefen nebeneinander (Hauptkamera im Passthrough, Weitwinkel in
+  der Engine). `enable()` zählt jetzt Generationen; ein spätes `disable()`
+  gewinnt, der verspätete Stream wird gestoppt.
 * **Kalibrierung je Kamera.** `ajna.aruco.fn_by_camera` hält f/Kante je
   Track-Label (es überlebt eine gelöschte deviceId); `ajna.aruco.fn` bleibt der
   letzte Wert für Aufrufer ohne Kamera. Detektor, Kalibrier-Panel und

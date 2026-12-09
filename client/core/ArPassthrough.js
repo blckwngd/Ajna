@@ -88,6 +88,7 @@ export class ArPassthrough {
     this._enabled = false
     this._stream = null
     this._video = null
+    this._gen = 0   // bumped by disable(): a stream that arrives for an older enable() is dropped
     // Ursprüngliche Hintergrundfarbe sichern, um XR sauber wiederherzustellen.
     const c = scene.clearColor
     this._origClear = c ? { r: c.r, g: c.g, b: c.b, a: c.a } : null
@@ -149,17 +150,24 @@ export class ArPassthrough {
 
   async enable() {
     if (this._enabled) return
+    // The camera takes a while to open; a disable() meanwhile (the range switch
+    // starting SLAM right after the AR tab opened) must win, else two cameras run
+    // side by side — seen on the Fairphone 5 (09.12.2026).
+    const gen = ++this._gen
     const video = this._ensureVideo()
+    let stream
     try {
-      this._stream = await navigator.mediaDevices.getUserMedia(await cameraConstraints())
+      stream = await navigator.mediaDevices.getUserMedia(await cameraConstraints())
     } catch (err) {
       // Gewählte Kamera weg (anderes Gerät, Browserwechsel)? Dann die Vorgabe.
-      try { this._stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS) }
+      try { stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS) }
       catch (err2) {
         console.warn('[ar] Kamera-Zugriff fehlgeschlagen:', err2?.message || err2)
         throw new Error('Kamera nicht verfügbar (Berechtigung erteilt?)')
       }
     }
+    if (gen !== this._gen) { stream.getTracks().forEach(t => { try { t.stop() } catch {} }); return }
+    this._stream = stream
     try { const t = this._stream.getVideoTracks()[0]; console.log('[ar] Kamera:', t?.label, t?.getSettings?.()) } catch {}
     video.srcObject = this._stream
     video.style.display = 'block'
@@ -171,6 +179,7 @@ export class ArPassthrough {
   }
 
   disable() {
+    this._gen++
     if (this._stream) {
       this._stream.getTracks().forEach(t => { try { t.stop() } catch {} })
       this._stream = null

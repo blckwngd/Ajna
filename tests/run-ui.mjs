@@ -5080,6 +5080,8 @@ console.log('\n── ArUco-Marker im Client')
   check('ohne Kamera-Beschriftungen öffnet die Vorgabe-Wahl einmal kurz eine Kamera, sonst nähme facingMode die Weitwinkel',
     /export async function enumerateLabelled\(\)/.test(pass) && /if \(!cams\.length \|\| cams\.some\(d => d\.label\)\) return devs/.test(pass)
     && /probe\.getTracks\(\)\.forEach\(t => t\.stop\(\)\)/.test(pass) && /pickDefaultCamera\(await enumerateLabelled\(\)\)/.test(pass))
+  check('ein disable() während des Kamera-Öffnens gewinnt — sonst laufen zwei Kameras nebeneinander',
+    /const gen = \+\+this\._gen/.test(pass) && /if \(gen !== this\._gen\) \{ stream\.getTracks\(\)\.forEach\(t => \{ try \{ t\.stop\(\) \} catch \{\} \}\); return \}/.test(pass) && /disable\(\) \{\n    this\._gen\+\+/.test(pass))
   check('mit laufender Engine verweigert sich die Blatt-Kalibrierung (Engine wählt die Kamera, Intrinsics gelten)',
     /blockedReason\(\) \{\n    return this\.tracking\.tracker\?\.active \?/.test(src('../client/core/ArucoCalibrationHud.js'))
     && /if \(this\._blocked\) \{\n      root\.querySelector\('\.aruco-calib-hint'\)\.textContent = this\._blocked/.test(src('../client/core/ArucoCalibrationHud.js'))
