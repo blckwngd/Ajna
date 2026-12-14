@@ -20,7 +20,8 @@
 
 import { privacy } from './PrivacyPolicy.js'
 import { publikum } from './PresenceService.js'
-import { klickDaneben } from './klickDaneben.js'
+import { klickDaneben } from './klickDaneben.js'
+
 import { t } from './i18n.js'
 import { infoHint } from './InfoHint.js'
 import { renderKarma } from './karma.js'
