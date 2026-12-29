@@ -260,8 +260,7 @@ vertrauenswürdig); fremder Eintrag → `telemetryFresh` exakt 10 s, Beobachter
 schweigt (Zähler `deferred`), danach frei. Schritt 3 damit am Gerät
 abgenommen bis auf das Hochladen von Bild-Markern.
 
-**Offen, in dieser Reihenfolge:** 3 am Gerät abnehmen (Tap-Flow, Telemetrie,
-Editor-Liste), Bild-Marker hochladen, PnP über mehrere sichtbare Tags,
+**Offen, in dieser Reihenfolge:** Bild-Marker hochladen, PnP über mehrere sichtbare Tags,
 Start-Trägheit (Ursprung erst vom echten Fix), SLAM-Pendeln nach dem
 Residuen-Fix nachmessen, 4b Erweitern/Scannen der Konstellation, Kamera-Agent
 (feste Kamera als Beobachter), Gyro+Flow-Brücke zwischen Markern.
@@ -964,18 +963,6 @@ Zugangsdaten, eigenes Kontingent, eigenes Konto, eigenes Manifest — und ein
 Parser-Fehler in einer Quelle darf die anderen beiden nicht mitreissen. Die
 Wiederholung war das Problem, nicht die Trennung.
 
-### 11 · `npm audit`: sechs Schwachstellen im Bestand
-
-Beim Hinzufügen von `markdown-it` aufgefallen, **nicht davon verursacht** (das
-Paket taucht in keinem Pfad auf): 1 niedrig, 2 mittel, 3 hoch. Der Großteil sind
-Werkzeugkette und Umgebung — `browserslist`, `brace-expansion`, `ajv`, `lodash`
-über Webpack und Babylon.
-
-Zwei betreffen aber Laufzeit-Abhängigkeiten und verdienen einen Blick:
-`body-parser` (Express) und `@xmldom/xmldom`. Erst nachsehen, über welchen Pfad
-sie hereinkommen und ob ein `npm audit fix` ohne Bruch durchgeht — blind
-aktualisieren heißt hier, die Bündel neu zu bauen und zu hoffen.
-
 ### 12 · Telefonbuch-Parser gegen die echte Seite prüfen
 
 Bisher nur gegen erfundenes Markup getestet. Vor einem echten Einsatz des Modus
@@ -1159,6 +1146,12 @@ Damit es nicht zweimal gedacht wird:
 
 ## Erledigt (jüngste zuerst)
 
+* **`npm audit` auf null** (29.12.) — aus sechs Funden waren 31 geworden (5
+  kritisch). Alles innerhalb der erlaubten Versionsbereiche behoben, nur
+  `package-lock.json` geändert, kein `--force`: `npm audit fix`, danach
+  `npm update` für `express`, `@capacitor/cli` und `rimraf`, weil `qs`, `tar`
+  und `minimatch` an deren alten Ständen hingen. Alle sechs Suiten grün, APK
+  gebaut (Capacitor 8.7.2), am Telefon noch nicht gelaufen.
 * **Speicher auf einer kleinen Maschine** (19.10.) — der 2-GB-Server hat
   mehrfach PocketBase verloren und hing dann, bis er neu startete. Gemessen
   statt geraten, und zwei Vermutungen dabei verworfen:
