@@ -13,7 +13,7 @@ Stand: 29. September 2026 (Handbuch-Webseite, C-ITS-Brücke)
 
 ## Als Nächstes
 
-### Scanner — **gebaut am 29.12.2026, am Telefon noch nicht geprüft**
+### Scanner — **gebaut am 29.12.2026, am Telefon läuft er, Praxistest offen**
 
 Ersetzt den Reiter „Objekte": `ScannerView.js` (Sichtscheibe, Gesten),
 `TargetPanel.js` (Auswertung), `NearbyList.js` (Liste, zugleich Datenquelle).
@@ -290,7 +290,7 @@ Bluetooth-Scan 1,6, Sensoren 0,7 (je 12:49 min). Ursachen, nach Gewicht:
 scannt praktisch durchgehend; (3) Geolocation-Plugin rechnet mit 15 Hz die
 Kompassrichtung (Hauptlast des App-Hauptthreads, läuft auch gesperrt weiter),
 dazu Chromiums 60-Hz-Sensoren für die `deviceorientation`-Listener von
-Kompass.js und MapGpsControl; (4) Karte zeichnet mit 24 fps wegen bewegter
+Compass.js und MapGpsControl; (4) Karte zeichnet mit 24 fps wegen bewegter
 Marker (Glätter 20 Hz); (5) Realtime-Reconnect alle 2 s zu toten Servern aus
 der Serverliste. Werkzeuge: `top -H`, `simpleperf record --app`, DevTools-
 Profil, `dumpsys batterystats|location|sensorservice|bluetooth_manager`.

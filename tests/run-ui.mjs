@@ -3295,33 +3295,34 @@ console.log('\n── Minimap dreht mit')
 // ueberhaupt keine Blickrichtung.
 console.log('\n── Kompass')
 {
-  const k = readFileSync(new URL('../client/core/Kompass.js', import.meta.url), 'utf8')
+  const k = readFileSync(new URL('../client/core/Compass.js', import.meta.url), 'utf8')
   // Vier Buendel, vier Modulinstanzen — ein Kompass je Buendel hiesse: dieselben
   // Sensor-Ereignisse mehrfach abonnieren und trotzdem verschiedene Werte halten.
-  check('der Kurs liegt an window', /g\.__ajnaKompass/.test(k))
-  check('und wird nur einmal abonniert', /if \(zustand\.laeuft\) return/.test(k))
+  check('der Kurs liegt an window', /g\.__ajnaCompass/.test(k))
+  check('und wird nur einmal abonniert', /if \(state\.running\) return/.test(k))
   // Auf der Zahl gemittelt liefe der Mittelwert beim Sprung 359 -> 1 einmal
   // quer ueber die Karte.
   check('geglättet wird auf dem Einheitskreis',
-    /Math\.sin\(r\) - zustand\.sin/.test(k) && /Math\.atan2\(zustand\.sin, zustand\.cos\)/.test(k))
+    /Math\.sin\(r\) - state\.sin/.test(k) && /Math\.atan2\(state\.sin, state\.cos\)/.test(k))
   // Ein abgestandener Kurs ist schlimmer als keiner: Er zeigt selbstbewusst
   // in die falsche Richtung.
-  check('ein alter Wert gilt nicht mehr', /Date\.now\(\) - zustand\.t > FRISCH_MS/.test(k))
+  check('im Hintergrund verfällt der Kurs, in Ruhe nicht',
+    /visibilityState === 'hidden'\) state\.deg = null/.test(k) && !/FRISCH_MS/.test(k))
   // Ohne Geste bleibt der Kompass auf iPhones stumm, ohne dass irgendwo ein
   // Fehler auftaucht.
   check('die iOS-Erlaubnis wird bei der nächsten Geste nachgeholt',
-    /beiGesteFreischalten/.test(k) && /requestPermission/.test(k))
+    /unlockOnGesture/.test(k) && /requestPermission/.test(k))
   check('der tote window.ajnaHeadingRad wird endlich gesetzt',
-    /window\.ajnaHeadingRad = zustand\.deg/.test(k))
+    /window\.ajnaHeadingRad = state\.deg/.test(k))
 
   const shell = readFileSync(new URL('../client/core/MobileShell.js', import.meta.url), 'utf8')
-  check('die Shell startet ihn', /starteKompass\(\)/.test(shell))
+  check('die Shell startet ihn', /startCompass\(\)/.test(shell))
   // Reihenfolge mit Absicht: Kamera (wohin man SCHAUT) vor Kompass vor
   // Kurs ueber Grund (wohin man GEHT).
   check('die Kamera hat weiterhin Vorrang',
-    /const cam = window\.ajnaCameraView\?\.\(\)[\s\S]{0,260}kompassKurs\(\)/.test(shell))
+    /const cam = window\.ajnaCameraView\?\.\(\)[\s\S]{0,260}currentHeading\(\)/.test(shell))
   check('sonst zählt der Kompass, dann der Kurs über Grund',
-    /const kurs = kompassKurs\(\)[\s\S]{0,140}Number\.isFinite\(kurs\) \? kurs : p\.heading/.test(shell))
+    /const kurs = currentHeading\(\)[\s\S]{0,140}Number\.isFinite\(kurs\) \? kurs : p\.heading/.test(shell))
 
   // Der Knopf war unsichtbar, weil beim Herauslösen aus der Sammelregel
   // `position` verlorenging — top/left greifen dann nicht.

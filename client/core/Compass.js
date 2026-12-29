@@ -33,98 +33,106 @@ import { compassHeadingDeg } from './compassHeading.js'
 
 const OFFSET_KEY = 'ajna.map.north_offset'
 /** Gewicht des neuen Werts. Klein genug für Ruhe, groß genug fürs Mitgehen. */
-const GLATT = 0.25
-/** Älter als das, gilt der Kurs als abgestanden (ms). */
-const FRISCH_MS = 4000
+const SMOOTHING = 0.25
 
-const zustand = (() => {
+const state = (() => {
   const g = (typeof window !== 'undefined' ? window : globalThis)
-  if (!g.__ajnaKompass) {
-    g.__ajnaKompass = { deg: null, t: 0, sin: 0, cos: 0, laeuft: false, offset: 0, hoerer: new Set() }
-    try { g.__ajnaKompass.offset = parseFloat(localStorage.getItem(OFFSET_KEY)) || 0 } catch {}
+  if (!g.__ajnaCompass) {
+    g.__ajnaCompass = { deg: null, t: 0, sin: 0, cos: 0, running: false, offset: 0, listeners: new Set() }
+    try { g.__ajnaCompass.offset = parseFloat(localStorage.getItem(OFFSET_KEY)) || 0 } catch {}
   }
-  return g.__ajnaKompass
+  return g.__ajnaCompass
 })()
 
-function aufnehmen(ev) {
-  const roh = compassHeadingDeg(ev)
-  if (roh == null || !Number.isFinite(roh)) return
-  const deg = ((roh + zustand.offset) % 360 + 360) % 360
+function onOrientation(ev) {
+  const raw = compassHeadingDeg(ev)
+  if (raw == null || !Number.isFinite(raw)) return
+  const deg = ((raw + state.offset) % 360 + 360) % 360
   const r = deg * Math.PI / 180
-  if (zustand.deg == null) {
-    zustand.sin = Math.sin(r); zustand.cos = Math.cos(r)
+  if (state.deg == null) {
+    state.sin = Math.sin(r); state.cos = Math.cos(r)
   } else {
-    zustand.sin += (Math.sin(r) - zustand.sin) * GLATT
-    zustand.cos += (Math.cos(r) - zustand.cos) * GLATT
+    state.sin += (Math.sin(r) - state.sin) * SMOOTHING
+    state.cos += (Math.cos(r) - state.cos) * SMOOTHING
   }
-  zustand.deg = ((Math.atan2(zustand.sin, zustand.cos) * 180 / Math.PI) % 360 + 360) % 360
-  zustand.t = Date.now()
+  state.deg = ((Math.atan2(state.sin, state.cos) * 180 / Math.PI) % 360 + 360) % 360
+  state.t = Date.now()
   // Für alle, die den Kurs nicht abfragen, sondern auf ihn warten.
-  try { window.ajnaHeadingRad = zustand.deg * Math.PI / 180 } catch {}
-  for (const h of zustand.hoerer) { try { h(zustand.deg) } catch {} }
+  try { window.ajnaHeadingRad = state.deg * Math.PI / 180 } catch {}
+  for (const h of state.listeners) { try { h(state.deg) } catch {} }
+}
+
+/**
+ * Drop the heading when the page goes to the background: the phone may be
+ * turned meanwhile, unnoticed. Age alone is no reason to drop it — Android only
+ * reports CHANGES, so a phone at rest stays silent (measured on the phone,
+ * 29.12.2026: no event in 10 s, but a fresh one about 0.1 s after resuming).
+ */
+function onVisibility() {
+  if (document.visibilityState === 'hidden') state.deg = null
 }
 
 /**
  * Sensor abonnieren. Mehrfach aufzurufen ist harmlos — es hört genau einer.
  *
  * iOS verlangt für den Kompass eine Nutzergeste. Der Aufruf hier ist ein
- * Versuch ins Blaue; schlägt er fehl, holt ihn `beiGesteFreischalten()` beim
+ * Versuch ins Blaue; schlägt er fehl, holt ihn `unlockOnGesture()` beim
  * nächsten Tippen nach. Ohne das bliebe der Kompass auf iPhones dauerhaft
  * stumm, ohne dass irgendwo ein Fehler auftaucht.
  */
-export function starteKompass() {
-  if (zustand.laeuft) return
-  zustand.laeuft = true
+export function startCompass() {
+  if (state.running) return
+  state.running = true
   try { window.DeviceOrientationEvent?.requestPermission?.().catch(() => {}) } catch {}
-  window.addEventListener('deviceorientationabsolute', aufnehmen, true)
-  window.addEventListener('deviceorientation', aufnehmen, true)
-  beiGesteFreischalten()
+  window.addEventListener('deviceorientationabsolute', onOrientation, true)
+  window.addEventListener('deviceorientation', onOrientation, true)
+  document.addEventListener('visibilitychange', onVisibility)
+  unlockOnGesture()
 }
 
 /**
  * Die Erlaubnis bei der nächsten Berührung nachholen (iOS). Einmal, dann weg —
  * ein Zuhörer, der bei jedem Tippen nachfragt, wäre zudringlich.
  */
-export function beiGesteFreischalten() {
+export function unlockOnGesture() {
   const D = window.DeviceOrientationEvent
   if (!D || typeof D.requestPermission !== 'function') return
-  const einmal = () => {
-    ab()
+  const once = () => {
+    off()
     try { D.requestPermission().catch(() => {}) } catch {}
   }
-  const ab = () => {
-    window.removeEventListener('pointerdown', einmal, true)
-    window.removeEventListener('touchend', einmal, true)
+  const off = () => {
+    window.removeEventListener('pointerdown', once, true)
+    window.removeEventListener('touchend', once, true)
   }
-  window.addEventListener('pointerdown', einmal, true)
-  window.addEventListener('touchend', einmal, true)
+  window.addEventListener('pointerdown', once, true)
+  window.addEventListener('touchend', once, true)
 }
 
 /**
  * Aktueller Kurs in Grad (0 = Nord, im Uhrzeigersinn) — oder `null`.
  *
- * `null` heißt: kein Sensor, keine Erlaubnis, oder der letzte Wert ist zu alt.
+ * `null` heißt: kein Sensor, keine Erlaubnis, oder seit der Rückkehr aus dem
+ * Hintergrund kam noch kein Wert.
  * Wer das mit „Norden" verwechselt, dreht die Karte bei jedem Aussetzer nach
  * oben. Der Aufrufer muss den Fall behandeln.
  */
-export function kompassKurs() {
-  if (zustand.deg == null) return null
-  if (Date.now() - zustand.t > FRISCH_MS) return null
-  return zustand.deg
+export function currentHeading() {
+  return state.deg
 }
 
 /** Gibt es überhaupt je einen Wert gegeben? Für Hinweise in der Oberfläche. */
-export const kompassVorhanden = () => zustand.deg != null
+export const hasCompass = () => state.t > 0
 
 /** Auf Änderungen hören. Gibt die Abmeldung zurück. */
-export function beiKompass(fn) {
-  zustand.hoerer.add(fn)
-  return () => zustand.hoerer.delete(fn)
+export function onHeading(fn) {
+  state.listeners.add(fn)
+  return () => state.listeners.delete(fn)
 }
 
 /** Nordkorrektur setzen (dieselbe wie auf der großen Karte). */
-export function setzeNordOffset(grad) {
-  const g = Number(grad) || 0
-  zustand.offset = g
+export function setNorthOffset(degrees) {
+  const g = Number(degrees) || 0
+  state.offset = g
   try { localStorage.setItem(OFFSET_KEY, String(g)) } catch {}
 }

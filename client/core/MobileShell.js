@@ -19,7 +19,7 @@ import { InterestArea } from './InterestArea.js'
 import { ProximityReporter } from './ProximityReporter.js'
 import { PresenceService } from './PresenceService.js'
 import { t, SPRACHEN, sprache, setzeSprache, serverFehler } from './i18n.js'
-import { starteKompass, kompassKurs } from './Kompass.js'
+import { startCompass, currentHeading } from './Compass.js'
 import { klickDaneben } from './klickDaneben.js'
 import { infoHint } from './InfoHint.js'
 import { ScannerView } from './ScannerView.js'
@@ -268,14 +268,14 @@ export class MobileShell {
         // GEHT. Erst wenn nichts davon da ist, bleibt die Karte stehen.
         const cam = window.ajnaCameraView?.()
         if (cam && Number.isFinite(cam.lat)) {
-          return Number.isFinite(cam.heading) ? cam : { ...cam, heading: kompassKurs() ?? undefined }
+          return Number.isFinite(cam.heading) ? cam : { ...cam, heading: currentHeading() ?? undefined }
         }
         const p = _nbPos()
         if (!p || !Number.isFinite(p.lat)) return null
         // Ohne 3D-Ansicht gibt es keine Kamera-Blickrichtung. Dann zählt der
         // Kurs über Grund — die Richtung, in die man GEHT. Er fehlt im Stand
         // und auf Geräten ohne GPS; die Karte bleibt dann einfach stehen.
-        const kurs = kompassKurs()
+        const kurs = currentHeading()
         return { lat: p.lat, lon: p.lon, heading: Number.isFinite(kurs) ? kurs : p.heading }
       },
       // Objekte als Symbole. Dieselbe Quelle und derselbe Inhaltsfilter wie
@@ -290,7 +290,7 @@ export class MobileShell {
     this._minimap.setVisible(MINIMAP_TABS.has(this.activeTab))
     // Ein Kompass für alle Ansichten. Setzt nebenbei window.ajnaHeadingRad,
     // das bisher an zwei Stellen GELESEN und an keiner gesetzt wurde.
-    starteKompass()
+    startCompass()
     this._wireQuestDiag()
     // Die Karte liegt in einem anderen Bündel und kennt die Auftragsliste nicht.
     // Nimmt jemand dort einen Auftrag an, soll sie trotzdem nachziehen.
@@ -314,7 +314,7 @@ export class MobileShell {
         // Hier zählt das Gerät in der Hand: Kompass, sonst der Kurs über Grund.
         // Nicht die 3D-Kamera — die steht, solange der AR-Reiter zu ist.
         getHeading: () => {
-          const deg = kompassKurs()
+          const deg = currentHeading()
           if (Number.isFinite(deg)) return deg
           const course = _nbPos()?.heading
           return Number.isFinite(course) ? course : null
