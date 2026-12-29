@@ -6,7 +6,7 @@
     (entspricht dem bisherigen usesCleartextTraffic), z. B. für http://<host>:8090.
   • DEBUG-Builds (npm run mobile:run → installDebug): zusätzlich vom Nutzer
     installierte CAs. Damit funktioniert ein lokal/im LAN per Caddy
-    ausgelieferter HTTPS-Endpunkt (z. B. https://LENOVO-T14S-AB) mit Caddys
+    ausgelieferter HTTPS-Endpunkt (z. B. https://<rechner-hostname>) mit Caddys
     interner CA, sobald deren Root-CA EINMALIG am Gerät installiert ist:
         npm run android:trust-caddy   (schiebt die CA aufs Gerät)
         Gerät → Einstellungen → Sicherheit → Zertifikat installieren → CA

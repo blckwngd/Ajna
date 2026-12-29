@@ -94,6 +94,23 @@ export async function run(t) {
 
   vOpfer.zu(); vLausch.zu()
 
+  // ── One-time reply address ──────────────────────────────────────────────
+  // A page without a login waits for an agent's answer on `chat:<32 hex>`.
+  // Anything shorter, longer or not hex stays closed for it, and so does
+  // every real inbox.
+  const reply = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')
+  const closed = [`chat:${opfer.id}`, `chat:${reply.slice(1)}`, `chat:${reply}0`, `chat:z${reply.slice(1)}`, 'chat:']
+  const vAnon = await verbindung(Quelle, '', [`chat:${reply}`, ...closed])
+  await senden(reply, 'Antwort an die Einmal-Adresse')
+  for (const topic of closed.slice(0, 4)) await senden(topic.slice('chat:'.length), 'nicht für Anonyme')
+  await new Promise(r => setTimeout(r, 1000))
+  t.check('eine Einmal-Adresse empfängt auch ohne Anmeldung',
+    vAnon.eingang.get(`chat:${reply}`).length === 1, `${vAnon.eingang.get(`chat:${reply}`).length} Nachricht(en)`)
+  t.check('alles andere auf chat: bleibt ohne Anmeldung stumm',
+    closed.every(topic => vAnon.eingang.get(topic).length === 0),
+    closed.filter(topic => vAnon.eingang.get(topic).length).join(', '))
+  vAnon.zu()
+
   // ── Näherung ────────────────────────────────────────────────────────────
   // `proximity:<objektId>` trägt die Konto-ID dessen, der hinzutritt. Das
   // gehört dem, der das Objekt betreibt — nicht jedem, der es ansehen darf.

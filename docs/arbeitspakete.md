@@ -24,6 +24,7 @@ rote Prüfungen an der Wegwerf-Instanz mit den alten Hooks).
 | Thema | wer hören darf |
 |---|---|
 | `chat:<konto>` | nur das Konto selbst |
+| `chat:<32 Hex-Zeichen>` | wer die zufällige Einmal-Adresse kennt — Antwort eines Agenten an eine Seite ohne Anmeldung |
 | `proximity:<objekt>` | der Betreiber (Besitzer oder ACE-Recht `owner`) |
 | `interact:<objekt>:owner` | der Betreiber — volle Fassung mit Absender und Nutzlast |
 | `interact:<objekt>` | alle, die das Objekt sehen — nur noch `{ action, ts }` |

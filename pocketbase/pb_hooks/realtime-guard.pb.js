@@ -21,6 +21,8 @@
 // THE RULES, one per namespace:
 //
 //   chat:<account>              only that account
+//   chat:<32 hex digits>        whoever knows it: a one-time reply address
+//                               (below) — never an account, those have 15
 //   proximity:<object>          the object's operator (owner or ACE `owner`)
 //   interact:<object>:owner     the object's operator — the full event with
 //                               actor and payload (position on "call");
@@ -98,6 +100,13 @@ onRealtimeSubscribeRequest((e) => {
 
       // Directed chat: your own inbox, nobody else's. An anonymous client
       // has no inbox at all, so the degenerate topic `chat:` is out too.
+      //
+      // One exception: a one-time reply address. A page without a login
+      // (approval link in a mail) sends an agent command along with a random
+      // address and waits there for the answer. 128 random bits cannot be
+      // guessed, and an account id has 15 characters, so this form can never
+      // name somebody's inbox.
+      if (/^chat:[0-9a-f]{32}$/.test(name)) return true
       if (name.indexOf("chat:") === 0) return !!uid && name === "chat:" + uid
 
       // Presence at an object carries the account id of whoever walks up.
