@@ -93,23 +93,6 @@ export const PEIL_MAX_M = 30000
 export const NAH_REICHWEITE_M = 400
 
 /**
- * Entfernungsbänder für das Peilen.
- *
- * WOFÜR: Ein Flugzeug anzupeilen ist aussichtslos, solange Laternen, Bänke
- * und Hinweise auf derselben Linie liegen — sie stehen zwangsläufig zwischen
- * einem und dem Himmel. Wer die Entfernung VORHER wählt, räumt die anderen
- * aus dem Weg, statt gegen sie anzuzielen.
- *
- * Die Bänder überschneiden sich NICHT. Ein „mittel", das die nahen Dinge
- * mitnimmt, hätte dasselbe Problem wie vorher — nur eine Stufe später.
- */
-export const PEIL_BAENDER = [
-  { key: 'nah',    label: 'nah',    minM: 0,   maxM: 15 },
-  { key: 'mittel', label: 'mittel', minM: 15,  maxM: 100 },
-  { key: 'fern',   label: 'fern',   minM: 100, maxM: PEIL_MAX_M },
-]
-
-/**
  * RANGLISTE statt Einzeltreffer: alle Objekte nach „wie sehr peile ich das an"
  * sortiert, bestes zuerst.
  *

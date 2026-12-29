@@ -81,7 +81,7 @@ await publishManifest(ajna, {
   source: SOURCE,
   agent_name: 'Schiffe (VesselFinder)',
   description: `Binnen-/Seeschiffe im Radius ${RADIUS_KM} km — ${ATTRIB}`,
-  layers: [{ key: 'all', label: 'Alle Schiffe', predicate: null }],
+  layers: [{ key: 'all', label: 'Alle Schiffe', mode: 'live', predicate: null }],
 })
 
 // ─── Bestand adoptieren (idempotent über state.mmsi) ───────────────────────

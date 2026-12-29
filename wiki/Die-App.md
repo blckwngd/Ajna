@@ -25,7 +25,7 @@ Zweidimensionale Übersicht auf Basis von OpenStreetMap. Objekte erscheinen als 
 - **Objekt antippen** öffnet das Aktionsmenü — welche Aktionen erscheinen, hängt von deinen Rechten am Objekt ab.
 - **Eigene Objekte verschieben**: mit gedrücktem Zeiger ziehen.
 - **Rechtsklick / langes Tippen** auf freie Fläche legt ein neues Objekt an dieser Stelle an.
-- **Inhaltsfilter** (Knopf *Filter*): Agents melden an, welche Ebenen sie liefern. Hier wählst du pro Agent aus, was du sehen willst — z. B. POIs ja, WLAN-Netze nein.
+- **Inhaltsfilter** (Knopf *Filter*): Agents melden an, welche Ebenen sie liefern. Hier wählst du pro Agent aus, was du sehen willst — z. B. POIs ja, WLAN-Netze nein. Ganz oben stehen die Modi des Scanners für den schnellen Wechsel.
 - **Sammelobjekte**: Ein Objekt kann andere enthalten — ein Serverschrank seine Server, eine Truhe ihre Beute, ein UWB-Netz seine Anker. Eingeklappt zeigt es ein Abzeichen (Anzahl · Status, orange bei Warnung, rot bei Fehler) und einen Pfeil ▸. **Aufklappen** im Aktionsmenü zeigt den Inhalt — an seiner Lage oder, bei Truhen, im Kreis darum. Was du auf- und zuklappst, gilt nur für dich. Ein Objekt **hineinlegen**: am Objekt „📌 Zum Platzieren vormerken", dann am Sammelobjekt „📥 … hierin platzieren" — oder es auf der Karte einfach auf das Sammelobjekt ziehen und die Rückfrage bestätigen. Es bleibt, wo es steht, und wandert ab jetzt mit. Aus dem **Rucksack** geht es direkt: im Inventar „📍 Platzieren" wählen und dann das Sammelobjekt antippen statt einer freien Stelle — der Gegenstand liegt danach in der Truhe. „📤 Herausnehmen" holt es wieder heraus. Löschst du ein Sammelobjekt mit Inhalt, fragt die App, ob der Inhalt mit soll oder eine Ebene hochrückt.
 
 ## 🥽 AR
@@ -45,9 +45,17 @@ Dieselbe Welt in 3D, am selben Ort stehend, am Telefon gleich mit Kamerabild. Di
 - **Sammelobjekte** verhalten sich wie auf der Karte: eingeklappt tragen sie das Abzeichen in ihrer Beschriftung, Aufklappen und Hineinlegen laufen über das Aktionsmenü; aus dem Inventar heraus „📍 Platzieren" wählen und die Truhe antippen. Beute aus einer aufgeklappten Truhe lässt sich einsammeln — damit ist sie aus der Truhe heraus.
 - **Schnellzugriff**: das anvisierte Objekt zeigt am rechten Rand seine wichtigsten Aktionen.
 
-## 📋 Objekte
+## 📡 Scanner
 
-Liste der nächstgelegenen Objekte mit Entfernung — nützlich, wenn ein Objekt hinter einer Hauswand liegt oder die Karte zu voll ist. Von hier aus lassen sich dieselben Aktionen auslösen wie auf der Karte.
+![Scanner im Modus Live](img/app-scanner.png)
+
+Zeigt, was um dich herum ist: oben eine Sichtscheibe, die sich mit dir dreht, darunter die Auswertung des erfassten Ziels und die Liste der übrigen Objekte. Die Pfeile in der Liste sagen, wohin du dich drehen musst.
+
+- **Modus** (Leiste links): *Alles*, *Live* (Flugzeuge, Schiffe, Bus und Bahn, besenderte Tiere), *Spiel*, *Info* (Wikipedia, Denkmäler, Orte), *Technik* (WLAN, Sensoren, eigene Geräte) und *Menschen*. Der Modus gilt auch für Karte und AR; dort steht oben „Nur …“, ein Tipp darauf hebt ihn auf. Dein Inhaltsfilter bleibt unverändert, und nach einem Neustart gilt wieder *Alles*.
+- **Zielen**: Sichtscheibe gedrückt halten und das Telefon schwenken. Was im Lichtkegel liegt, wird angezeigt; Loslassen erfasst es. Das braucht einen Kompass.
+- **Antippen** eines Punkts oder einer Zeile erfasst direkt. ✕ oder ein Tipp ins Leere löst wieder.
+- **Reichweite**: mit zwei Fingern oder über + und −, von 50 m bis 30 km. Gemerkt wird sie je Modus. Gezielt wird nur auf Objekte innerhalb der Reichweite.
+- **Helle Ansicht** (☀ oben rechts) für draußen bei Sonne.
 
 ## Woher ein Objekt stammt
 

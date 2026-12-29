@@ -9,6 +9,7 @@
 // wir die Auswahl explizit — auch "leeres Array" = "ausgeblendet".
 
 import { t } from './i18n.js'
+import { SCAN_MODES } from './scanModes.js'
 import { klickDaneben } from './klickDaneben.js'
 import { Toast } from './Toast.js'
 
@@ -108,6 +109,7 @@ export class FilterDialog {
         Solange keine Auswahl getroffen ist, gilt <em>alles sichtbar</em>.
         Änderungen wirken sofort und werden im Browser gespeichert.
       </p>
+      <div class="filter-modes" data-role="modes" role="group"></div>
       <div class="filter-list" data-role="list"></div>
       <div class="filter-actions">
         <button class="filter-close-btn">Schließen</button>
@@ -124,6 +126,7 @@ export class FilterDialog {
   _render() {
     const bd = this._backdrop
     if (!bd) return
+    this._renderModes(bd.querySelector('[data-role="modes"]'))
     const list = bd.querySelector('[data-role="list"]')
     list.innerHTML = ''
 
@@ -139,6 +142,19 @@ export class FilterDialog {
     for (const src of sources) {
       list.appendChild(this._renderSource(src))
     }
+  }
+
+  /** Scanner presets: narrow everything to one theme, on top of the choices below. */
+  _renderModes(box) {
+    box.replaceChildren(...SCAN_MODES.map(m => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.textContent = t(m.label)
+      b.style.setProperty('--m', m.dark)
+      b.setAttribute('aria-pressed', String(this.filters.getMode() === m.key))
+      b.addEventListener('click', () => { this.filters.setMode(m.key); this._renderModes(box) })
+      return b
+    }))
   }
 
   _renderSource(src) {
@@ -260,6 +276,12 @@ export class FilterDialog {
         padding: 2px 8px; cursor: pointer;
       }
       .ajna-filter-dialog .filter-close:hover { color: #fff; }
+      .ajna-filter-dialog .filter-modes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+      .ajna-filter-dialog .filter-modes button {
+        min-height: 40px; padding: 0 14px; border-radius: 20px; cursor: pointer; font: inherit;
+        background: none; border: 1.5px solid var(--m); color: inherit;
+      }
+      .ajna-filter-dialog .filter-modes button[aria-pressed="true"] { background: var(--m); color: #0b0f14; font-weight: 600; }
       .ajna-filter-dialog .filter-desc {
         margin: 0 0 12px;
         font-size: 11px; color: #aab; line-height: 1.5;

@@ -269,7 +269,7 @@ await publishManifest(ajna, {
   source: SOURCE,
   agent_name: 'Wildtiere (Movebank)',
   description: 'GPS-besenderte Wildtiere aus öffentlichen Forschungsstudien (Movebank)',
-  layers: [{ key: 'all', label: 'Alle Tiere', predicate: null }],
+  layers: [{ key: 'all', label: 'Alle Tiere', mode: 'live', predicate: null }],
 })
 
 // Bestand adoptieren (idempotent über Studie/Individuum).

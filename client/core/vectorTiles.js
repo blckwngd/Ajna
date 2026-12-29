@@ -124,10 +124,11 @@ async function fetchTile(tile) {
  * @param {number} lon
  * @param {number} radiusM
  * @param {string[]} [layerNames]
+ * @param {number} [z]  tile zoom — lower for wide views, so they need few tiles
  * @returns {Promise<Record<string, Array<{coordinates: Array, rings?: Array, tags: object}>>>}
  */
-export async function sceneryNear(lat, lon, radiusM, layerNames = ['building', 'water', 'waterway', 'transportation']) {
-  const tiles = tilesFor(lat, lon, radiusM)
+export async function sceneryNear(lat, lon, radiusM, layerNames = ['building', 'water', 'waterway', 'transportation'], z = TILE_Z) {
+  const tiles = tilesFor(lat, lon, radiusM, z)
   const out = {}
   for (const n of layerNames) out[n] = []
 

@@ -75,7 +75,7 @@ if (await publishManifest(ajna, {
   agent_name: `Roboter: ${NAME}`,
   description: 'Ein teilautonomes Gerät in der echten Welt, als Spielobjekt ansprechbar',
   render_range_m: envNum('ROBOT_RENDER_RANGE_M', 2000),
-  layers: [{ key: 'all', label: 'Roboter', predicate: null }],
+  layers: [{ key: 'all', label: 'Roboter', mode: 'tech', predicate: null }],
 })) log('Manifest veröffentlicht')
 
 const robot = new Robot({

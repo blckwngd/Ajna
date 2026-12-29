@@ -17,6 +17,8 @@
 //   { field: "...",   → matcht record.<dot.path> === value
 //     equals: "..." }
 
+import { ALL, isScanMode, modeOf } from './scanModes.js'
+
 const STORAGE_KEY = 'ajna.layer_filters'
 
 // Layer-Schlüssel wurden am 23.09.2026 auf Englisch umgestellt
@@ -126,6 +128,8 @@ export class AgentFilters {
     this._ownerBySource = {}
     /** @type {Record<string, string[]>}  source → ausgewählte Layer-Keys */
     this._selection = this._loadSelection()
+    /** Scanner preset on top of the selection (scanModes.js); not stored. */
+    this._mode = ALL
     this._listeners = new Set()
     /** Schon gemeldete Namens-Kollisionen — die Meldung wiederholt sich sonst
      *  bei jedem Abgleich (alle drei Minuten), obwohl sich nichts geändert hat. */
@@ -394,11 +398,31 @@ export class AgentFilters {
     this._emit()
   }
 
+  /** Active scanner preset ('all' = none). */
+  getMode() { return this._mode }
+
+  setMode(key) {
+    const next = isScanMode(key) ? key : ALL
+    if (next === this._mode) return
+    this._mode = next
+    this._emit()
+  }
+
+  /** Theme of an object (scanModes.js) or null. */
+  modeOf(record) {
+    return modeOf(record, this._layersBySource[record?.state?.source]?.layers, matchesPredicate)
+  }
+
   /**
    * Match-Funktion für mapUpdateMarkers / syncSceneObjects.
    * Returns true → Objekt rendern, false → ausblenden.
    */
   matches(record) {
+    if (this._mode !== ALL && this.modeOf(record) !== this._mode) return false
+    return this._matchesSelection(record)
+  }
+
+  _matchesSelection(record) {
     const source = record?.state?.source
     if (!source) return true                // user-created / nicht-Agent-Objekte immer sichtbar
     const selected = this._selection[source]

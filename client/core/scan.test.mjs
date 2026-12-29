@@ -1,0 +1,108 @@
+// Scanner: modes, readings and map rules (scanModes, scanReadings, scanMap, AgentFilters).
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+const store = new Map()
+globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }
+
+const { modeOf, SCAN_MODES } = await import('./scanModes.js')
+const { readingsFor, bearingDeg, ageText, courseOf, distanceText, windName } = await import('./scanReadings.js')
+const { nextRange, zoomFor, roadStyle, RANGES_M } = await import('./scanMap.js')
+const { AgentFilters } = await import('./AgentFilters.js')
+
+const HERE = { lat: 50.36, lon: 7.6 }
+
+test('the agent decides, a specific layer before the general one', () => {
+  const layers = [
+    { key: 'all', mode: 'live', predicate: null },
+    { key: 'infra', mode: 'tech', predicate: { field: 'state.moving', equals: false } },
+  ]
+  const matches = (r, p) => r.state.moving === p.equals
+  assert.equal(modeOf({ type: 'x', state: { moving: false } }, layers, matches), 'tech')
+  assert.equal(modeOf({ type: 'x', state: { moving: true } }, layers, matches), 'live')
+})
+
+test('agents without the field still land in the right place', () => {
+  assert.equal(modeOf({ type: 'aircraft', state: { source: 'opensky' } }), 'live')
+  assert.equal(modeOf({ type: 'poi', state: { source: 'wikipedia' } }), 'info')
+  assert.equal(modeOf({ type: 'animal', state: { source: 'movebank' } }), 'live', 'a tracked stork is not game content')
+  assert.equal(modeOf({ type: 'animal', state: { source: 'world-director' } }), 'game')
+  assert.equal(modeOf({ type: 'item', state: { ha_bridge: true } }), 'tech')
+  assert.equal(modeOf({ type: 'player', state: {} }), 'people')
+  assert.equal(modeOf({ type: 'whatever', state: {} }), null)
+})
+
+test('a manifest cannot invent a mode', () => {
+  assert.equal(modeOf({ type: 'poi', state: {} }, [{ key: 'all', mode: 'evil', predicate: null }]), 'info')
+})
+
+test('a mode narrows the selection and never widens it', () => {
+  store.clear()
+  const f = new AgentFilters({})
+  const plane = { type: 'aircraft', state: { source: 'opensky' } }
+  const cafe = { type: 'poi', state: { source: 'overpass' } }
+  let calls = 0
+  f.onChange(() => calls++)
+  f.setMode('live')
+  assert.deepEqual([f.matches(plane), f.matches(cafe)], [true, false])
+  f.setMode('live')
+  assert.equal(calls, 1, 'the same mode again is no change')
+  f.setSelection('opensky', [])
+  assert.equal(f.matches(plane), false, 'switched off stays off')
+  f.setMode('all')
+  assert.deepEqual([f.matches(plane), f.matches(cafe)], [false, true], 'the own selection is back')
+  assert.equal(new AgentFilters({}).getMode(), 'all', 'a restart starts without a mode')
+  f.setMode('nonsense')
+  assert.equal(f.getMode(), 'all')
+})
+
+test('bearing and wind names', () => {
+  assert.equal(Math.round(bearingDeg(HERE, { lat: 50.37, lon: 7.6 })), 0)
+  assert.equal(Math.round(bearingDeg(HERE, { lat: 50.36, lon: 7.61 })), 90)
+  assert.equal(Math.round(bearingDeg(HERE, { lat: 50.36, lon: 7.59 })), 270)
+  assert.equal(windName(359), 'N')
+  assert.equal(windName(-90), 'W')
+})
+
+test('readings carry units and skip what was not measured', () => {
+  const plane = { type: 'aircraft', altitude: 9750, state: { adsb: { v: 230, trk: 271 } } }
+  const r = readingsFor(plane, { distanceM: 1330, bearing: 51 })
+  assert.deepEqual(r.map(x => x.label), ['Entfernung', 'Peilung', 'Höhe', 'Tempo'])
+  assert.equal(r[0].value + r[0].unit, '1,33km')
+  assert.equal(r[3].value, '828')
+  const ship = { type: 'ship', state: { course: 205, speed_mps: null } }
+  assert.deepEqual(readingsFor(ship, { distanceM: 80, bearing: 1 }).map(x => x.label), ['Entfernung', 'Peilung', 'Kurs'],
+    'an unknown speed is left out, not shown as 0')
+  assert.equal(readingsFor({ type: 'poi' }, { distanceM: 5, bearing: 1 }).length, 2)
+})
+
+test('standing things have no course', () => {
+  assert.equal(courseOf({ state: { moving: false, course_deg: 90 } }), null)
+  assert.equal(courseOf({ state: { on_ground: true, adsb: { trk: 9 } } }), null)
+  assert.equal(courseOf({ state: { course: 0 } }), 0, 'due north is a course')
+})
+
+test('distance and age', () => {
+  assert.equal(distanceText(999.4), '999 m')
+  assert.equal(distanceText(30000), '30,0 km')
+  assert.equal(ageText('2026-12-29 12:00:00.000Z', Date.parse('2026-12-29T12:00:06Z')), 'vor 6 s')
+  assert.equal(ageText(''), '')
+})
+
+test('range steps stop at both ends', () => {
+  assert.equal(nextRange(RANGES_M[0], -1), RANGES_M[0])
+  assert.equal(nextRange(RANGES_M.at(-1), 1), RANGES_M.at(-1))
+  assert.equal(nextRange(500, 1), 1000)
+  for (const m of SCAN_MODES) assert.ok(RANGES_M.includes(m.rangeM), m.key)
+})
+
+test('the map needs few tiles at any range', () => {
+  for (const r of RANGES_M) {
+    const z = zoomFor(50, r)
+    const tile = 40075016 * Math.cos(50 * Math.PI / 180) / 2 ** z
+    assert.ok(Math.ceil(4 * r / tile) + 1 <= 5, `${r} m → zoom ${z}`)
+  }
+  assert.equal(roadStyle('ferry', 100), null)
+  assert.equal(roadStyle('service', 5000), null)
+  assert.equal(roadStyle('primary', 5000), 'main')
+})

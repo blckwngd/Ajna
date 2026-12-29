@@ -825,6 +825,7 @@ async function publishManifest() {
       layers: Object.keys(ARCHETYPES).map(a => ({
         key: a,
         label: ({ npc: 'NPCs', enemy: 'Gegner', animal: 'Tiere', dragon: 'Drachen', item: 'Items', hint: 'Hinweise', diamond: 'Diamanten', chest: 'Truhen' })[a] || a,
+        mode: 'game',
         predicate: { field: 'state.archetype', equals: a },
       }))
     }))

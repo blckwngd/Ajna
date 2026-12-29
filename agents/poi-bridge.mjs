@@ -148,7 +148,7 @@ console.log(`[poi] center: ${CENTER_LAT.toFixed(4)}, ${CENTER_LON.toFixed(4)}  r
 // meint alle fünf. Der Dialog wird dadurch lesbar, und die Untergruppen stehen
 // weiterhin in `state.osm_tags`, falls sie je wieder gebraucht werden.
 const POI_LAYERS_COMMON = [
-  { key: 'all',    label: 'Alle POIs', predicate: null },
+  { key: 'all',    label: 'Alle POIs', mode: 'info', predicate: null },
   { key: 'food', label: 'Gastronomie',
     predicate: { field: 'state.osm_tags.amenity', oneOf: ['cafe', 'restaurant', 'bar', 'pub', 'fast_food'] } },
   { key: 'rest',   label: 'Rasten & Wasser',
@@ -167,7 +167,7 @@ const POI_LAYERS_COMMON = [
 // nur den "all"-Layer an — feinere Aufschlüsselung kann pro Filter-Set
 // nach Bedarf dazukommen.
 const POI_LAYERS_GENERIC = [
-  { key: 'all', label: 'Alle POIs', predicate: null }
+  { key: 'all', label: 'Alle POIs', mode: 'info', predicate: null }
 ]
 
 // Nicht `FILTER === 'common'`: Seit mehrere Saetze erlaubt sind, heisst die
@@ -192,7 +192,7 @@ if (WIKI_ON && await publishManifest(ajna, {
   render_range_m: envNum('POI_WIKI_RANGE_M', 800),
   description: `Wikipedia-Artikel (${WIKI_LANG}) und Commons-Fotos mit Geo-Koordinaten in deiner Umgebung`,
   layers: [
-    { key: 'all',      label: 'Alles',    predicate: null },
+    { key: 'all',      label: 'Alles',    mode: 'info', predicate: null },
     { key: 'articles', label: 'Artikel',  predicate: { field: 'state.wiki_kind', equals: 'article' } },
     { key: 'images',   label: 'Bilder',   predicate: { field: 'state.wiki_kind', equals: 'image' } },
   ]
@@ -215,7 +215,7 @@ if (ND_ON && await publishManifest(ajna, {
   description: 'Natur- und Kulturdenkmäler aus den Wikipedia-Gemeindelisten',
   render_range_m: envNum('POI_DM_RANGE_M', 500),
   layers: [
-    { key: 'all',        label: 'Alle',              predicate: null },
+    { key: 'all',        label: 'Alle',              mode: 'info', predicate: null },
     { key: 'nature',     label: 'Naturdenkmale',     predicate: { field: 'state.monument_kind', equals: 'nature' } },
     { key: 'cultural',   label: 'Kulturdenkmäler',   predicate: { field: 'state.monument_kind', equals: 'cultural' } },
     // „Stolperstein" bleibt ein Eigenname — auch im Englischen.
@@ -236,7 +236,7 @@ if (KVM_ON && await publishManifest(ajna, {
   // Parkbank nicht.
   render_range_m: envNum('POI_KVM_RANGE_M', 1200),
   layers: [
-    { key: 'all',        label: 'Alles',        predicate: null },
+    { key: 'all',        label: 'Alles',        mode: 'info', predicate: null },
     { key: 'initiative', label: 'Initiativen',  predicate: { field: 'state.kvm_kind', equals: 'initiative' } },
     { key: 'business',   label: 'Unternehmen',  predicate: { field: 'state.kvm_kind', equals: 'business' } },
     { key: 'event',      label: 'Veranstaltungen', predicate: { field: 'state.kvm_kind', equals: 'event' } },

@@ -39,7 +39,7 @@ export function encStyleOf(record) {
 /** Manifest-Layer für den Filter-Dialog: "Alle" + ein Layer je Verschlüsselung. */
 export function wifiManifestLayers() {
   return [
-    { key: 'all', label: 'Alle WLANs', predicate: null },
+    { key: 'all', label: 'Alle WLANs', mode: 'tech', predicate: null },
     ...ENC_CATEGORIES.map(cat => ({
       key: cat,
       label: `${ENC_STYLE[cat].symbol} ${ENC_STYLE[cat].label}`,

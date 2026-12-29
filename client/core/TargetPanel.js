@@ -1,0 +1,138 @@
+// TargetPanel — the read-out below the scope: what is this, how far, which
+// way, what does it measure, and what can I do with it.
+//
+// It is rebuilt only when the TARGET or its set of actions changes; values are
+// written in place. Otherwise a button could be replaced under the finger.
+
+import { t } from './i18n.js'
+import { inSprache } from './Sprachwahl.js'
+import { PRESENCE_TYPE, anwesenheitsText } from './PresenceService.js'
+import { renderServerBadge } from './ServerBadge.js'
+import { provenanceInfo, renderProvenanceBadge } from './Provenance.js'
+import { wikiLinkOf } from './wikiLinks.js'
+import { NearbyList, kindLabel } from './NearbyList.js'
+import { readingsFor, ageText } from './scanReadings.js'
+
+const MAX_ACTIONS = 3
+/** Every record offers it; here it is the "Details" button. */
+const isExamine = (a) => ['examine', 'untersuchen'].includes(String(a?.key || '').toLowerCase())
+
+export class TargetPanel {
+  /**
+   * @param {{ajna:object, container:HTMLElement, actions:object, filters:object|null,
+   *          onShowOnMap:(rec:object)=>void, onEdit:(rec:object)=>void, onRelease:()=>void}} opts
+   */
+  constructor({ ajna, container, actions, filters = null, onShowOnMap, onEdit, onRelease }) {
+    Object.assign(this, { ajna, container, actions, filters, onShowOnMap, onEdit, onRelease })
+    this._sig = ''
+    this.clear('')
+  }
+
+  /** No target: one line that says what to do. */
+  clear(hint) {
+    const sig = `hint|${hint}`
+    if (sig === this._sig) return
+    this._sig = sig
+    this._id = null
+    this.container.className = 'sc-target sc-target-empty'
+    this.container.textContent = hint
+  }
+
+  /** @param {{distanceM:number, bearing:number, locked:boolean}} rel */
+  show(rec, rel) {
+    const acts = (this.actions?.actionsFor?.(rec) || []).filter(a => !isExamine(a)).slice(0, MAX_ACTIONS)
+    const owner = this.ajna.isOwn?.(rec) === true
+    const canPick = !rec.carried_by && (owner || !!rec.state?.portable) && String(rec.type || '').toLowerCase() !== PRESENCE_TYPE
+    const wiki = wikiLinkOf(rec)
+    const sig = JSON.stringify([rec.id, rel.locked, owner, canPick, wiki, acts])
+    if (sig !== this._sig) { this._sig = sig; this._id = rec.id; this._build({ acts, owner, canPick, wiki, locked: rel.locked }) }
+    this._fill(rec, rel)
+  }
+
+  _build({ acts, owner, canPick, wiki, locked }) {
+    this.container.className = 'sc-target'
+    this.container.innerHTML = `
+      <div class="sc-t-head">
+        <div class="sc-t-title"><h2></h2><div class="sc-t-sub"></div></div>
+        <div class="sc-t-origin"></div>
+      </div>
+      <div class="sc-t-values"></div>
+      <p class="sc-t-desc"></p>
+      <div class="sc-t-actions"></div>`
+    const q = (s) => this.container.querySelector(s)
+    this._el = { name: q('h2'), sub: q('.sc-t-sub'), origin: q('.sc-t-origin'), values: q('.sc-t-values'), desc: q('.sc-t-desc') }
+    // While aiming the read-out is a preview; buttons would only flicker past.
+    if (!locked) return
+
+    const box = q('.sc-t-actions')
+    const rec = () => this.ajna.getObjectById?.(this._id) || null
+    const button = (label, run, primary = false) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = primary ? 'sc-btn sc-btn-primary' : 'sc-btn'
+      b.textContent = label
+      b.addEventListener('click', async () => {
+        const r = rec()
+        if (!r) return
+        b.disabled = true
+        try { await run(r) }
+        catch (err) { console.warn('[scanner] action failed:', err?.message || err) }
+        finally { b.disabled = false }
+      })
+      box.appendChild(b)
+    }
+    acts.forEach((a, i) => button(a.label, r => this.actions.trigger(r, a.key), i === 0))
+    if (wiki) button(t('Artikel'), () => { window.open(wiki, '_blank', 'noopener') }, !acts.length)
+    button(t('Details'), r => this.actions.trigger(r, 'examine'), !acts.length && !wiki)
+    button(t('Auf Karte'), r => this.onShowOnMap?.(r))
+    if (canPick) button(t('Einsammeln'), r => this.actions._pickup(r))
+    if (owner) button(t('Bearbeiten'), r => this.onEdit?.(r))
+    const release = document.createElement('button')
+    release.type = 'button'
+    release.className = 'sc-t-release'
+    release.textContent = '✕'
+    release.title = t('Lösen')
+    release.setAttribute('aria-label', t('Lösen'))
+    release.addEventListener('click', () => this.onRelease?.())
+    q('.sc-t-head').appendChild(release)
+  }
+
+  _fill(rec, rel) {
+    const e = this._el
+    const person = String(rec.type || '').toLowerCase() === PRESENCE_TYPE
+    setText(e.name, NearbyList.nameOf(rec))
+    const kind = person ? anwesenheitsText(rec).sterne : kindLabel(rec)
+    setText(e.sub, [kind, rel.locked ? t('erfasst') : t('loslassen zum Erfassen')].filter(Boolean).join(' · '))
+
+    // Origin: who says so, and how old it is. The warning badge stays a badge.
+    const info = provenanceInfo(this.filters, rec)
+    const warning = renderProvenanceBadge(this.filters, rec, { onlyWarnings: true })
+    const source = !warning && info ? this.filters.provenanceOf(rec).agentName || rec.state?.source || '' : ''
+    const text = [source, ageText(rec.updated)].filter(Boolean).join(' · ')
+    const sig = `${text}|${warning}|${rec._origin || ''}`
+    if (sig !== this._originSig || !e.origin.firstChild) {
+      this._originSig = sig
+      e.origin.textContent = text
+      e.origin.insertAdjacentHTML('beforeend', renderServerBadge(this.ajna, rec._origin) + warning)
+    }
+
+    const values = readingsFor(rec, rel)
+    while (e.values.children.length > values.length) e.values.lastChild.remove()
+    values.forEach((v, i) => {
+      let cell = e.values.children[i]
+      if (!cell) {
+        cell = document.createElement('div')
+        cell.innerHTML = '<small></small><strong></strong><em></em>'
+        e.values.appendChild(cell)
+      }
+      const [label, value, unit] = cell.children
+      setText(label, v.label); setText(value, v.value); setText(unit, v.unit)
+    })
+
+    const desc = person ? '' : String(inSprache(rec.description) || '').trim()
+    setText(e.desc, desc)
+    e.desc.hidden = !desc
+  }
+}
+
+function setText(el, text) { if (el.textContent !== text) el.textContent = text }

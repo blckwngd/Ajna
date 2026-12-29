@@ -1,25 +1,25 @@
-// NearbyList — Shell-Tab „Objekte": minimalistische Liste der nächstgelegenen
-// Objekte. Pro Zeile: Name + Distanz, kleine Beschreibung, 🗺-Link (Karte
-// zentrieren) und bis zu drei Interaktions-Buttons (OHNE „Untersuchen" — die
-// Beschreibung steht ja direkt daneben).
+// NearbyList — die Liste unter dem Scanner (ScannerView.js): die nächsten
+// Objekte, je Zeile Richtungspfeil, Name, Art und Entfernung. Antippen wählt
+// aus; was man mit dem Objekt tun kann, steht in der Auswertung
+// (TargetPanel.js), nicht in jeder Zeile.
 //
 // Update-Strategie (bewusst zweigeteilt, Bedienbarkeit vor Aktualität):
-//   • DATEN live: onObjectsChanged aktualisiert Texte/Distanzen/Buttons IN PLACE
+//   • DATEN live: onObjectsChanged aktualisiert Texte/Distanzen IN PLACE
 //     (gedrosselt) — nichts springt unterm Finger weg.
 //   • SORTIERUNG nur bei größeren Änderungen (das Set der Top-N ändert sich,
 //     oder der Spieler hat sich > RESORT_MOVE_M bewegt) und spätestens 1×/Minute.
 //
-// Vorbereiteter Andockpunkt für den späteren „Live"-Modus (Zeige-Selektion wie
-// beim Zauberstab): select(objectId) hebt eine Zeile hervor und scrollt sie ins
-// Bild — die Zeige-Logik kann das später direkt füttern.
+// Die Liste ist zugleich die EINE Datenquelle des Scanners: `onData` gibt
+// alle Kandidaten mit Entfernung heraus, damit Sichtscheibe und Liste nie
+// Verschiedenes zeigen.
 
-import { renderServerBadge, injectServerBadgeStyles } from './ServerBadge.js'
+import { renderServerBadge, injectServerBadgeStyles, escapeHtml } from './ServerBadge.js'
 import { renderProvenanceBadge, injectProvenanceStyles } from './Provenance.js'
-import { inSprache } from './Sprachwahl.js'
 import { rangiereNachPeilung } from './PointingResolver.js'
 import { PRESENCE_TYPE, zeigeAnwesenheit, anwesenheitsText } from './PresenceService.js'
 import { t } from './i18n.js'
 import { worldObjects } from './containers.js'
+import { bearingDeg, distanceText } from './scanReadings.js'
 
 const MAX_ROWS = 20
 const DATA_THROTTLE_MS = 500     // In-Place-Updates bündeln
@@ -33,9 +33,6 @@ const distM = (aLat, aLon, bLat, bLon) => {
   const mLat = (aLat + bLat) / 2 * Math.PI / 180
   return Math.hypot(dLon * R_EARTH * Math.cos(mLat), dLat * R_EARTH)
 }
-const fmtDist = (m) => !Number.isFinite(m) ? '' : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`
-// „Untersuchen" fliegt raus — die Beschreibung steht schon in der Zeile.
-const isExamine = (a) => ['examine', 'untersuchen'].includes(String(a?.key || '').toLowerCase())
 
 // Objekt-Typ → Anzeige-Label (Fallback: Roh-Typ). Leerer Typ = kein Badge.
 const TYPE_LABELS = {
@@ -43,16 +40,20 @@ const TYPE_LABELS = {
   dragon: 'Drache', animal: 'Tier', wifi: 'WLAN', ship: 'Schiff',
   aircraft: 'Flugzeug', call: 'Auftrag', uwb_anchor: 'UWB-Anker',
 }
-const typeLabel = (typ) => { const k = String(typ || '').toLowerCase(); return k ? (TYPE_LABELS[k] || k) : '' }
+/** Was es ist: der Agent darf es genauer sagen (`state.label`, z. B. „Straßenbahn"). */
+export function kindLabel(o) {
+  const eigen = o?.state?.label
+  if (typeof eigen === 'string' && eigen.trim()) return eigen.trim()
+  const k = String(o?.type || '').toLowerCase()
+  return k ? t(TYPE_LABELS[k] || k) : ''
+}
 
 export class NearbyList {
   /**
    * @param {{ajna:object, container:HTMLElement, getPosition:()=>({lat:number,lon:number}|null),
-   *          actions:object, onShowOnMap:(record)=>void}} opts
-   *   actions = ObjectActions-Instanz (actionsFor/trigger — gleiche Quelle wie
-   *   Kontextmenü/Quick-Actions, damit die Listen nicht auseinanderlaufen).
+   *          onPick:(record)=>void, onData:(data:{pos:object|null, all:Array<{o:object,d:number}>})=>void}} opts
    */
-  constructor({ ajna, container, getPosition, actions, onShowOnMap, onEdit, filters = null,
+  constructor({ ajna, container, getPosition, onPick = null, onData = null, filters = null,
                 onOben = null, onAuswahl = null }) {
     // Zwei verschiedene Ereignisse, absichtlich getrennt:
     //   onOben    — was gerade oben steht, WÄHREND gepeilt wird. Fließend,
@@ -73,12 +74,13 @@ export class NearbyList {
     this.ajna = ajna
     this.container = container
     this.getPosition = getPosition
-    this.actions = actions
-    this.onShowOnMap = onShowOnMap
-    this.onEdit = onEdit
+    this.onPick = onPick
+    this.onData = onData
+    /** Kurs, gegen den die Pfeile zeigen (0 = Norden oben). */
+    this._heading = 0
     injectServerBadgeStyles()
     injectProvenanceStyles()
-    this._rows = new Map()        // id → {el, nameEl, distEl, descEl, btnBox, actSig}
+    this._rows = new Map()        // id → {el, arrowEl, nameEl, subEl, distEl, subSig, bearing}
     this._order = []              // aktuell dargestellte Reihenfolge (ids)
     this._active = false
     this._unsub = null
@@ -145,6 +147,15 @@ export class NearbyList {
     return id ? (this.ajna.getObjectById?.(id) || null) : null
   }
 
+  /** Ein bestimmtes Objekt festhalten (angetippt statt angepeilt). */
+  lock(id) {
+    this._gesperrt = id
+    this._peilung = null
+    this._band = null
+    this.select(id)
+    this._resort()
+  }
+
   /** Auswahl aufheben (kurzes Antippen). */
   entsperren() {
     this._gesperrt = null
@@ -159,7 +170,7 @@ export class NearbyList {
     return this._gesperrt ? (this.ajna.getObjectById?.(this._gesperrt) || null) : null
   }
 
-  /** Andockpunkt für den späteren „Live"-Zeige-Modus: Zeile hervorheben. */
+  /** Auswahl setzen und melden. */
   select(objectId) {
     const vorher = this._selectedId
     this._selectedId = objectId || null
@@ -170,8 +181,16 @@ export class NearbyList {
       try { this.onAuswahl?.(rec) } catch {}
     }
     for (const [id, r] of this._rows) r.el.classList.toggle('nb-selected', id === this._selectedId)
-    const row = this._rows.get(this._selectedId)
-    row?.el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }
+
+  /** Pfeile gegen den aktuellen Kurs drehen — nur das, kein Neuaufbau. */
+  setHeading(deg) {
+    this._heading = Number.isFinite(deg) ? deg : 0
+    for (const r of this._rows.values()) this._turnArrow(r)
+  }
+
+  _turnArrow(row) {
+    row.arrowEl.style.transform = `rotate(${Math.round(row.bearing - this._heading)}deg)`
   }
 
   destroy() { this.setActive(false); this.container.replaceChildren() }
@@ -186,7 +205,7 @@ export class NearbyList {
   /** Top-N nach Distanz (Objekte ohne Position/getragene fliegen raus). */
   _collect() {
     const pos = this.getPosition?.()
-    if (!pos || !Number.isFinite(pos.lat)) return { pos: null, list: [] }
+    if (!pos || !Number.isFinite(pos.lat)) { this.onData?.({ pos: null, all: [] }); return { pos: null, list: [] } }
     // worldObjects: Kinder zugeklappter Sammelobjekte bleiben draussen.
     const list = worldObjects(this.ajna.getObjectList?.() || [])
       .filter(o => o && Number.isFinite(o.lat) && Number.isFinite(o.lon) && !o.carried_by)
@@ -204,6 +223,8 @@ export class NearbyList {
       .filter(o => !this.filters?.matches || this.filters.matches(o))
       .map(o => ({ o, d: distM(pos.lat, pos.lon, o.lat, o.lon) }))
 
+    this.onData?.({ pos, all: [...list] })
+
     // Zwei Ordnungen, ein Datenstand: Beim Peilen entscheidet der Winkel zur
     // Blickrichtung (plus Entfernung), sonst allein die Entfernung.
     if (Number.isFinite(this._peilung)) {
@@ -211,9 +232,11 @@ export class NearbyList {
         origin: pos, kursGrad: this._peilung, objekte: list.map(e => e.o),
         ...(this._band || {}),
       })
+      const kegel = this._band?.coneDeg ?? 180
       const nachId = new Map(list.map(e => [e.o.id, e.d]))
       list.length = 0
-      for (const r of rang) list.push({ o: r.o, d: nachId.get(r.o.id) ?? r.entfernungM, winkel: r.winkelGrad })
+      // Was der Lichtkegel nicht trifft, ist nicht gemeint.
+      for (const r of rang) if (r.winkelGrad <= kegel) list.push({ o: r.o, d: nachId.get(r.o.id) ?? r.entfernungM, winkel: r.winkelGrad })
     } else {
       list.sort((a, b) => a.d - b.d)
     }
@@ -221,7 +244,9 @@ export class NearbyList {
     // Ein festgehaltenes Objekt bleibt oben — auch wenn es weiter weg ist als
     // alles andere. Sonst wandert die Auswahl beim nächsten Schritt aus dem
     // Bild, und der Knopf hätte nichts gebracht.
-    if (this._gesperrt) {
+    // Nicht beim Peilen: Dann sucht man ein NEUES Ziel, und das alte dürfte
+    // nicht dauerhaft gewinnen.
+    if (this._gesperrt && !Number.isFinite(this._peilung)) {
       const i = list.findIndex(e => e.o.id === this._gesperrt)
       if (i > 0) list.unshift(list.splice(i, 1)[0])
     }
@@ -239,7 +264,7 @@ export class NearbyList {
     const structural = ids.length !== this._order.length || ids.some(id => !this._rows.has(id))
     const moved = this._lastSortPos && distM(this._lastSortPos.lat, this._lastSortPos.lon, pos.lat, pos.lon) > RESORT_MOVE_M
     if (structural || moved) return this._resort()
-    for (const { o, d } of list) this._updateRow(this._rows.get(o.id), o, d)
+    for (const { o, d } of list) this._updateRow(this._rows.get(o.id), o, d, pos)
   }
 
   /** Kompletter Neuaufbau in sortierter Reihenfolge (Zeilen-Elemente werden
@@ -248,7 +273,8 @@ export class NearbyList {
     if (!this._active) return
     const { pos, list } = this._collect()
     if (!pos) return this._showEmpty(t('Warte auf Position …'))
-    if (!list.length) return this._showEmpty(t('Keine Objekte in der Nähe.'))
+    if (!list.length) return this._showEmpty(Number.isFinite(this._peilung)
+      ? t('Nichts in dieser Richtung.') : t('Keine Objekte in der Nähe.'))
     this._emptyEl.hidden = true
     this._lastSortPos = pos
     const keep = new Set(list.map(e => e.o.id))
@@ -256,7 +282,7 @@ export class NearbyList {
     for (const { o, d } of list) {
       let row = this._rows.get(o.id)
       if (!row) { row = this._buildRow(o); this._rows.set(o.id, row) }
-      this._updateRow(row, o, d)
+      this._updateRow(row, o, d, pos)
       this._listEl.appendChild(row.el)   // in Sortierreihenfolge (verschiebt)
     }
     this._order = list.map(e => e.o.id)
@@ -287,112 +313,57 @@ export class NearbyList {
    * Name steht in `state.name`, den der SERVER einstempelt. Genau deshalb
    * ist er belastbar: Ein selbst gesetzter Name wäre eine Verkleidung.
    */
-  _zeilenName(o) {
+  static nameOf(o) {
     if (String(o.type || '').toLowerCase() === PRESENCE_TYPE) {
       return String(o.state?.name || '').trim() || t('Jemand')
     }
     return o.name || o.id
   }
 
-  /** Besitzer-Check (wie Kontextmenü/Gizmo): Client des Ursprungs-Servers fragen. */
-  _isOwner(o) {
-    const c = this.ajna.clients?.get(o._origin) || this.ajna.defaultClient
-    const me = c?.currentUser?.()
-    return !!me && !!o.owner && me.id === o.owner
-  }
-
   _buildRow(o) {
-    const el = document.createElement('div')
+    const el = document.createElement('button')
+    el.type = 'button'
     el.className = 'nb-row'
     el.dataset.objectId = o.id
-    const head = document.createElement('div'); head.className = 'nb-head'
-    const nameEl = document.createElement('span'); nameEl.className = 'nb-name'
-    const badgeEl = document.createElement('span'); badgeEl.className = 'nb-badges'
-    const distEl = document.createElement('span'); distEl.className = 'nb-dist'
-    const getRec = () => this.ajna.getObjectById?.(o.id) || o
-    // Rechte-abhängige Icon-Buttons (Sichtbarkeit setzt _updateRow pro Update).
-    const editBtn = document.createElement('button')
-    editBtn.className = 'nb-map'; editBtn.title = 'Bearbeiten'; editBtn.textContent = '✏️'; editBtn.hidden = true
-    editBtn.addEventListener('click', () => this.onEdit?.(getRec()))
-    const pickBtn = document.createElement('button')
-    pickBtn.className = 'nb-map'; pickBtn.title = 'Einsammeln'; pickBtn.textContent = '🎒'; pickBtn.hidden = true
-    pickBtn.addEventListener('click', async () => {
-      pickBtn.disabled = true
-      try { await this.actions?._pickup?.(getRec()) } finally { pickBtn.disabled = false }
-    })
-    // Untersuchen: Beschreibung, Herkunft, Zustand — dasselbe wie im
-    // Kontextmenü, nur einen Griff näher. Steht bei JEDER Zeile, weil es
-    // die einzige Aktion ist, die für jedes Objekt sinnvoll ist.
-    const infoBtn = document.createElement('button')
-    infoBtn.className = 'nb-map'; infoBtn.title = t('Untersuchen'); infoBtn.textContent = 'ℹ️'
-    infoBtn.addEventListener('click', () => this.actions?.trigger?.(getRec(), 'examine'))
-    const mapBtn = document.createElement('button')
-    mapBtn.className = 'nb-map'; mapBtn.title = t('Auf der Karte zeigen'); mapBtn.textContent = '🗺️'
-    mapBtn.addEventListener('click', () => this.onShowOnMap?.(getRec()))
-    // Reihenfolge: Einsammeln · Bearbeiten · Karte · Entfernung — die Distanz
-    // steht ganz rechts in fester Spaltenbreite, damit alle Zeilen exakt
-    // untereinander ausrichten (Icons können je Zeile fehlen).
-    head.append(nameEl, infoBtn, pickBtn, editBtn, mapBtn, distEl)
-    const descEl = document.createElement('div'); descEl.className = 'nb-desc'
-    const btnBox = document.createElement('div'); btnBox.className = 'nb-actions'
-    el.append(head, badgeEl, descEl, btnBox)
+    el.innerHTML = '<svg class="nb-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 17-6-4-6 4z"/></svg>'
+      + '<span class="nb-text"><span class="nb-name"></span><span class="nb-sub"></span></span>'
+      + '<span class="nb-dist"></span>'
+    el.addEventListener('click', () => this.onPick?.(this.ajna.getObjectById?.(o.id) || o))
     if (o.id === this._selectedId) el.classList.add('nb-selected')
-    return { el, nameEl, badgeEl, distEl, editBtn, pickBtn, descEl, btnBox, actSig: '', badgeSig: '' }
+    const q = (c) => el.querySelector(c)
+    return { el, arrowEl: q('.nb-arrow'), nameEl: q('.nb-name'), subEl: q('.nb-sub'), distEl: q('.nb-dist'), subSig: '', bearing: 0 }
   }
 
-  _updateRow(row, o, d) {
+  _updateRow(row, o, d, pos) {
     if (!row) return
-    row.nameEl.textContent = this._zeilenName(o)
-    row.distEl.textContent = fmtDist(d)
-    // Badges: Typ (NPC/Gegner/…) + Ursprungs-Server (leer bei nur einem Server).
-    const tl = typeLabel(o.type)
+    row.nameEl.textContent = NearbyList.nameOf(o)
+    row.distEl.textContent = distanceText(d)
+    row.bearing = bearingDeg(pos, o)
+    this._turnArrow(row)
+    row.arrowEl.style.fill = `var(--sc-mode-${this.filters?.modeOf?.(o) || 'all'})`
+    // Bei einem Menschen steht statt der Art sein Karma — `anwesenheitsText`
+    // liefert dafür fertige Sterne.
+    const art = String(o.type || '').toLowerCase() === PRESENCE_TYPE
+      ? anwesenheitsText(o).sterne
+      : kindLabel(o)
     // Herkunft: in der Liste NUR Auffälligkeiten. Die meisten Einträge stammen
     // von Agents; ein grüner Haken an jedem wäre Rauschen, in dem die eine
     // Warnung untergeht.
     const prov = renderProvenanceBadge(this.filters, o, { onlyWarnings: true })
-    const badgeSig = `${tl}|${o._origin || ''}|${prov}`
-    if (badgeSig !== row.badgeSig) {
-      row.badgeSig = badgeSig
-      row.badgeEl.innerHTML = (tl ? `<span class="nb-type">${tl}</span>` : '')
-        + renderServerBadge(this.ajna, o._origin) + prov
-    }
-    // Rechte-abhängige Aktionen: Bearbeiten nur als Besitzer; Einsammeln wie im
-    // Kontextmenü (eigene immer, fremde nur portable; nie wenn schon getragen).
-    const owner = this._isOwner(o)
-    row.editBtn.hidden = !owner
-    row.pickBtn.hidden = !(!o.carried_by && (owner || !!o.state?.portable))
-    // Bei einem Menschen steht in der Beschreibungszeile sein Karma —
-    // `anwesenheitsText` liefert dafür fertige Sterne. (Es gibt ein OBJEKT
-    // zurück, keinen Text; direkt eingesetzt stünde dort „[object Object]".)
-    const desc = String(o.type || '').toLowerCase() === PRESENCE_TYPE
-      ? anwesenheitsText(o).sterne
-      : inSprache(o.description).trim()
-    row.descEl.textContent = desc
-    row.descEl.hidden = !desc
-    // Buttons nur neu bauen, wenn sich die Aktionsliste WIRKLICH ändert —
-    // sonst würde ein laufender Finger-Tap ins Leere greifen.
-    const acts = (this.actions?.actionsFor?.(o) || []).filter(a => !isExamine(a)).slice(0, 3)
-    const sig = acts.map(a => `${a.key}:${a.label}`).join('|')
-    if (sig === row.actSig) return
-    row.actSig = sig
-    row.btnBox.replaceChildren()
-    for (const a of acts) {
-      const b = document.createElement('button')
-      b.className = 'nb-act'
-      b.textContent = a.label
-      b.addEventListener('click', async () => {
-        const rec = this.ajna.getObjectById?.(o.id) || o
-        const orig = b.textContent
-        b.disabled = true
-        try { await this.actions.trigger(rec, a.key); b.textContent = '✓' }
-        catch { b.textContent = '✕' }
-        setTimeout(() => { b.textContent = orig; b.disabled = false }, 900)
-      })
-      row.btnBox.appendChild(b)
-    }
+    const sig = `${art}|${o._origin || ''}|${prov}`
+    if (sig === row.subSig) return
+    row.subSig = sig
+    // Die Art kommt bei unbekannten Typen roh vom Server — nie als HTML.
+    row.subEl.innerHTML = escapeHtml(art) + renderServerBadge(this.ajna, o._origin) + prov
   }
 
+  /** Hinweis statt Liste. Die alten Zeilen müssen weg — sonst stünden nach
+   *  einem Filterwechsel ausgeblendete Objekte unter „Keine Objekte". */
   _showEmpty(text) {
+    for (const r of this._rows.values()) r.el.remove()
+    this._rows.clear()
+    this._order = []
+    if (this._obenGemeldet) { this._obenGemeldet = null; try { this.onOben?.(null) } catch {} }
     this._emptyEl.textContent = text
     this._emptyEl.hidden = false
   }
@@ -412,33 +383,18 @@ export class NearbyList {
     const s = document.createElement('style')
     s.id = 'nearby-list-style'
     s.textContent = `
-      .nb-container { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch;
-        padding: 10px 10px calc(16px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
-      .nb-empty { color: #8a8a94; text-align: center; padding: 32px 12px; font-size: 14px; }
-      .nb-row { background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.09);
-        border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
-      .nb-row.nb-selected { border-color: #7ec8ff; box-shadow: 0 0 0 1px #7ec8ff inset; }
-      .nb-head { display: flex; align-items: baseline; gap: 8px; }
-      .nb-name { font-weight: 600; font-size: 15px; flex: 1; min-width: 0;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .nb-dist { color: #9ab8d0; font-size: 12px; white-space: nowrap;
-        min-width: 56px; text-align: right; }
-      .nb-map { background: none; border: none; font-size: 17px; cursor: pointer;
-        padding: 0 2px; line-height: 1; }
-      .nb-desc { color: #a9a9b2; font-size: 12px; margin-top: 2px;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .nb-badges { display: block; margin-top: 3px; }
-      .nb-badges:empty { display: none; }
-      .nb-type { display: inline-block; font-size: 9px; padding: 1px 6px;
-        border-radius: 8px; border: 1px solid #6e7c8a; color: #a9b6c2;
-        text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.4; }
-      .nb-badges .ajna-server-badge:first-child { margin-left: 0; }
-      .nb-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-      .nb-actions:empty { display: none; }
-      .nb-act { flex: 1; min-width: 72px; max-width: 160px; padding: 7px 10px;
-        font-size: 13px; color: #eaeaea; background: rgba(60,90,130,0.35);
-        border: 1px solid rgba(126,200,255,0.35); border-radius: 8px; }
-      .nb-act:disabled { opacity: 0.7; }
+      .nb-empty { color: var(--sc-dim); text-align: center; padding: 28px 12px; font-size: 14px; }
+      .nb-empty[hidden] { display: none; }
+      .nb-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px;
+        padding: 4px 12px 4px 8px; background: none; border: 0; border-bottom: 1px solid var(--sc-line);
+        color: var(--sc-ink); font: inherit; text-align: left; cursor: pointer; }
+      /* Das Ausgewählte steht schon groß in der Auswertung darüber. */
+      .nb-row.nb-selected { display: none; }
+      .nb-arrow { width: 22px; height: 22px; flex: none; }
+      .nb-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+      .nb-name { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .nb-sub { color: var(--sc-dim); font-size: 13px; }
+      .nb-dist { font: 500 18px var(--sc-cond); white-space: nowrap; }
     `
     document.head.appendChild(s)
   }

@@ -72,10 +72,10 @@ if (REPLAY) log(`NACHSPIELEN aus ${REPLAY} — keine Verbindung zu APRS-IS`)
 // Nach Verhalten gruppiert, nicht nach Einzelsymbol: „alle Fahrzeuge" ist eine
 // Frage, die jemand stellt, „alle Geländewagen" nicht.
 const LAYERS = [
-  { key: 'all', label: 'Alles', predicate: null },
+  { key: 'all', label: 'Alles', mode: 'live', predicate: null },
   { key: 'vehicles', label: 'Fahrzeuge', predicate: { field: 'state.moving', equals: true } },
-  { key: 'stations', label: 'Feste Stationen', predicate: { field: 'state.moving', equals: false } },
-  { key: 'weather', label: 'Wetterstationen', predicate: { field: 'state.symbol', oneOf: ['/_', '\\_'] } },
+  { key: 'stations', label: 'Feste Stationen', mode: 'tech', predicate: { field: 'state.moving', equals: false } },
+  { key: 'weather', label: 'Wetterstationen', mode: 'tech', predicate: { field: 'state.symbol', oneOf: ['/_', '\\_'] } },
   { key: 'objects', label: 'Objekte & Items', predicate: { field: 'state.aprs_type', oneOf: ['object', 'item'] } },
 ]
 

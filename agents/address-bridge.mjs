@@ -1176,7 +1176,7 @@ if (await publishManifest(ajna, {
   agent_name: 'Adress-Lupe',
   description: 'Zeigt oeffentliche Angaben zur Adresse, an der die Lupe liegt. ' +
                'Ergebnisse werden nicht gespeichert.',
-  layers: [{ key: 'all', label: 'Adress-Lupe', predicate: null }],
+  layers: [{ key: 'all', label: 'Adress-Lupe', mode: 'info', predicate: null }],
 }, warn)) log('am Inhaltsfilter angemeldet')
 
 const werkzeuge = await werkzeugSichern()

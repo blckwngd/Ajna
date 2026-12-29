@@ -183,6 +183,6 @@ export function manifestFor(persona) {
     source: sourceFor(persona.name),
     agent_name: persona.figure.name,
     description: persona.figure.description || `Figur „${persona.figure.name}" mit eigenem Konto.`,
-    layers: [{ key: 'all', label: persona.figure.name, predicate: null }],
+    layers: [{ key: 'all', label: persona.figure.name, mode: 'game', predicate: null }],
   }
 }

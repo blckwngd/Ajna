@@ -217,11 +217,13 @@ await publishManifest(ajna, {
   agent_name: 'Mein Agent',
   description: 'Spiegelt Dinge aus der Beispielquelle',
   layers: [
-    { key: 'dinge',   label: 'Dinge',   default: true },
+    { key: 'dinge',   label: 'Dinge',   mode: 'info', default: true },
     { key: 'details', label: 'Details', default: false },
   ],
 })
 ```
+
+`mode` sagt, in welchem Modus des Scanners die Inhalte erscheinen: `live`, `game`, `info`, `tech` oder `people`. Eine Ebene mit `predicate` gilt für die Objekte, auf die sie passt, eine ohne für alle übrigen.
 
 ## Schritt 9 — Sauber beenden
 

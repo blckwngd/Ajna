@@ -3271,12 +3271,9 @@ console.log('\n── Minimap dreht mit')
   check('und ist 0, wenn sie nicht angedockt ist',
     /const sichtbar = this\._docked && this\._open/.test(mm))
 
-  const html = readFileSync(new URL('../client/index.html', import.meta.url), 'utf8')
-  check('die Objektliste hält den Platz frei',
-    /\[data-view="nearby"\][\s\S]{0,120}padding-top: var\(--mm-hoehe, 0px\)/.test(html))
-
+  // Der Scanner bringt seine eigene Karte mit — eine zweite darüber wäre im Weg.
   const shell = readFileSync(new URL('../client/core/MobileShell.js', import.meta.url), 'utf8')
-  check('angedockt wird nur im Objekte-Reiter', /setDocked\(tabId === 'nearby'\)/.test(shell))
+  check('im Scanner gibt es keine Minimap', /const MINIMAP_TABS = new Set\(\['ar'\]\)/.test(shell))
 
   // Ohne 3D-Ansicht gibt es keine Kamera-Blickrichtung. Dann zählt der Kurs
   // über Grund — die einzige Richtung, die ein Gerät ohne Magnetometer kennt.
@@ -3444,7 +3441,7 @@ console.log('\n── Peil-Knopf')
   const nb = readFileSync(new URL('../client/core/NearbyList.js', import.meta.url), 'utf8')
   check('die Liste kennt den Peil-Modus', /setPeilung\(kursGrad, band = null\)/.test(nb))
   // Sonst wandert die Auswahl beim naechsten Schritt weg und man greift ins Leere.
-  check('das Festgehaltene bleibt oben', /if \(this\._gesperrt\)[\s\S]{0,220}list\.unshift/.test(nb))
+  check('das Festgehaltene bleibt oben', /if \(this\._gesperrt && [\s\S]{0,220}list\.unshift/.test(nb))
   check('und laesst sich wieder loesen', /entsperren\(\)/.test(nb))
 
   // ── Anwesenheiten und der „i"-Knopf ───────────────────────────────────
@@ -3453,8 +3450,9 @@ console.log('\n── Peil-Knopf')
   check('Anwesenheiten stehen nicht in der Objektliste',
     /!== PRESENCE_TYPE/.test(nb))
   // Untersuchen ist die einzige Aktion, die fuer JEDES Objekt sinnvoll ist.
-  check('jede Zeile lässt sich untersuchen',
-    /infoBtn\.addEventListener\('click', \(\) => this\.actions\?\.trigger\?\.\(getRec\(\), 'examine'\)\)/.test(nb))
+  const tp = readFileSync(new URL('../client/core/TargetPanel.js', import.meta.url), 'utf8')
+  check('jedes erfasste Ziel lässt sich untersuchen',
+    /button\(t\('Details'\), r => this\.actions\.trigger\(r, 'examine'\)/.test(tp))
 
   // ── Spieler in der Liste, mit Namen ───────────────────────────────────
   // Anwesenheiten sind Menschen in der Nähe — interessanter als jede Laterne.
@@ -3482,37 +3480,37 @@ console.log('\n── Peil-Knopf')
   // Sonst spraeche jede Neusortierung denselben Namen noch einmal.
   check('nur bei echter Änderung', /if \(this\._selectedId !== vorher\)/.test(nb))
   // Ausserhalb des Peilens spraeche die Liste bei jedem Schritt vor sich hin.
-  check('ausserhalb des Peilens bleibt sie still',
+  check('außerhalb des Peilens bleibt sie still',
     /if \(Number\.isFinite\(this\._peilung\)\) \{[\s\S]{0,300}\} else this\._obenGemeldet = null/.test(nb))
 
   const shell = readFileSync(new URL('../client/core/MobileShell.js', import.meta.url), 'utf8')
-  // Kurzes Antippen hebt auf, Halten peilt — ein Knopf, zwei Gesten.
-  check('kurzes Antippen löst die Auswahl',
-    shell.includes('if (kurzTipp) this._nearby?.entsperren()'))
-  check('Loslassen hält fest', shell.includes('else this._nearby?.sperreOben()'))
-  // Rutscht der Finger vom Knopf, bliebe der Peil-Modus sonst haengen.
-  check('das Wegrutschen zählt als Loslassen', /lostpointercapture', ende/.test(shell))
+  const sv = readFileSync(new URL('../client/core/ScannerView.js', import.meta.url), 'utf8')
+  // Tap, hold and pinch share one surface.
+  check('Loslassen hält fest, was im Kegel lag', /if \(lock && this\._aimed\) this\.list\.sperreOben\(\)/.test(sv))
+  // Rutscht der Finger von der Scheibe, bliebe der Peil-Modus sonst haengen.
+  check('das Wegrutschen zählt als Loslassen', /'pointerup', 'pointercancel', 'lostpointercapture'/.test(sv))
+  check('ein zweiter Finger bricht das Peilen ab', /this\._endAim\(false\)\s*\n\s*this\._press = null\s*\n\s*this\._pinch/.test(sv))
   // Eine Faehigkeit vorzutaeuschen, die das Geraet nicht hat, waere schlimmer
-  // als ein grauer Knopf.
-  check('ohne Kompass bleibt der Knopf stumm', /Kein Kompass — Peilen nicht möglich/.test(shell))
+  // als ein klarer Satz.
+  check('ohne Kompass wird nicht gepeilt, sondern gesagt warum',
+    /if \(this\.getHeading\(\) === null\) \{ this\._noCompass = true/.test(sv) && /Kein Kompass\. Tippe ein Signal an\./.test(sv))
+  check('Halten scrollt nicht',
+    /touch-action: none/.test(readFileSync(new URL('../client/core/scannerStyles.js', import.meta.url), 'utf8')))
+  check('gezeichnet wird nur bei offenem Reiter und sichtbarer Seite',
+    /_tick\(\) \{\s*\n\s*if \(!this\._active\) return/.test(sv) && /if \(document\.hidden\) return/.test(sv))
+  check('die Kartendaten sind genannt', /© OpenStreetMap/.test(sv))
   check('gesprochen wird über denselben Announcer wie in AR',
     /this\._announcer\?\.target\?\.\(rec\)/.test(shell) && /this\._announcer\?\.selected\?\.\(rec\)/.test(shell))
+  // Eine halb leere Karte ohne Erklaerung saehe nach einem Fehler aus.
+  check('Karte und AR sagen, dass ein Modus aktiv ist', /_updateModeChip\(\)/.test(shell) && /setMode\(ALL\)/.test(shell))
 
-  const html = readFileSync(new URL('../client/index.html', import.meta.url), 'utf8')
-  // Er wird im Gehen mit dem Daumen bedient, oft ohne hinzusehen.
-  // Sie werden im Gehen mit dem Daumen bedient, oft ohne hinzusehen.
-  check('die Knöpfe sind gross', /\.peil-knopf \{[\s\S]{0,200}min-height: 62px/.test(html))
-  // Drei Entfernungen — ein Flugzeug verschwindet sonst hinter jeder Laterne,
-  // die zufaellig auf derselben Linie steht.
-  check('es sind drei Bänder', (html.match(/data-band="/g) || []).length === 3)
-  // Ueberschneidende Baender haetten dasselbe Problem, nur eine Stufe spaeter.
-  const { PEIL_BAENDER } = await import('../client/core/PointingResolver.js')
-  check('sie überschneiden sich nicht',
-    PEIL_BAENDER.every((b, k) => k === 0 || b.minM === PEIL_BAENDER[k - 1].maxM))
-  check('und decken nah, mittel und fern ab',
-    PEIL_BAENDER.map(b => b.key).join(',') === 'nah,mittel,fern' &&
-    PEIL_BAENDER[0].maxM === 15 && PEIL_BAENDER[1].maxM === 100)
-  check('und Halten scrollt nicht', /\.peil-knopf \{[\s\S]{0,400}touch-action: none/.test(html))
+  const { texte: EN } = await import('../client/lang/en.js')
+  const ohne = []
+  for (const f of ['ScannerView', 'TargetPanel', 'scanReadings', 'NearbyList']) {
+    const q = readFileSync(new URL(`../client/core/${f}.js`, import.meta.url), 'utf8')
+    for (const m of q.matchAll(/\bt\(\s*'((?:\\.|[^'])*?)'/g)) if (!(m[1] in EN)) ohne.push(m[1])
+  }
+  check('jeder Text im Scanner ist übersetzt', ohne.length === 0, ohne.join(' | '))
 }
 
 

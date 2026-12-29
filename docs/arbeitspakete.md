@@ -13,6 +13,19 @@ Stand: 29. September 2026 (Handbuch-Webseite, C-ITS-Brücke)
 
 ## Als Nächstes
 
+### Scanner — **gebaut am 29.12.2026, am Telefon noch nicht geprüft**
+
+Ersetzt den Reiter „Objekte": `ScannerView.js` (Sichtscheibe, Gesten),
+`TargetPanel.js` (Auswertung), `NearbyList.js` (Liste, zugleich Datenquelle).
+Modi in `scanModes.js`: Sie liegen über dem Inhaltsfilter und werden nicht
+gespeichert. Ein Agent sagt mit `mode` an einer Manifest-Ebene, wohin seine
+Inhalte gehören (`live`, `game`, `info`, `tech`, `people`); ohne Angabe
+entscheiden Quelle und Typ.
+
+Offen: am Gerät prüfen (Kompass, Vibration, Akku); Hosentaschen-Modus und
+Logbuch; Verlauf von Messwerten (es gibt keine gespeicherten alten Werte);
+`Minimap.setDocked` benutzt seither niemand mehr.
+
 ### 0 · Jedes Konto kann jedes Gespräch mitlesen — **behoben am 20.10., Rest am 22.10.**
 
 Behoben durch `pb_hooks/realtime-guard.pb.js`, Netz dagegen:

@@ -114,7 +114,7 @@ if (await publishManifest(ajna, {
   // ohnehin ADSB_MAX_AIRCRAFT.
   render_budget: -1,   // unbegrenzt — Flugzeuge sind naturgemaess weit weg
   layers: [
-    { key: 'all', label: 'Alle Flugzeuge', predicate: null },
+    { key: 'all', label: 'Alle Flugzeuge', mode: 'live', predicate: null },
     { key: 'mil', label: 'Militär', predicate: { field: 'state.mil', equals: true } },
   ]
 })) console.log('[ajna] manifest aktualisiert')

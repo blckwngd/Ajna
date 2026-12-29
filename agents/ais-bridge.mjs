@@ -91,7 +91,7 @@ if (await publishManifest(ajna, {
   agent_name: 'AIS-Bridge',
   description: `Schiffe via aisstream.io im Radius ${RADIUS_KM} km um ${CENTER_LAT.toFixed(3)}, ${CENTER_LON.toFixed(3)}`,
   layers: [
-    { key: 'all', label: 'Alle Schiffe', predicate: null }
+    { key: 'all', label: 'Alle Schiffe', mode: 'live', predicate: null }
   ]
 })) console.log('[ajna] manifest aktualisiert')
 
@@ -232,6 +232,13 @@ async function handlePosition(msg, meta, mmsi) {
     ? trueHeading
     : (Number.isFinite(cog) ? cog : 0)
 
+  // Speed over ground arrives in knots; 102.3 means "not available".
+  const sog = Number(msg.Message?.PositionReport?.Sog)
+  const state = {
+    mmsi, course: heading, source: 'aisstream',
+    speed_mps: Number.isFinite(sog) && sog < 102.3 ? Math.round(sog * 51.4444) / 100 : null,
+  }
+
   const shipName = (meta.ShipName || '').trim()
   const name = shipName || `MMSI ${mmsi}`
   const ship = ships.get(mmsi)
@@ -253,7 +260,7 @@ async function handlePosition(msg, meta, mmsi) {
         description: `Schiff · MMSI ${mmsi} · Live-Position via aisstream.io (AIS).`,
         lat, lon, altitude: 0,
         rotation: { x: 0, y: degToYaw(heading), z: 0 },
-        state: { mmsi, course: heading, source: 'aisstream' }
+        state
       })
       slot.objectId = obj.id
       slot.lastUpdateMs = now
@@ -276,7 +283,7 @@ async function handlePosition(msg, meta, mmsi) {
   const patch = {
     lat, lon,
     rotation: { x: 0, y: degToYaw(heading), z: 0 },
-    state: { mmsi, course: heading, source: 'aisstream' }
+    state
   }
   if (shipName && shipName !== ship.name) {
     patch.name = shipName

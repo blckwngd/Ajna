@@ -156,8 +156,8 @@ async function lauf() {
 
   // ── Minimap ────────────────────────────────────────────────────────────
   //
-  // Der gemeldete Fehler in Reinform: erst in die Objektliste (dort dockt die
-  // Karte oben an), dann zurück in die 3D-Ansicht. Danach war sie weg.
+  // Der gemeldete Fehler in Reinform: erst in den Scanner (dort gibt
+  // es sie nicht), dann zurück in die 3D-Ansicht. Danach war sie weg.
   console.log('\n── Minimap: liegt sie im Bild?')
   await reiter(page, 'ar')
   const fab = page.locator('.ajna-mm-fab')
@@ -173,19 +173,16 @@ async function lauf() {
   await page.screenshot({ path: join(BILDER, '01-ar-minimap.png') })
 
   await reiter(page, 'nearby')
-  k = await panel.boundingBox().catch(() => null)
-  check('in der Objektliste dockt sie oben an', k && k.y < 120, beschreibe(k))
-  const liste = await page.locator('.shell-view[data-view="nearby"]').boundingBox().catch(() => null)
-  const padding = await page.evaluate(() =>
-    getComputedStyle(document.querySelector('.shell-view[data-view="nearby"]')).paddingTop)
-  check('und die Liste beginnt darunter', parseFloat(padding) > 100, `padding-top: ${padding}`)
-  await page.screenshot({ path: join(BILDER, '02-objekte-angedockt.png') })
+  check('im Scanner ist sie weg', !(await panel.isVisible()) && !(await fab.isVisible()))
+  const scheibe = await page.locator('.sc-scope').boundingBox().catch(() => null)
+  check('dafür liegt die Sichtscheibe im Bild', imBild(scheibe), beschreibe(scheibe))
+  await page.screenshot({ path: join(BILDER, '02-scanner.png') })
 
   // DAS IST DIE PRÜFUNG, DIE HEUTE GEFEHLT HAT.
   await reiter(page, 'ar')
   k = await panel.boundingBox().catch(() => null)
-  check('nach dem Abdocken ist sie WIEDER im Bild', imBild(k), beschreibe(k))
-  await page.screenshot({ path: join(BILDER, '03-ar-nach-abdocken.png') })
+  check('zurück in der 3D-Ansicht ist sie WIEDER im Bild', imBild(k), beschreibe(k))
+  await page.screenshot({ path: join(BILDER, '03-ar-nach-scanner.png') })
 
   // ── Kontextmenü mit vielen Einträgen ───────────────────────────────────
   //

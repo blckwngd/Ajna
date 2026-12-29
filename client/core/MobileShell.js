@@ -20,10 +20,11 @@ import { ProximityReporter } from './ProximityReporter.js'
 import { PresenceService } from './PresenceService.js'
 import { t, SPRACHEN, sprache, setzeSprache, serverFehler } from './i18n.js'
 import { starteKompass, kompassKurs } from './Kompass.js'
-import { PEIL_BAENDER } from './PointingResolver.js'
 import { klickDaneben } from './klickDaneben.js'
 import { infoHint } from './InfoHint.js'
-import { NearbyList } from './NearbyList.js'
+import { ScannerView } from './ScannerView.js'
+import { ALL, scanMode } from './scanModes.js'
+import { hapticPattern } from './aim/haptics.js'
 import { ObjectActions } from './ObjectActions.js'
 import { Toast } from './Toast.js'
 import { listCameras } from './ArPassthrough.js'
@@ -68,13 +69,14 @@ const ALIGN_KEY = 'ajna_wand_alignment'  // persisted manual north-alignment off
 const UWB_NET_KEY = 'ajna_uwb_network'   // persisted active PANS network id
 
 // Tabs, in denen die Minimap angeboten wird. Auf der großen Karte wäre eine
-// Minikarte sinnlos, in den Einstellungen stört sie nur.
-const MINIMAP_TABS = new Set(['ar', 'nearby'])
+// Minikarte sinnlos, der Scanner ist selbst eine, in den Einstellungen stört
+// sie nur.
+const MINIMAP_TABS = new Set(['ar'])
 
 const TAB_DEFS = [
   { id: 'map',      icon: '🗺️', label: 'Karte' },
   { id: 'ar',       icon: '🥽', label: 'AR' },
-  { id: 'nearby',   icon: '📋', label: 'Objekte' },
+  { id: 'nearby',   icon: '📡', label: 'Scanner' },
   { id: 'settings', icon: '⚙️', label: 'Einstellungen' }
 ]
 
@@ -211,7 +213,7 @@ export class MobileShell {
     this.wandAudio = hub.audio
     this.positionSource = hub.positionSource
 
-    // Tab „Objekte": nächstgelegene Objekte mit Interaktions-Buttons. Nutzt
+    // Tab „Scanner": was um einen herum ist, mit Interaktions-Buttons. Nutzt
     // dieselbe Aktions-Quelle wie Kontextmenü/Quick-Actions (ObjectActions) und
     // die geteilte Positionsquelle. Aktiv nur, solange der Tab offen ist.
     const _nbPos = () => this.positionSource?.getWorldPosition?.() || window.ajnaGeo?.position || null
@@ -255,7 +257,7 @@ export class MobileShell {
     // sie anbieten, entscheidet switchTo().
     //
     // Blickquelle: die AR-Kamera, sobald das 3D-Bündel geladen ist — sonst die
-    // GPS-Position. Im Objekte-Tab ist Letzteres sogar das Richtige, dort geht
+    // GPS-Position. Ohne geladene 3D-Ansicht ist das alles, was es
     // es um „was ist um MICH herum“.
     this._minimap = new Minimap({
       container: document.body,
@@ -286,7 +288,6 @@ export class MobileShell {
         ? serverLabelFor(this.ajna, rec?._origin) : null,
     })
     this._minimap.setVisible(MINIMAP_TABS.has(this.activeTab))
-    this._minimap.setDocked(this.activeTab === 'nearby')
     // Ein Kompass für alle Ansichten. Setzt nebenbei window.ajnaHeadingRad,
     // das bisher an zwei Stellen GELESEN und an keiner gesetzt wurde.
     starteKompass()
@@ -300,20 +301,40 @@ export class MobileShell {
 
     const _nbRoot = document.querySelector('.shell-view[data-view="nearby"] .nearby-root')
     if (_nbRoot) {
-      this._nearby = new NearbyList({
+      const vibrate = (event, type) => {
+        const pattern = hapticPattern(event, type)
+        const plugin = this._aim?.plugin?.()
+        if (plugin) plugin.vibrate({ pattern }).catch(() => {})
+        else try { navigator.vibrate?.(pattern) } catch {}
+      }
+      this._scanner = new ScannerView({
         ajna: this.ajna,
         container: _nbRoot,
         getPosition: _nbPos,
+        // Hier zählt das Gerät in der Hand: Kompass, sonst der Kurs über Grund.
+        // Nicht die 3D-Kamera — die steht, solange der AR-Reiter zu ist.
+        getHeading: () => {
+          const deg = kompassKurs()
+          if (Number.isFinite(deg)) return deg
+          const course = _nbPos()?.heading
+          return Number.isFinite(course) ? course : null
+        },
         actions: this._nearbyActions,
         // Geteilte AgentFilters-Instanz (map.js legt sie an, main.js übernimmt
-        // sie) — nur für die Herkunftsprüfung; fehlt sie, entfällt das Badge.
+        // sie): Modus, Inhaltsfilter und Herkunftsprüfung.
         filters: window.agentFilters || null,
         // Sprachausgabe: Beim Peilen laufend ansagen, was anvisiert ist
         // (unterbrechend — die letzte Ansage gilt), beim Festhalten die
         // Entscheidung. Derselbe Announcer wie in AR und am Zauberstab,
         // damit sich die Welt überall gleich anhört.
-        onOben: (rec) => { try { this._announcer?.target?.(rec) } catch {} },
-        onAuswahl: (rec) => { try { this._announcer?.selected?.(rec) } catch {} },
+        onAim: (rec) => {
+          if (rec) vibrate('target', rec.type)
+          try { this._announcer?.target?.(rec) } catch {}
+        },
+        onSelect: (rec) => {
+          vibrate(rec ? 'select' : 'deselect')
+          try { this._announcer?.selected?.(rec) } catch {}
+        },
         onShowOnMap: (rec) => {
           this.switchTo('map')
           try { window.map?.setView([rec.lat, rec.lon], 18) } catch {}
@@ -327,9 +348,8 @@ export class MobileShell {
           try { ui.editorUI.fillEditor(rec) } catch (e) { this._flashNotice('Editor: ' + (e?.message || e)) }
         },
       })
-      // Der Peil-Knopf braucht die Liste — deshalb erst hier.
-      this._wirePeilKnopf()
     }
+    this._wireModeChip()
     this.gps = hub.gps   // für den Echt/Dummy-GPS-Schalter in den Einstellungen
     hub.setPositionFallback(() => window.ajnaGeo?.position || null)
 
@@ -489,7 +509,7 @@ export class MobileShell {
     this._selPopup.querySelector('[data-role="sel-name"]').textContent = '🔒 ' + (o.name || o.id)
   }
 
-  // Kurzlebige Hinweis-Blase (z. B. abgelehnte Interaktion aus dem Objekte-Tab) —
+  // Kurzlebige Hinweis-Blase (z. B. abgelehnte Interaktion aus dem Scanner) —
   // unaufdringlich, verschwindet von selbst; kein blockierendes alert().
   _flashNotice(text) {
     try {
@@ -541,7 +561,8 @@ export class MobileShell {
     this._questEditor?.destroy(); this._questEditor = null
     this._quests = null
     if (window.ajnaQuestEditor) delete window.ajnaQuestEditor
-    this._nearby?.destroy(); this._nearby = null
+    this._scanner?.destroy(); this._scanner = null
+    this._modeChip?.remove(); this._modeChip = null
     if (window.ajnaTalkTo) delete window.ajnaTalkTo
   }
 
@@ -586,12 +607,7 @@ export class MobileShell {
     }
 
     this._minimap?.setVisible(MINIMAP_TABS.has(tabId))
-    // In der Objektliste steht die Karte OBEN und die Liste darunter — sonst
-    // deckt das schwebende HUD genau das zu, was man gerade lesen will.
-    this._minimap?.setDocked(tabId === 'nearby')
-    if (this._peilLeiste) this._peilLeiste.hidden = tabId !== 'nearby'
-    if (this._peilStand && tabId !== 'nearby') this._peilStand.hidden = true
-    this._peilStatus()
+    this._updateModeChip()
     // AR-View: die Babylon-Szene direkt im Tab laden. Render-Loop nur aktiv,
     // solange der AR-Tab offen ist.
     if (tabId === 'ar') {
@@ -601,8 +617,8 @@ export class MobileShell {
     }
     if (tabId === 'settings') this._refreshCameraList()
 
-    // „Objekte"-Liste nur bei offenem Tab live halten (Subscription + Timer).
-    this._nearby?.setActive(tabId === 'nearby')
+    // Scanner nur bei offenem Tab live halten (Abo, Zeitgeber, Zeichnen).
+    this._scanner?.setActive(tabId === 'nearby')
   }
 
   // The tab loads the scene right away; camera AR ("Switch Camera") runs in
@@ -968,108 +984,33 @@ export class MobileShell {
   }
 
 
-  // ── Peilen: drei Entfernungen, halten und loslassen ─────────────────────
-  //
-  // „Push-to-Interact", nach dem Vorbild von Push-to-Talk und dem, was der
-  // Zauberstab in AR schon kann. Der Daumen bleibt auf dem Knopf, das Gerät
-  // zeigt auf etwas — die Liste ordnet sich darunter. Loslassen hält fest,
-  // kurzes Antippen löst wieder.
-  //
-  // Warum HALTEN und nicht ein Schalter: Eine dauerhaft nach Blickrichtung
-  // sortierte Liste wäre unlesbar, weil sich bei jeder Handbewegung alles
-  // umsortiert. Das Halten begrenzt die Unruhe auf den Moment, in dem man sie
-  // WILL.
-  //
-  // Warum DREI Knöpfe: Ein Flugzeug anzupeilen ist aussichtslos, solange
-  // Laternen und Bänke auf derselben Linie liegen — sie stehen zwangsläufig
-  // zwischen einem und dem Himmel. Die Entfernung vorher zu wählen räumt sie
-  // aus dem Weg, statt gegen sie anzuzielen.
-  _wirePeilKnopf() {
-    const leiste = document.getElementById('peilLeiste')
-    if (!leiste) return
-    this._peilLeiste = leiste
-    this._peilStand = document.getElementById('peilStand')
-
-    // Ohne Kompass gibt es keine Peilung — dann bleiben die Knöpfe stumm statt
-    // eine Fähigkeit vorzutäuschen, die das Gerät nicht hat.
-    const kurs = () => {
-      const cam = window.ajnaCameraView?.()
-      if (cam && Number.isFinite(cam.heading)) return cam.heading
-      const k = kompassKurs()
-      return Number.isFinite(k) ? k : null
-    }
-
-    let seit = 0
-    let takt = null
-    let aktiv = null
-    const KURZ_MS = 250
-    const stoppeTakt = () => { if (takt) { clearInterval(takt); takt = null } }
-
-    for (const btn of leiste.querySelectorAll('.peil-knopf')) {
-      const band = PEIL_BAENDER.find(b => b.key === btn.dataset.band)
-      if (!band) continue
-
-      btn.addEventListener('pointerdown', (ev) => {
-        ev.preventDefault()
-        if (kurs() == null) { this._peilStatus(); return }
-        seit = Date.now()
-        aktiv = btn
-        btn.classList.add('peilt')
-        try { btn.setPointerCapture?.(ev.pointerId) } catch {}
-        const zeigen = () => this._nearby?.setPeilung(kurs(), band)
-        zeigen()
-        // 8× je Sekunde: schnell genug, dass es der Hand folgt, langsam genug,
-        // dass die Liste nicht flackert.
-        takt = setInterval(zeigen, 125)
-        this._peilStatus()
-      })
-
-      const ende = () => {
-        if (!seit || aktiv !== btn) return
-        const kurzTipp = Date.now() - seit < KURZ_MS
-        seit = 0; aktiv = null
-        stoppeTakt()
-        btn.classList.remove('peilt')
-        if (kurzTipp) this._nearby?.entsperren()
-        else this._nearby?.sperreOben()
-        this._peilStatus()
-      }
-      btn.addEventListener('pointerup', ende)
-      btn.addEventListener('pointercancel', ende)
-      // Der Finger rutscht vom Knopf: Das ist ein Loslassen, kein Abbruch —
-      // sonst bliebe der Peil-Modus hängen und die Liste zappelte weiter.
-      btn.addEventListener('lostpointercapture', ende)
-    }
-
-    this._unsubs.push(() => stoppeTakt())
-    this._peilStatus()
+  /**
+   * Hinweis in Karte und AR, dass ein Scanner-Modus die Welt eingrenzt. Ohne
+   * ihn sähe eine halb leere Karte nach einem Fehler aus. Antippen hebt ihn auf.
+   */
+  _wireModeChip() {
+    const filters = window.agentFilters
+    if (!filters?.getMode) return
+    const chip = document.createElement('button')
+    chip.type = 'button'
+    chip.className = 'mode-chip'
+    chip.hidden = true
+    chip.addEventListener('click', () => filters.setMode(ALL))
+    document.querySelector('.shell-views')?.appendChild(chip)
+    this._modeChip = chip
+    this._unsubs.push(filters.onChange(() => this._updateModeChip()))
   }
 
-  /** Beschriftung der drei Knöpfe und die Zeile darüber. */
-  _peilStatus() {
-    const leiste = this._peilLeiste
-    if (!leiste) return
-    const cam = window.ajnaCameraView?.()
-    const hatKurs = (cam && Number.isFinite(cam.heading)) || Number.isFinite(kompassKurs())
-    const fest = this._nearby?.gesperrtesObjekt?.() || null
-
-    for (const btn of leiste.querySelectorAll('.peil-knopf')) {
-      const band = PEIL_BAENDER.find(b => b.key === btn.dataset.band)
-      btn.disabled = !hatKurs
-      // Die Beschriftung nennt die ENTFERNUNG, nicht die Aktion: Welcher Knopf
-      // gemeint ist, entscheidet man nach dem, was man anpeilen will.
-      btn.textContent = !band ? ''
-        : band.key === 'fern' ? t('fern')
-        : t('{label} < {max} m', { label: t(band.label), max: band.maxM })
-    }
-
-    const stand = this._peilStand
-    if (!stand) return
-    const text = !hatKurs ? t('Kein Kompass — Peilen nicht möglich')
-      : fest ? t('{name} — kurz tippen zum Lösen', { name: fest.name || fest.type || t('Objekt') })
-      : ''
-    stand.textContent = text
-    stand.hidden = !text
+  _updateModeChip() {
+    const chip = this._modeChip
+    if (!chip) return
+    const key = window.agentFilters.getMode()
+    chip.hidden = key === ALL || !['map', 'ar'].includes(this.activeTab)
+    if (chip.hidden) return
+    const mode = scanMode(key)
+    chip.style.setProperty('--m', mode.dark)
+    chip.textContent = `${t('Nur {mode}', { mode: t(mode.label) })}  ✕`
+    chip.setAttribute('aria-label', t('Modus aufheben und alles zeigen'))
   }
 
   /** Editor öffnen — mit echtem Inventar, eigenen Gruppen und Sichtbarkeit. */

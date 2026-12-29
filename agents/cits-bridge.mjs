@@ -107,8 +107,8 @@ log(`frisch heisst: jünger als ${MAX_AGE_MS < 120_000
 // Signalgruppen überfüllt sonst die Sicht, und wer nur den ÖPNV sehen will,
 // soll nicht jede Art einzeln abwählen müssen.
 const LAYERS = [
-  { key: 'all', label: 'Alles', predicate: null },
-  { key: 'infrastructure', label: 'Ampeln & Stationen', predicate: { field: 'state.moving', equals: false } },
+  { key: 'all', label: 'Alles', mode: 'live', predicate: null },
+  { key: 'infrastructure', label: 'Ampeln & Stationen', mode: 'tech', predicate: { field: 'state.moving', equals: false } },
   { key: 'transit', label: 'Bus & Bahn', predicate: { field: 'state.transit_line', exists: true } },
   { key: 'hazard', label: 'Gefahrenmeldungen', predicate: { field: 'state.hazard', equals: true } },
   ...Object.entries(KINDS)
