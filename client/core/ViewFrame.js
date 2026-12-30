@@ -97,9 +97,8 @@ export class ViewFrame {
       b.type = 'button'
       b.dataset.mode = m.key
       b.style.setProperty('--m', `var(--ui-${m.key})`)
-      b.innerHTML = icon(m.icon)
-      b.title = t(m.label)
-      b.setAttribute('aria-label', t(m.label))
+      b.innerHTML = `${icon(m.icon, 20)}<span></span>`
+      b.querySelector('span').textContent = t(m.label)
       b.addEventListener('click', () => {
         if (this.rail.classList.contains('folded')) { this.rail.classList.remove('folded'); return }
         this.filters.setMode(m.key)

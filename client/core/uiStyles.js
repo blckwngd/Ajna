@@ -70,9 +70,11 @@ body:has(.shell-tabbar button[data-tab="settings"].active) .ajna-fab-dock { disp
 /* ── Frame on top of a view: bar, modes, compass ───────────────────── */
 .ui-frame { position: absolute; inset: 8px calc(env(safe-area-inset-right, 0px) + 8px) auto calc(env(safe-area-inset-left, 0px) + 8px); z-index: 1010; pointer-events: none; }
 .ui-frame > * { pointer-events: auto; }
-.ui-rail { display: flex; flex-direction: column; gap: 4px; width: 48px; margin-top: 6px; }
-.ui-rail button { display: grid; place-items: center; height: 44px; padding: 0; border: 0; border-left: 5px solid var(--m);
-  background: var(--ui-panel); color: var(--m); cursor: pointer; }
+.ui-rail { display: flex; flex-direction: column; gap: 4px; width: 70px; margin-top: 6px; }
+.ui-rail button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 50px; padding: 0; border: 0;
+  border-left: 5px solid var(--m); background: var(--ui-panel); color: var(--ui-ink); font: 500 14px/1.1 var(--ui-cond); cursor: pointer; }
+.ui-rail svg { color: var(--m); flex: none; }
+.ui-rail button[aria-pressed="true"] svg { color: inherit; }
 .ui-rail button:last-child { border-radius: 0 0 0 18px; }
 .ui-rail button[aria-pressed="true"] { background: var(--m); color: var(--ui-on); }
 .ui-rail.folded button:not([aria-pressed="true"]) { display: none; }
@@ -82,8 +84,8 @@ body:has(.shell-tabbar button[data-tab="settings"].active) .ajna-fab-dock { disp
   background: var(--ui-panel); color: var(--ui-ink); font: 24px/1 var(--ui-font); cursor: pointer; }
 .ui-round button[aria-pressed="true"] { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-on); }
 @media (max-height: 460px) { .ui-round { flex-direction: row; } }
-@media (max-height: 460px) { .ui-rail { gap: 2px; } .ui-rail button { height: 36px; } }
-.ui-tape { display: block; margin: 6px auto 0; width: min(300px, calc(100% - 130px)); height: 36px; pointer-events: none;
+@media (max-height: 460px) { .ui-rail { gap: 2px; width: 108px; } .ui-rail button { height: 36px; flex-direction: row; justify-content: flex-start; gap: 8px; padding-left: 8px; } }
+.ui-tape { display: block; margin: 6px auto 0; width: min(300px, calc(100% - 156px)); height: 36px; pointer-events: none;
   filter: drop-shadow(0 1px 2px rgba(0,0,0,.9)); }
 .ui-tape + .ui-rail { margin-top: -30px; }
 .ui-frame-hint { width: max-content; max-width: 80%; margin: 4px auto 0; padding: 6px 14px; border-radius: 18px; pointer-events: none;

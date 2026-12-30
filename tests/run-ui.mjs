@@ -3503,6 +3503,8 @@ console.log('\n── Peil-Knopf')
   check('gesprochen wird über denselben Announcer wie in AR',
     /this\._announcer\?\.target\?\.\(rec\)/.test(shell) && /this\._announcer\?\.selected\?\.\(rec\)/.test(shell))
   // Eine halb leere Karte ohne Erklaerung saehe nach einem Fehler aus.
+  check('die Modi auf Karte und AR sind beschriftet',
+    /querySelector\('span'\)\.textContent = t\(m\.label\)/.test(readFileSync(new URL('../client/core/ViewFrame.js', import.meta.url), 'utf8')))
   check('Karte und AR sagen, dass ein Modus aktiv ist',
     /_wireFrames\(getPosition\)/.test(shell) && /ui-rail/.test(readFileSync(new URL('../client/core/ViewFrame.js', import.meta.url), 'utf8')))
 
