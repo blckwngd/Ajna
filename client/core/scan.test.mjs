@@ -9,6 +9,8 @@ const { modeOf, SCAN_MODES } = await import('./scanModes.js')
 const { readingsFor, bearingDeg, ageText, courseOf, distanceText, windName } = await import('./scanReadings.js')
 const { nextRange, zoomFor, roadStyle, RANGES_M, DEFAULT_RANGE_M } = await import('./scanMap.js')
 const { AgentFilters } = await import('./AgentFilters.js')
+const { nextSelection } = await import('./FilterDialog.js')
+const { factsOf, imageOf, lifeOf, storyOf } = await import('./objectFacts.js')
 
 const HERE = { lat: 50.36, lon: 7.6 }
 
@@ -54,6 +56,57 @@ test('a mode narrows the selection and never widens it', () => {
   assert.equal(new AgentFilters({}).getMode(), 'all', 'a restart starts without a mode')
   f.setMode('nonsense')
   assert.equal(f.getMode(), 'all')
+})
+
+test('the switches show what the preset leaves on screen, and a tap always has an effect', () => {
+  store.clear()
+  const f = new AgentFilters({})
+  const type = (key, equals, mode) => ({ key, mode, predicate: { field: 'type', equals } })
+  f._layersBySource = {
+    aisstream: { layers: [{ key: 'all', predicate: null }, type('cargo', 'ship')] },
+    'world-director': { layers: [{ key: 'all', predicate: null }, type('npc', 'npc'), type('item', 'item')] },
+    mixed: { layers: [{ key: 'all', mode: 'info', predicate: null }, type('bus', 'bus', 'live'), type('tram', 'tram', 'live')] },
+  }
+  const tap = (s, k) => f.setShownLayers(s, nextSelection(f._layers(s), f.shownLayers(s), k))
+  const ship = { type: 'ship', state: { source: 'aisstream' } }, npc = { type: 'npc', state: { source: 'world-director' } }
+  const tram = { type: 'tram', state: { source: 'mixed' } }
+  assert.deepEqual(f.shownLayers('world-director'), ['all', 'npc', 'item'], 'no preset: everything on')
+  f.setMode('live')
+  assert.deepEqual(f.shownLayers('aisstream'), ['all', 'cargo'])
+  assert.deepEqual(f.shownLayers('world-director'), [])
+  assert.deepEqual(f.shownLayers('mixed'), ['bus', 'tram'])
+  tap('world-director', 'npc')
+  assert.deepEqual(f.shownLayers('world-director'), ['npc'])
+  assert.deepEqual([f.matches(ship), f.matches(npc)], [true, true], 'added beside the preset')
+  assert.equal(f.getSelection('world-director'), undefined, 'the stored selection is untouched')
+  tap('world-director', 'npc')
+  assert.equal(f.matches(npc), false)
+  tap('mixed', 'tram')
+  assert.deepEqual([f.shownLayers('mixed'), f.matches(tram)], [['bus'], false], 'off is off, also where the everything layer is outside the preset')
+  tap('world-director', 'npc')
+  f.setMode('info')
+  assert.deepEqual(f.shownLayers('world-director'), [], 'the next preset starts clean')
+  f.setMode('all')
+  assert.deepEqual(f.shownLayers('world-director'), ['all', 'npc', 'item'])
+})
+
+test('the object card prints only facts the record carries', () => {
+  const labels = (o, rel) => factsOf(o, rel).map(x => x.label)
+  assert.deepEqual(factsOf({ type: 'item', state: {} }), [])
+  const enemy = { type: 'enemy', name: 'Nebelbeißer', state: { hp: { current: 25, max: 20 } } }
+  assert.deepEqual(lifeOf(enemy), { current: 20, max: 20 })
+  assert.equal(lifeOf({ state: { hp: { current: 3, max: 0 } } }), null)
+  assert.ok(!labels(enemy).includes('Leben'), 'life has its own bar')
+  assert.deepEqual(labels({ type: 'poi', state: { osm_tags: { opening_hours: 'Mo-Fr 8-18', 'addr:street': 'Kai', cuisine: { evil: 1 } } } }), ['Geöffnet', 'Adresse'])
+  assert.ok(factsOf({ type: 'poi', state: { destination: 'x'.repeat(500) } })[0].value.length <= 70)
+  const quest = { type: 'call', state: { call: { task: 'Garn holen', status: 'claimed', rewardItems: ['a', 'b'] } } }
+  assert.equal(storyOf(quest), 'Garn holen')
+  assert.equal(storyOf(enemy, true), '', 'no filler beside values')
+  assert.match(storyOf(enemy), /Nebelbeißer/)
+  assert.equal(storyOf({ name: 'Fell', description: 'Dicht.' }, true), 'Dicht.')
+  assert.deepEqual(factsOf(quest).filter(x => x.label === 'Status'), [{ label: 'Status', value: 'angenommen' }])
+  assert.equal(imageOf({ state: { image: 'https://upload.wikimedia.org/a.jpg' } }), 'https://upload.wikimedia.org/a.jpg')
+  for (const image of ['http://x/a.jpg', 'javascript:alert(1)', 'https://x/a"onload=1', 7]) assert.equal(imageOf({ state: { image } }), null)
 })
 
 test('bearing and wind names', () => {

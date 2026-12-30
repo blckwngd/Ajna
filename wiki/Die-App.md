@@ -25,12 +25,13 @@ Zweidimensionale Übersicht auf Basis von OpenStreetMap. Objekte erscheinen als 
 
 - **Kartenebenen** (Knopf oben rechts): die Ajna-Karte in den Farben der App, eine helle, eine dunkle und Satellit; dazu die Interessensbereiche. Die Wahl wird gemerkt.
 - **Objekt antippen** zeigt unten seine Karte mit Entfernung, Richtung und den wichtigsten Aktionen. *Im Scanner* erfasst es dort, *Mehr …* öffnet alle Aktionen — welche erscheinen, hängt von deinen Rechten am Objekt ab. Ein Tipp ins Leere schließt die Karte.
+- **Untersuchen** öffnet das Objekt als Karte im Stil einer Spielkarte: Bild oder Symbol, Werte, Beschreibung, Herkunft und die wichtigsten Aktionen. Das gilt in jeder Ansicht und auch im Inventar. ✕, Escape oder ein Tipp daneben schließt sie.
 - **Modus** (Leiste links): zeigt nur eine Art von Inhalten, siehe [Scanner](#-scanner).
 - **Zoomen**: mit zwei Fingern, Doppeltipp oder den Knöpfen. Der Maßstab bleibt beim Wechsel der Ansicht, des Modus und nach einem Neustart erhalten.
 - **Knöpfe rechts**: vergrößern, verkleinern, zur eigenen Position.
 - **Eigene Objekte verschieben**: mit gedrücktem Zeiger ziehen.
 - **Rechtsklick / langes Tippen** auf freie Fläche legt ein neues Objekt an dieser Stelle an.
-- **Inhaltsfilter** (Knopf *Filter*): Agents melden an, welche Ebenen sie liefern. Hier wählst du pro Agent aus, was du sehen willst — z. B. POIs ja, WLAN-Netze nein. Ganz oben stehen die Modi des Scanners für den schnellen Wechsel.
+- **Inhaltsfilter** (Knopf *Filter*): Agents melden an, welche Ebenen sie liefern. Hier wählst du pro Agent aus, was du sehen willst — z. B. POIs ja, WLAN-Netze nein. Ganz oben stehen die Modi des Scanners als Presets: Wählst du *Live*, sind nur noch die Schalter an, die dazu passen. Was du von Hand dazuschaltest, gilt bis zum nächsten Preset; mit *Alles* ist deine eigene Auswahl wieder da.
 - **Sammelobjekte**: Ein Objekt kann andere enthalten — ein Serverschrank seine Server, eine Truhe ihre Beute, ein UWB-Netz seine Anker. Eingeklappt zeigt es ein Abzeichen (Anzahl · Status, orange bei Warnung, rot bei Fehler) und einen Pfeil ▸. **Aufklappen** im Aktionsmenü zeigt den Inhalt — an seiner Lage oder, bei Truhen, im Kreis darum. Was du auf- und zuklappst, gilt nur für dich. Ein Objekt **hineinlegen**: am Objekt „📌 Zum Platzieren vormerken", dann am Sammelobjekt „📥 … hierin platzieren" — oder es auf der Karte einfach auf das Sammelobjekt ziehen und die Rückfrage bestätigen. Es bleibt, wo es steht, und wandert ab jetzt mit. Aus dem **Rucksack** geht es direkt: im Inventar „📍 Platzieren" wählen und dann das Sammelobjekt antippen statt einer freien Stelle — der Gegenstand liegt danach in der Truhe. „📤 Herausnehmen" holt es wieder heraus. Löschst du ein Sammelobjekt mit Inhalt, fragt die App, ob der Inhalt mit soll oder eine Ebene hochrückt.
 
 ## 🥽 AR

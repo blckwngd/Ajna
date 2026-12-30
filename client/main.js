@@ -1517,7 +1517,8 @@ async function init() {
     getPosition: () => positionSource?.getWorldPosition?.() || null,
     // Tap-Menü-Interaktion → gleiches Feedback wie der XR-/Wand-Pfad
     // (Reply-Toast + Highlight-Puls + TTS-Ansage).
-    onInteract: (record, key) => _showInteractFeedback(record.id, key),
+    onInteract: (record, key, { carded } = {}) => _showInteractFeedback(record.id, key, carded),
+    canShowCard: () => !_stereoHud?.active,
     // Server hat die Wirkung abgelehnt → Grund zeigen statt Erfolg vortäuschen.
     onInteractError: (record, key, message) => {
       if (_stereoHud?.active) { _stereoHud.say(message || t('Aktion nicht möglich')); return }
@@ -1746,7 +1747,7 @@ async function init() {
   // jede Ansicht selbst, stritten Karte und AR um dieselbe Kennung.
   if (!_inShell) {
     getFabBar().createLauncher({
-      id: 'filter', label: 'Inhaltsfilter', emoji: '👓', hotkey: 'f',
+      id: 'filter', label: t('Inhaltsfilter'), icon: 'filter', hotkey: 'f',
       onClick: () => filterDialog.open(),
     })
   }
@@ -1756,9 +1757,8 @@ async function init() {
     editorUI,
     container: document.querySelector('.shell-view[data-view="ar"]') || document.body,
     onExamine: (rec) => {
-      if (!_toast) _toast = new Toast()
       const antwort = interactionReply(rec, 'examine', rec.name)
-      _toast.show(antwort, { title: rec.name || 'Objekt', log: false })
+      objectActions.showCard(rec)
       protokolliereInteraktion(rec, 'examine', antwort)
       _announcer?.interaction(rec, 'examine')
     },
@@ -3299,7 +3299,7 @@ async function syncSceneObjects(scene, world, geo, objects) {
 // Der Reply-Text wird ohnehin client-seitig abgeleitet (der Server broadcastet
 // nur {action,source,ts}), daher kann das Feedback für EIGENE Aktionen sofort
 // am Aufrufort gezeigt werden — ohne stehendes Realtime-Abo auf das Objekt.
-function _showInteractFeedback(objectId, action) {
+function _showInteractFeedback(objectId, action, carded = false) {
   if (!_toast) _toast = new Toast()
   const go = objectMap.get(objectId)
   const rec = ajnaManager.getObjectById(objectId)
@@ -3308,7 +3308,7 @@ function _showInteractFeedback(objectId, action) {
   // Im Stereo-Split steht die Antwort in der Szene (ein Toast läge über beiden Augen).
   const replyText = interactionReply(rec, action, name)
   if (_stereoHud?.active) _stereoHud.say(replyText)
-  else _toast.show(replyText, { title: name })
+  else if (!carded) _toast.show(replyText, { title: name })
   // Akustische Ansage ("<Aktion> - <Ergebnis>"), gegated über Audio-Schalter.
   _announcer?.interaction(rec || objectId, action)
   // Reaktions-Animation der Figur (wave/hit …), falls das Modell eine hat.

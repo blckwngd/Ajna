@@ -263,11 +263,11 @@ export class MobileShell {
       getPosition: _nbPos,
       // „Sprechen“ öffnet den Privatchat mit dem Konto, dem die Figur gehört.
       onTalk: (rec) => this._talkTo(rec),
-      onInteract: (rec, key) => {
+      onInteract: (rec, key, { carded } = {}) => {
         const name = rec?.name || rec?.id || 'Objekt'
         const antwort = interactionReply(rec, key, name)
         // `log: false` — die Verlaufszeile schreiben wir selbst, mit Objekt-ID.
-        this._toast.show(antwort, { title: name, log: false })
+        if (!carded) this._toast.show(antwort, { title: name, log: false })
         protokolliereInteraktion(rec, key, antwort)
         hub.announcer?.interaction?.(rec, key)
       },

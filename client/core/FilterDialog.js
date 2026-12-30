@@ -105,12 +105,8 @@ export class FilterDialog {
         <h3>${t('Inhalte filtern')}</h3>
         <button type="button" class="filter-close" aria-label="${t('Schließen')}">✕</button>
       </div>
-      <p class="filter-desc">
-        Für jeden Agent kannst du auswählen, welche Layer du sehen willst.
-        Solange keine Auswahl getroffen ist, gilt <em>alles sichtbar</em>.
-        Änderungen wirken sofort und werden im Browser gespeichert.
-      </p>
       <div class="filter-modes" data-role="modes" role="group"></div>
+      <p class="filter-desc">${t('Ein Preset stellt die Schalter passend ein. Was du dazuschaltest, gilt bis zum nächsten Preset.')}</p>
       <div class="filter-list" data-role="list"></div>
     `
     bd.appendChild(dlg)
@@ -149,7 +145,7 @@ export class FilterDialog {
       b.textContent = t(m.label)
       b.style.setProperty('--m', `var(--ui-${m.key})`)
       b.setAttribute('aria-pressed', String(this.filters.getMode() === m.key))
-      b.addEventListener('click', () => { this.filters.setMode(m.key); this._renderModes(box) })
+      b.addEventListener('click', () => { this.filters.setMode(m.key); this._render() })
       return b
     }))
   }
@@ -180,6 +176,8 @@ export class FilterDialog {
     layersWrap.className = 'filter-layers'
 
     const selected = this.filters.getSelection(src.source)
+    const shown = this.filters.shownLayers(src.source)
+    card.classList.toggle('off', !shown.length)
     const layers = src.layers || []
     if (layers.length === 0) {
       const empty = document.createElement('div')
@@ -197,9 +195,7 @@ export class FilterDialog {
       const cb = document.createElement('input')
       cb.type = 'checkbox'
       cb.id = id
-      // checked, wenn (selected undefined → default alles sichtbar = alles checked)
-      //              oder (selected enthält diesen key)
-      cb.checked = (selected === undefined) || (Array.isArray(selected) && selected.includes(layer.key))
+      cb.checked = shown.includes(layer.key)
       cb.addEventListener('change', () => this._handleToggle(src, layer.key))
 
       const lbl = document.createElement('span')
@@ -230,8 +226,7 @@ export class FilterDialog {
 
   /** Ein Häkchen umlegen — Regeln siehe `nextSelection` oben. */
   _handleToggle(src, layerKey) {
-    const next = nextSelection(src.layers, this.filters.getSelection(src.source), layerKey)
-    this.filters.setSelection(src.source, next)
+    this.filters.setShownLayers(src.source, nextSelection(src.layers, this.filters.shownLayers(src.source), layerKey))
     // Card neu rendern (Reset-Button erscheint/verschwindet je nach Setzungs-Status).
     this._render()
   }
@@ -284,6 +279,7 @@ export class FilterDialog {
         margin-bottom: 8px;
         border-left: 5px solid var(--ui-accent);
       }
+      .ajna-filter-dialog .filter-card.off { border-left-color: var(--ui-line); }
       .ajna-filter-dialog .filter-card-head {
         display: flex; align-items: baseline; gap: 8px;
         margin-bottom: 4px;

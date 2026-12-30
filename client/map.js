@@ -122,7 +122,7 @@ function handleMarkerInteract(objectId, data) {
   // Antwort des Objekts (examine→Beschreibung, talk→Dialog, attack/feed/…→
   // Flavor). Identische Ableitung wie im AR-Client (InteractionReply).
   const antwort = interactionReply(obj, data.action, label)
-  toast.show(antwort, { title: label, log: false })
+  if (!data.carded) toast.show(antwort, { title: label, log: false })
   protokolliereInteraktion(obj || { id: objectId }, data.action, antwort)
   // Akustische Ansage ("<Aktion> - <Ergebnis>"), gegated über Audio-Schalter.
   _announcer?.interaction(obj || objectId, data.action)
@@ -1077,8 +1077,8 @@ async function init() {
     // Privatsphäre-Stufe vergröbert oder gar nicht mitschickt.
     getPosition: () => _hub?.positionSource?.getWorldPosition?.() || window.ajnaGeo?.position || null,
     // Tap-Menü-Interaktion → sofort Reply-Toast + Puls + TTS (wie Echo-Pfad).
-    onInteract: (record, key) =>
-      handleMarkerInteract(record.id, { action: key, source: ajna.currentUser()?.id }),
+    onInteract: (record, key, { carded } = {}) =>
+      handleMarkerInteract(record.id, { action: key, carded, source: ajna.currentUser()?.id }),
     // Server hat die Wirkung abgelehnt → Grund zeigen statt Erfolg vortäuschen.
     onInteractError: (record, key, message) =>
       toast.show(message || t('Aktion nicht möglich'), { title: record?.name || 'Aktion' })
@@ -1129,7 +1129,8 @@ async function init() {
     // in ALLEN Tabs erreichbar sein.
     container: document.body,
     onExamine: (rec) => {
-      toast.show(interactionReply(rec, 'examine', rec.name), { title: rec.name || 'Objekt' })
+      objectActions.showCard(rec)
+      protokolliereInteraktion(rec, 'examine', interactionReply(rec, 'examine', rec.name))
       _announcer?.interaction(rec, 'examine')
     },
     onPlace: (rec, ids = null) => {

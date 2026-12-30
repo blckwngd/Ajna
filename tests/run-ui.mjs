@@ -5135,6 +5135,12 @@ console.log('\n── ArUco-Marker im Client')
     /anchorPlacementFromTagWorld\(BABYLON, tagWorld, geo\)/.test(main) && /tagPoseInObject\(BABYLON, tagWorld, objectWorld\)/.test(main) && /ajnaManager\.addAnchorTag\(markedRec\.id/.test(main))
   check('Antippen: Kamera- und Objektlage werden VOR dem Dialog festgehalten (Historie reicht nur ~0,8 s)',
     (() => { const i = main.indexOf('const cam = (_camWorldAt(u.capturedAt)'), j = main.indexOf('const res = await _tagBind.show('); return i > 0 && j > i && /u\.frame \|\| this\._last\?\.frame/.test(aruco) })())
+  check('Untersuchen öffnet in jeder Ansicht die Objektkarte statt einer Meldung; im Stereo-Bild bleibt der Text in der Szene',
+    (() => { const oa = src('../client/core/ObjectActions.js'), m = src('../client/map.js'); return /EXAMINE_ACTIONS\.has\([^\n]*this\.canShowCard\(\)/.test(oa)
+      && /canShowCard: \(\) => !_stereoHud\?\.active/.test(main) && [main, m].every(s => /onExamine: \(rec\) => \{[\s\S]{0,120}objectActions\.showCard\(rec\)/.test(s))
+      && /if \(!carded\) this\._toast\.show/.test(src('../client/core/MobileShell.js')) })())
+  check('die Objektkarte schreibt Fremdtexte nur als Text',
+    (() => { const c = src('../client/core/ObjectCard.js'); return /q\('h2'\)\.textContent/.test(c) && /q\('\.oc-story'\)\.textContent/.test(c) && /dt\.textContent = label; dd\.textContent = value/.test(c) })())
   check('die Bibliothek führt die Verankerung: addAnchorTag, removeAnchorTag, setAnchorMode in Client und Manager',
     ['async addAnchorTag(id, tag)', 'async removeAnchorTag(id, index)', 'async setAnchorMode(id, mode)'].every(m => src('../client/core/AjnaClient.js').includes(m))
     && ['addAnchorTag(compositeId, tag)', 'removeAnchorTag(compositeId, index)', 'setAnchorMode(compositeId, mode)'].every(m => src('../client/core/AjnaManager.js').includes(m)))

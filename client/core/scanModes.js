@@ -50,6 +50,14 @@ const MODE_BY_TYPE = {
   wifi: 'tech', mast: 'tech', uwb_anchor: 'tech', uwb_network: 'tech',
 }
 
+/** Theme of the objects behind one switch of the content filter, null = unknown. */
+export function modeOfLayer(source, layers, layer) {
+  const said = (l) => isScanMode(l?.mode) && l.mode !== ALL ? l.mode : null
+  const p = layer?.predicate
+  return said(layer) || said((layers || []).find(l => !l.predicate && said(l))) || MODE_BY_SOURCE[source]
+    || (p?.field === 'type' ? MODE_BY_TYPE[String(p.equals).toLowerCase()] : null) || null
+}
+
 /** What the agent says: a matching specific layer first, then its general one. */
 function modeFromLayers(record, layers, matches) {
   let general = null

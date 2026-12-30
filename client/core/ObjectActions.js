@@ -14,6 +14,7 @@
 import { renderServerBadgeText } from './ServerBadge.js'
 import { provenanceText } from './Provenance.js'
 import { applyInteractionSideEffect } from './InteractionReply.js'
+import { openObjectCard } from './ObjectCard.js'
 import { privacy } from './PrivacyPolicy.js'
 import { aktionErlaubt, reichweiteVon, abstandM } from './aktionsReichweite.js'
 import { wikiLinkOf } from './wikiLinks.js'
@@ -46,11 +47,13 @@ const ACTION_LABELS = {
 const POSITION_ACTIONS = new Set(['call', 'rufen'])
 // Aktionen, die ein Gespräch öffnen statt ein Ereignis zu senden.
 const TALK_ACTIONS = new Set(['talk', 'sprechen'])
+const EXAMINE_ACTIONS = new Set(['examine', 'untersuchen', 'read', 'lesen'])
 const labelFor = (a) => a?.label || ACTION_LABELS[String(a?.key || '').toLowerCase()] || a?.key || '?'
 
 export class ObjectActions {
-  constructor({ ajna, editorUI, contextMenu, permissionDialog, onInteract, onInteractError, getPosition, onGizmo, onTalk, onQuestAccepted, notify }) {
+  constructor({ ajna, editorUI, contextMenu, permissionDialog, onInteract, onInteractError, getPosition, onGizmo, onTalk, onQuestAccepted, notify, canShowCard = () => true }) {
     this.ajna = ajna
+    this.canShowCard = canShowCard   // false while no DOM is in sight (stereo view)
     this.editorUI = editorUI
     this.contextMenu = contextMenu
     this.permissionDialog = permissionDialog
@@ -109,6 +112,11 @@ export class ObjectActions {
       ? this._callActions(record, actions, this._meFor(record))
       : actions
     return list.map(a => ({ key: a.key, label: labelFor(a) }))
+  }
+
+  /** Object as a card, see ObjectCard.js. */
+  showCard(record) {
+    openObjectCard(record, { ajna: this.ajna, filters: window.agentFilters || null, actions: this, position: this.getPosition?.() || null })
   }
 
   /** Interaktion auslösen — öffentlich für Quick-Actions und andere Views. */
@@ -324,6 +332,7 @@ export class ObjectActions {
       this.onQuestSubmit?.(record)
       return
     }
+    let carded = false
     try {
       // REICHWEITE (`max_distance` an der Aktion): Nähe lässt sich nur prüfen,
       // wenn der Standort überhaupt freigegeben ist. Hier wird ABGEBROCHEN
@@ -342,6 +351,12 @@ export class ObjectActions {
           if (!this.onInteractError) alert(erlaubt.text)
           return
         }
+      }
+
+      // The card shows what the client knows anyway; the object still hears of it.
+      if (EXAMINE_ACTIONS.has(String(actionKey).toLowerCase()) && this.canShowCard()) {
+        this.showCard(record)
+        carded = true
       }
 
       // Positions-Aktionen („Rufen"): Payload streng nach Stufe. Bei „Verborgen"
@@ -396,7 +411,7 @@ export class ObjectActions {
         return
       }
       // Sicht-/hörbares Feedback (Reply-Toast, Highlight-Puls, TTS-Ansage).
-      try { this.onInteract?.(record, actionKey) } catch (e) { console.warn('[interact] feedback', e) }
+      try { this.onInteract?.(record, actionKey, { carded }) } catch (e) { console.warn('[interact] feedback', e) }
     } catch (err) {
       // Der interact-Hook antwortet mit { error: "…" } (nicht PB-Standard
       // { message }), deshalb response.error zuerst prüfen — sonst zeigt das

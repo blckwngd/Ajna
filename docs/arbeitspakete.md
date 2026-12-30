@@ -24,10 +24,16 @@ Karte, AR, Einstellungen und alle Dialoge haben den Aufbau des Scanners.
 | `ViewFrame.js` | Titelleiste, Modusleiste und Kompassband über Karte und AR |
 | `MapCard.js`, `styledMap.js` | Objektkarte unten; Vektorkarte in den Farben des Themes |
 | `icons.js` | Liniensymbole statt Emojis |
+| `ObjectCard.js`, `objectFacts.js` | „Untersuchen“ als Spielkarte in jeder Ansicht; welche Werte darauf stehen |
 
 Neue Oberfläche nimmt nur `--ui-…`, keine festen Farben. `theme.test.mjs` prüft
 den Kontrast beider Themes und ob jede benutzte Variable existiert. Ein neues
 Theme ist ein Eintrag in `THEMES`.
+
+Die Schalter im Inhaltsfilter zeigen Auswahl und Modus zusammen
+(`AgentFilters.shownLayers`). Dazugeschaltetes steht nur im Speicher.
+In der Stereo- und WebXR-Ansicht bleibt die Antwort Text in der Szene, der
+Zauberstab spricht sie: Dort ist kein Fenster zu sehen.
 
 Offen: am Gerät draußen prüfen; eine Fantasy-Variante gibt es nur als Entwurf,
 gedacht als eigener Client.
