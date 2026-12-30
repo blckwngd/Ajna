@@ -62,13 +62,7 @@ const STILLE_MS = 4000
 
 // Eingeblendete Agent-Quellen (für den Interest-Area-Publish): alles, was im
 // Agent-Filter nicht explizit deaktiviert ist.
-function enabledSourcesFrom(filters) {
-  if (!filters?.getSources) return []
-  return filters.getSources().map(s => s.source).filter(src => {
-    const sel = filters.getSelection(src)
-    return sel === undefined || (Array.isArray(sel) && sel.length > 0)
-  })
-}
+function enabledSourcesFrom(filters) { return filters?.shownSources?.() || [] }
 
 const ALIGN_KEY = 'ajna_wand_alignment'  // persisted manual north-alignment offset (deg)
 const UWB_NET_KEY = 'ajna_uwb_network'   // persisted active PANS network id

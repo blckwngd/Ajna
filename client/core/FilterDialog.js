@@ -9,7 +9,7 @@
 // wir die Auswahl explizit — auch "leeres Array" = "ausgeblendet".
 
 import { t } from './i18n.js'
-import { SCAN_MODES } from './scanModes.js'
+import { ALL, SCAN_MODES } from './scanModes.js'
 import { klickDaneben } from './klickDaneben.js'
 import { Toast } from './Toast.js'
 
@@ -106,7 +106,7 @@ export class FilterDialog {
         <button type="button" class="filter-close" aria-label="${t('Schließen')}">✕</button>
       </div>
       <div class="filter-modes" data-role="modes" role="group"></div>
-      <p class="filter-desc">${t('Ein Preset stellt die Schalter passend ein. Was du dazuschaltest, gilt bis zum nächsten Preset.')}</p>
+      <p class="filter-desc">${t('Ein Preset schaltet alles ein, was dazugehört. „Alles“ zeigt deine eigene Auswahl. Änderungen in einem Preset gelten bis zum nächsten.')}</p>
       <div class="filter-list" data-role="list"></div>
     `
     bd.appendChild(dlg)
@@ -210,7 +210,7 @@ export class FilterDialog {
 
     // "Zurücksetzen"-Button für die Card — entfernt die Custom-Auswahl,
     // fällt zurück auf Default = alles sichtbar.
-    if (selected !== undefined) {
+    if (selected !== undefined && this.filters.getMode() === ALL) {
       const reset = document.createElement('button')
       reset.className = 'filter-reset'
       reset.textContent = t('Zurücksetzen (alles anzeigen)')

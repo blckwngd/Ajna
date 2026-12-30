@@ -47,6 +47,7 @@
 //   ADSB_MAX_AIRCRAFT  Deckel gleichzeitiger Flugzeuge (Default: 200)
 //   ADSB_MAX_AREAS     max. Abfrage-Kästen pro Poll (Default: 6; jeder = Credits)
 //   ADSB_STALE_TIMEOUT_S  Flugzeuge ohne neue Sichtung entfernen (Default: 120)
+//   ADSB_PHOTOS        0 = keine Fotos von airport-data.com (Default: 1)
 //   ADSB_MIN_CREDITS   unter so vielen Rest-Credits wird pausiert (Default: 25)
 //
 // Start:  node agents/adsb-bridge.mjs   bzw.   npm run adsb
@@ -55,6 +56,7 @@
 import { bootAgent, die, envNum, envInt, envStr, publishManifest, ladeBestand } from './lib/agent-base.mjs'
 import { bboxAroundKm, centerOf, flatDistKm, KM_PER_DEG_LAT } from '../client/core/geoMath.js'
 import { watchInterestAreas } from '../client/core/interestAreas.js'
+import { aircraftPhotos } from './lib/aircraft-photos.mjs'
 import { V2_SOURCES, pauseFor, readV2, sourceChain } from './lib/aircraft-sources.mjs'
 
 import { simpleSetup } from './lib/setup-wizard.mjs'
@@ -94,6 +96,7 @@ const SOURCE_KEYS = (envStr('ADSB_SOURCE') || (AUTHED ? 'adsbfi,adsblol,opensky'
 for (const k of SOURCE_KEYS) if (!SOURCES[k]) die(`ADSB_SOURCE="${k}" unbekannt — erlaubt: ${Object.keys(SOURCES).join(' | ')}`)
 const SOURCE_LABELS = SOURCE_KEYS.map(k => SOURCES[k].label).join(', ')
 const sources = sourceChain(SOURCE_KEYS)
+const photos = envInt('ADSB_PHOTOS', 1) ? aircraftPhotos() : null
 
 console.log(`[adsb] Quellen ${SOURCE_LABELS} · Zentrum ${CENTER_LAT.toFixed(3)}, ${CENTER_LON.toFixed(3)} · Radius ${RADIUS_KM} km · Poll ${(POLL_MS/1000)|0} s`)
 console.log(`[adsb] max ${MAX_AIRCRAFT} Flugzeuge${SOURCE_KEYS.includes('opensky') ? ` · OpenSky ${AUTHED ? 'mit Zugang' : 'anonym'}, Budget-Puffer ${MIN_CREDITS} Credits` : ''}`)
@@ -330,6 +333,7 @@ async function tick(areas) {
   }
   console.log(`[adsb] ${total} Flugzeuge aus ${[...new Set(list.map(a => SOURCES[a.provider].label))].join(', ') || SOURCE_LABELS} (${fromAreas ? `${boxes.length} Bereich(e)` : 'Zentrum'})${total > list.length ? `, auf ${list.length} gedeckelt` : ''}${creditsLeft !== null ? ` · ${creditsLeft} Credits übrig` : ''}`)
 
+  photos?.keepOnly(new Set(list.map(a => a.icao24)))
   const seen = new Set()
   let created = 0, updated = 0, failed = 0
   for (const a of list) {
@@ -348,6 +352,7 @@ async function tick(areas) {
       registration: a.reg || null, type_code: a.typeCode || null,
       ...(a.mil ? { mil: true } : {}),     // Militär-Flag (v2-Quellen, dbFlags)
       on_ground: a.onGround, category: a.category,
+      ...photos?.get(a.icao24),            // photo, photo_by, photo_link once looked up
       altitude_ref: 'msl',                 // Flughöhe ist über Meeresspiegel
       adsb: { v: a.velocity, trk: a.track, vrate: a.vrate, t: a.measuredAt, lat0: a.lat, lon0: a.lon, alt0: a.altitude }
     }

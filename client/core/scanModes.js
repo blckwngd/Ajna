@@ -1,9 +1,9 @@
 // scanModes — the presets of the scanner: one tap narrows the world to one
 // theme ("Live", "Spiel", "Info" …).
 //
-// A mode is NOT a second content filter. It lies on top of the player's own
-// selection (AgentFilters) and only ever narrows it; switching back to "all"
-// restores exactly what was there. It lives in memory only: after a restart a
+// A mode shows everything of its theme, also what the player switched off in
+// their own selection (AgentFilters). That selection stays untouched and rules
+// again under "all". The mode lives in memory only: after a restart a
 // forgotten mode would look like a half-empty world.
 //
 // WHERE AN OBJECT BELONGS is said by its agent: a layer in the manifest may

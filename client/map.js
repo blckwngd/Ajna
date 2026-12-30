@@ -810,14 +810,7 @@ function applyMapTheme(theme) {
 
 // Eingeblendete Agent-Quellen (für den Interest-Area-Publish): alles, was im
 // Agent-Filter nicht explizit deaktiviert ist.
-function enabledSources() {
-  return agentFilters.getSources()
-    .map(s => s.source)
-    .filter(src => {
-      const sel = agentFilters.getSelection(src)
-      return sel === undefined || (Array.isArray(sel) && sel.length > 0)
-    })
-}
+function enabledSources() { return agentFilters.shownSources() }
 
 async function init() {
   await spracheBereit          // siehe main.js: erst Sprache, dann Oberfläche

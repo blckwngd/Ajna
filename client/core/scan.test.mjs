@@ -11,7 +11,7 @@ const { nextRange, zoomFor, roadStyle, RANGES_M, DEFAULT_RANGE_M } = await impor
 const { modelPictureOf } = await import('./Appearance.js')
 const { AgentFilters } = await import('./AgentFilters.js')
 const { nextSelection } = await import('./FilterDialog.js')
-const { factsOf, imageOf, lifeOf, storyOf } = await import('./objectFacts.js')
+const { factsOf, imageOf, lifeOf, photoCreditOf, storyOf } = await import('./objectFacts.js')
 
 const HERE = { lat: 50.36, lon: 7.6 }
 
@@ -39,7 +39,7 @@ test('a manifest cannot invent a mode', () => {
   assert.equal(modeOf({ type: 'poi', state: {} }, [{ key: 'all', mode: 'evil', predicate: null }]), 'info')
 })
 
-test('a mode narrows the selection and never widens it', () => {
+test('a mode shows its whole theme, the own selection rules again without it', () => {
   store.clear()
   const f = new AgentFilters({})
   const plane = { type: 'aircraft', state: { source: 'opensky' } }
@@ -51,7 +51,7 @@ test('a mode narrows the selection and never widens it', () => {
   f.setMode('live')
   assert.equal(calls, 1, 'the same mode again is no change')
   f.setSelection('opensky', [])
-  assert.equal(f.matches(plane), false, 'switched off stays off')
+  assert.equal(f.matches(plane), true, 'the preset shows it although the own selection has it off')
   f.setMode('all')
   assert.deepEqual([f.matches(plane), f.matches(cafe)], [false, true], 'the own selection is back')
   assert.equal(new AgentFilters({}).getMode(), 'all', 'a restart starts without a mode')
@@ -84,6 +84,11 @@ test('the switches show what the preset leaves on screen, and a tap always has a
   assert.equal(f.matches(npc), false)
   tap('mixed', 'tram')
   assert.deepEqual([f.shownLayers('mixed'), f.matches(tram)], [['bus'], false], 'off is off, also where the everything layer is outside the preset')
+  assert.equal(f.getSelection('mixed'), undefined, 'also what is switched off within a preset is not stored')
+  f.setMode('live')
+  assert.deepEqual(f.shownLayers('mixed'), ['bus', 'tram'], 'the same preset again puts its switches back')
+  f.setSelection('aisstream', [])
+  assert.deepEqual(f.shownSources(), ['aisstream', 'mixed'], 'agents are asked for what the preset shows')
   tap('world-director', 'npc')
   f.setMode('info')
   assert.deepEqual(f.shownLayers('world-director'), [], 'the next preset starts clean')
@@ -108,6 +113,12 @@ test('the object card prints only facts the record carries', () => {
   assert.deepEqual(factsOf(quest).filter(x => x.label === 'Status'), [{ label: 'Status', value: 'angenommen' }])
   assert.equal(imageOf({ state: { image: 'https://upload.wikimedia.org/a.jpg' } }), 'https://upload.wikimedia.org/a.jpg')
   for (const image of ['http://x/a.jpg', 'javascript:alert(1)', 'https://x/a"onload=1', 7]) assert.equal(imageOf({ state: { image } }), null)
+})
+
+test('a photo names its photographer', () => {
+  const state = { photo: 'https://airport-data.com/a.jpg', photo_by: 'Jo', photo_link: 'https://airport-data.com/p/1' }
+  assert.deepEqual(photoCreditOf({ state }), { by: 'Jo', link: state.photo_link })
+  assert.equal(photoCreditOf({ state: { ...state, photo_link: 'javascript:alert(1)' } }), null)
 })
 
 test('a model of the client has a picture, any other has none', () => {

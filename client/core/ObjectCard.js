@@ -14,7 +14,7 @@ import { provenanceInfo, renderProvenanceBadge } from './Provenance.js'
 import { renderServerBadge } from './ServerBadge.js'
 import { wikiLinkOf } from './wikiLinks.js'
 import { ageText, bearingDeg } from './scanReadings.js'
-import { factsOf, imageOf, lifeOf, storyOf } from './objectFacts.js'
+import { factsOf, imageOf, lifeOf, photoCreditOf, storyOf } from './objectFacts.js'
 import { isCollectAction } from './InteractionReply.js'
 import { abstandM } from './aktionsReichweite.js'
 import { UI_CSS } from './uiStyles.js'
@@ -72,6 +72,14 @@ export function openObjectCard(record, { ajna, filters = null, actions = null, p
       const art = q('.oc-art')
       art.replaceChildren(img)
       art.classList.toggle('oc-model', !!model)
+      const credit = photo && photoCreditOf(record)
+      if (credit) {
+        const a = document.createElement('a')
+        a.className = 'oc-credit'
+        a.href = credit.link; a.target = '_blank'; a.rel = 'noopener noreferrer'
+        a.textContent = `${t('Foto')}: ${[credit.by, new URL(credit.link).hostname].filter(Boolean).join(' · ')}`
+        art.append(a)
+      }
       if (!model?.tint) return
       const tint = document.createElement('i')
       tint.style.backgroundColor = model.tint
@@ -157,6 +165,8 @@ function injectStyles() {
 .oc-art { flex: 0 1 205px; min-height: 90px; display: grid; place-items: center; overflow: hidden; border-radius: 16px 16px 0 0;
   background: repeating-radial-gradient(circle at 50% 50%, transparent 0 25px, color-mix(in srgb, var(--ui-accent) 28%, transparent) 25px 26px), radial-gradient(circle, color-mix(in srgb, var(--ui-accent) 34%, var(--ui-panel)), var(--ui-bg) 78%); }
 .oc-art img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
+.oc-art { position: relative; }
+.oc-credit { position: absolute; right: 0; bottom: 0; max-width: 100%; box-sizing: border-box; padding: 5px 10px; border-radius: 10px 0 0 0; background: var(--ui-panel); color: var(--ui-ink); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-art.oc-model { position: relative; isolation: isolate; }
 .oc-art.oc-model img, .oc-art.oc-model i { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); }
 .oc-art.oc-model img { object-fit: contain; }

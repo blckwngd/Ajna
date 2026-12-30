@@ -34,8 +34,14 @@ Bilder der 3D-Modelle liegen fertig in `client/models/thumbs/`. Nach einem
 neuen Modell `npm run models:thumbs` starten; `test:ui` meldet fehlende. Live
 gerendert wird nicht: Eine Figur wiegt rund 3 MB, ihr Bild gut 10 KB.
 
-Die Schalter im Inhaltsfilter zeigen Auswahl und Modus zusammen
-(`AgentFilters.shownLayers`). Dazugeschaltetes steht nur im Speicher.
+Fotos der Flugzeuge kommen von airport-data.com (`agents/lib/aircraft-photos.mjs`),
+nur als Vorschau mit Fotograf und Link. Der Betreiber erlaubt das, einzelne
+Fotografen sehen es strenger: vor einer Veröffentlichung klären.
+`ADSB_PHOTOS=0` schaltet sie ab.
+
+Ein Modus zeigt alles aus seinem Bereich, auch was die eigene Auswahl
+ausblendet; die gilt unter „Alles“ (`AgentFilters.shownLayers`). Agents werden
+nur für sichtbare Quellen gefragt (`shownSources`).
 In der Stereo- und WebXR-Ansicht bleibt die Antwort Text in der Szene, der
 Zauberstab spricht sie: Dort ist kein Fenster zu sehen.
 
@@ -46,8 +52,8 @@ gedacht als eigener Client.
 
 Ersetzt den Reiter „Objekte": `ScannerView.js` (Sichtscheibe, Gesten),
 `TargetPanel.js` (Auswertung), `NearbyList.js` (Liste, zugleich Datenquelle).
-Modi in `scanModes.js`: Sie liegen über dem Inhaltsfilter und werden nicht
-gespeichert. Ein Agent sagt mit `mode` an einer Manifest-Ebene, wohin seine
+Modi in `scanModes.js`: Sie ersetzen den Inhaltsfilter, solange sie an sind,
+und werden nicht gespeichert. Ein Agent sagt mit `mode` an einer Manifest-Ebene, wohin seine
 Inhalte gehören (`live`, `game`, `info`, `tech`, `people`); ohne Angabe
 entscheiden Quelle und Typ.
 

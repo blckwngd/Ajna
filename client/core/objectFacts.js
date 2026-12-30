@@ -31,6 +31,13 @@ export function imageOf(o) {
   return null
 }
 
+/** Who took the picture, where the source names it. @returns {{by:string, link:string}|null} */
+export function photoCreditOf(o) {
+  const { photo, photo_by: by, photo_link: link } = o?.state || {}
+  if (!photo || typeof link !== 'string' || !/^https:\/\/[^\s"'<>]+$/i.test(link)) return null
+  return { by: text(by), link }
+}
+
 /** The text of the card; `optional` drops the "nothing special" filler. A quest tells its task. */
 export function storyOf(o, optional = false) {
   if (String(o?.type || '').toLowerCase() === 'call') return inSprache(o.state?.call?.task) || t('Auftrag ohne Beschreibung')

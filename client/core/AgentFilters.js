@@ -128,10 +128,10 @@ export class AgentFilters {
     this._ownerBySource = {}
     /** @type {Record<string, string[]>}  source → ausgewählte Layer-Keys */
     this._selection = this._loadSelection()
-    /** Scanner preset on top of the selection (scanModes.js); not stored. */
+    /** Scanner preset instead of the selection (scanModes.js); not stored. */
     this._mode = ALL
-    /** @type {Record<string, string[]>}  layers switched on beside the preset; gone with the next one */
-    this._extra = {}
+    /** @type {Record<string, string[]>}  switches changed by hand within the preset; gone with the next one */
+    this._presetLayers = {}
     this._listeners = new Set()
     /** Schon gemeldete Namens-Kollisionen — die Meldung wiederholt sich sonst
      *  bei jedem Abgleich (alle drei Minuten), obwohl sich nichts geändert hat. */
@@ -405,9 +405,10 @@ export class AgentFilters {
 
   setMode(key) {
     const next = isScanMode(key) ? key : ALL
-    if (next === this._mode) return
+    // The active preset again puts its switches back.
+    if (next === this._mode && !Object.keys(this._presetLayers).length) return
     this._mode = next
-    this._extra = {}
+    this._presetLayers = {}
     this._emit()
   }
 
@@ -418,30 +419,29 @@ export class AgentFilters {
     return this._mode === ALL || modeOfLayer(source, this._layers(source), layer) === this._mode
   }
 
-  /** Layers of a source that are really on screen: own selection and preset together. */
+  /**
+   * Layers of a source that are on screen. A preset shows everything of its
+   * theme, whatever the player's own selection says; that one rules in "all".
+   */
   shownLayers(source) {
-    const selected = this._selection[source], extra = this._extra[source] || []
-    return this._layers(source)
-      .filter(l => (selected === undefined || selected.includes(l.key)) && (this.inMode(source, l) || extra.includes(l.key)))
-      .map(l => l.key)
+    const layers = this._layers(source)
+    const chosen = this._mode === ALL ? this._selection[source] : this._presetLayers[source]
+    return layers.filter(l => chosen ? chosen.includes(l.key) : this.inMode(source, l)).map(l => l.key)
   }
 
-  /**
-   * Take over what the switches of a source show after a tap. A layer outside
-   * the preset is added to it for now; the stored selection only changes where
-   * the player really chose something else.
-   */
+  /** Sources with anything on screen: only these need to deliver. */
+  shownSources() {
+    return Object.keys(this._layersBySource).filter(s => this.shownLayers(s).length > 0)
+  }
+
+  /** Take over what the switches of a source show after a tap. */
   setShownLayers(source, keys) {
     if (this._mode === ALL) { this.setSelection(source, keys); return }
-    const layers = this._layers(source), all = layers.map(l => l.key)
-    const outside = layers.filter(l => !this.inMode(source, l)).map(l => l.key)
-    this._extra[source] = outside.filter(k => keys.includes(k))
-    const before = this._selection[source] ?? all
-    let next = all.filter(k => keys.includes(k) || (outside.includes(k) && before.includes(k)))
+    const layers = this._layers(source)
     // The "everything" layer stands for all of them, see nextSelection.
-    if (next.length < all.length) next = next.filter(k => layers.find(l => l.key === k).predicate)
-    if (next.length !== before.length || next.some(k => !before.includes(k))) this.setSelection(source, next)
-    else this._emit()
+    this._presetLayers[source] = layers
+      .filter(l => keys.includes(l.key) && (l.predicate || keys.length >= layers.length)).map(l => l.key)
+    this._emit()
   }
 
   /** Theme of an object (scanModes.js) or null. */
@@ -454,13 +454,10 @@ export class AgentFilters {
    * Returns true → Objekt rendern, false → ausblenden.
    */
   matches(record) {
-    if (this._mode !== ALL && this.modeOf(record) !== this._mode && !this._isExtra(record)) return false
-    return this._matchesSelection(record)
-  }
-
-  _isExtra(record) {
-    const source = record?.state?.source, extra = source && this._extra[source]
-    return !!extra?.length && this._layers(source).some(l => extra.includes(l.key) && matchesPredicate(record, l.predicate))
+    if (this._mode === ALL) return this._matchesSelection(record)
+    const source = record?.state?.source, chosen = source && this._presetLayers[source]
+    if (!chosen) return this.modeOf(record) === this._mode
+    return this._layers(source).some(l => chosen.includes(l.key) && matchesPredicate(record, l.predicate))
   }
 
   _matchesSelection(record) {

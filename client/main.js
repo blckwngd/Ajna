@@ -1255,10 +1255,7 @@ async function init() {
     ajna: ajnaManager,
     positionSource,   // Event-getriebenes Publishing (Erst-Fix / große Änderung / Dummy↔Live)
     getPosition: () => positionSource?.getWorldPosition?.() || null,
-    getSources: () => agentFilters.getSources().map(s => s.source).filter(src => {
-      const sel = agentFilters.getSelection(src)
-      return sel === undefined || (Array.isArray(sel) && sel.length > 0)
-    })
+    getSources: () => agentFilters.shownSources()
   })
   interestArea.start()
 
