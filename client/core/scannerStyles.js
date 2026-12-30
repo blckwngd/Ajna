@@ -41,6 +41,11 @@ export const SCANNER_CSS = `
 .sc-zoom button { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--ui-line);
   background: var(--ui-panel); color: var(--ui-ink); font-size: 22px; line-height: 1; cursor: pointer; }
 .sc-zoom button:disabled { opacity: .4; }
+.sc-pocket { position: absolute; left: 6px; top: 46px; display: flex; align-items: center; gap: 6px; height: 44px;
+  padding: 0 14px 0 11px; border-radius: 22px; border: 1px solid var(--ui-line); background: var(--ui-panel);
+  color: var(--ui-ink); font: 500 14px var(--ui-cond); cursor: pointer; }
+.sc-pocket[hidden] { display: none; }
+.sc-pocket[aria-pressed="true"] { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-on); }
 
 /* Read-out and list scroll together. */
 .sc-lower { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;

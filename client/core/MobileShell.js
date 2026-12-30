@@ -23,6 +23,8 @@ import { startCompass, currentHeading } from './Compass.js'
 import { klickDaneben } from './klickDaneben.js'
 import { infoHint } from './InfoHint.js'
 import { ScannerView } from './ScannerView.js'
+import { PocketMode } from './PocketMode.js'
+import { DEFAULT_RANGE_M } from './scanMap.js'
 import { ALL, scanMode } from './scanModes.js'
 import { ViewFrame, gpsText } from './ViewFrame.js'
 import { MapCard } from './MapCard.js'
@@ -85,6 +87,7 @@ const SECTION_LOOK = {
   privacy:  { icon: 'lock',     color: 'info' },
   display:  { icon: 'language', color: 'game' },
   range:    { icon: 'eye',      color: 'live' },
+  pocket:   { icon: 'pocket',   color: 'game' },
   ar:       { icon: 'ar',       color: 'game' },
   tracking: { icon: 'tracking', color: 'tech' },
   devices:  { icon: 'devices',  color: 'tech' },
@@ -323,14 +326,28 @@ export class MobileShell {
     // Von der Karte ins Auftragsfenster — dort steht das Melde-Formular.
     window.ajnaQuestOeffnen = (id) => { this._questPanel?.zeigeAuftrag?.(id) }
 
+    // Pocket mode: reports what comes near while the phone is put away. The
+    // scanner sets what counts — its mode and its range.
+    this._pocket = new PocketMode({
+      ajna: this.ajna,
+      positionSource: this.positionSource,
+      filters: window.agentFilters || null,
+      getRangeM: () => this._scanner?.rangeM || DEFAULT_RANGE_M,
+      vibrate: (event, type) => this._vibrate(event, type),
+      log: (text) => messageLog.push(text, 'interact'),
+      // Agents deliver only around people who are there; the page's own timer
+      // for that sleeps with the screen.
+      onTick: () => {
+        const area = this.interestArea
+        if (area && Date.now() - (area.getLast()?.at || 0) > 60_000) area.publishNow()
+      },
+    })
+    window.ajnaPocket = this._pocket   // debug access
+    this._unsubs.push(this._pocket.onChange(() => { this._pushBackgroundStatus(true); this._renderSettings() }))
+
     const _nbRoot = document.querySelector('.shell-view[data-view="nearby"] .nearby-root')
     if (_nbRoot) {
-      const vibrate = (event, type) => {
-        const pattern = hapticPattern(event, type)
-        const plugin = this._aim?.plugin?.()
-        if (plugin) plugin.vibrate({ pattern }).catch(() => {})
-        else try { navigator.vibrate?.(pattern) } catch {}
-      }
+      const vibrate = (event, type) => this._vibrate(event, type)
       this._scanner = new ScannerView({
         ajna: this.ajna,
         container: _nbRoot,
@@ -366,6 +383,8 @@ export class MobileShell {
         // „Bearbeiten": der Objekt-Editor lebt in der Karten-Ansicht → Tab
         // wechseln und dort den Editor mit dem Record öffnen.
         onEdit: (rec) => this._editOnMap(rec),
+        pocket: this._pocket,
+        onPocket: () => this._togglePocket(),
       })
     }
     this._wireFrames(_nbPos)
@@ -450,6 +469,22 @@ export class MobileShell {
     )
   }
 
+  _vibrate(event, type) {
+    const pattern = hapticPattern(event, type)
+    const plugin = this._aim?.plugin?.()
+    if (plugin) plugin.vibrate({ pattern }).catch(() => {})
+    else try { navigator.vibrate?.(pattern) } catch {}
+  }
+
+  async _togglePocket() {
+    try { await this._pocket.setActive(!this._pocket.active) }
+    catch (e) {
+      console.warn('[pocket]', e?.message || e)
+      this._flashNotice(t('Der Hosentaschen-Modus braucht die Standort-Freigabe des Telefons.'))
+      this._renderSettings()
+    }
+  }
+
   /** "Run in background" preference (persisted). */
   static _bgServiceOn() { try { return localStorage.getItem('ajna_bg_service') === '1' } catch { return false } }
 
@@ -481,7 +516,7 @@ export class MobileShell {
       return
     }
     this._bgStatusAt = now
-    if (!(MobileShell._bgServiceOn() || this.wandConnected || this.uwbConnected)) return
+    if (!(MobileShell._bgServiceOn() || this._pocket?.active || this.wandConnected || this.uwbConnected)) return
     let text = ''
     try {
       text = nearbyStatusText({
@@ -1312,6 +1347,7 @@ export class MobileShell {
       case 'privacy': return t(privacy.label(privacy.getDefault()))
       case 'display': return [t(THEME_LABELS[themeChoice()]), SPRACHEN.find(s => s.code === sprache())?.label].filter(Boolean).join(' · ')
       case 'range': return `${t('Objekte')} ${formatRange(readRange('objects'))}`
+      case 'pocket': return onOff(!!this._pocket?.active)
       case 'ar': return t('Blickfeld, Kompass, Objektkarte')
       case 'tracking': return [
         `SLAM ${onOff((get('ajna.track.slam') || 'off') !== 'off')}`,
@@ -1495,6 +1531,23 @@ export class MobileShell {
         <label class="meta" style="display:flex;align-items:center;gap:8px;margin-top:12px">
           <input type="checkbox" data-field="wand-audio" ${WandAudioFeedback.isEnabled() ? 'checked' : ''}>
           Audio-Hinweise (Name/Aktion vorlesen)
+        </label>
+      `)}
+
+      ${this._fold('pocket', t('Hosentaschen-Modus'), `
+        <label class="settings-row" style="cursor:pointer">
+          <div class="label">
+            <div>${t('Hosentaschen-Modus')}</div>
+            <div class="meta">${t('Meldet Neues in der Nähe, auch bei gesperrtem Bildschirm. Es zählen Modus und Reichweite des Scanners.')}</div>
+          </div>
+          <input type="checkbox" data-field="pocket-on" ${this._pocket?.active ? 'checked' : ''}>
+        </label>
+        <label class="settings-row" style="cursor:pointer">
+          <div class="label">
+            <div>${t('Ansagen sprechen')}</div>
+            <div class="meta">${t('Musik pausiert währenddessen. Aus: nur Vibration.')}</div>
+          </div>
+          <input type="checkbox" data-field="pocket-voice" ${PocketMode.voiceOn() ? 'checked' : ''}>
         </label>
       `)}
 
@@ -2376,6 +2429,9 @@ export class MobileShell {
       renderPrivacy()
     })
     renderPrivacy()
+
+    root.querySelector('[data-field="pocket-on"]')?.addEventListener('change', () => this._togglePocket())
+    root.querySelector('[data-field="pocket-voice"]')?.addEventListener('change', (ev) => PocketMode.setVoice(ev.target.checked))
 
     const bgToggle = root.querySelector('[data-field="bg-service"]')
     bgToggle?.addEventListener('change', () => {

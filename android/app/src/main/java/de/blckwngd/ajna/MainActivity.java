@@ -12,6 +12,7 @@ import de.blckwngd.ajna.aim.ExternalInput;
 import de.blckwngd.ajna.accessory.WandPlugin;
 import de.blckwngd.ajna.accessory.UwbPlugin;
 import de.blckwngd.ajna.localserver.LocalServerPlugin;
+import de.blckwngd.ajna.pocket.PocketPlugin;
 import de.blckwngd.ajna.voice.SttPlugin;
 import de.blckwngd.ajna.view.StereoPlugin;
 
@@ -31,6 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SttPlugin.class);   // offline speech-to-text (push-to-talk voice)
         registerPlugin(AimDevicesPlugin.class);   // pointing on the go: remote, watch, media keys
         registerPlugin(StereoPlugin.class);   // stereo (headset) view: landscape, bars away, screen on
+        registerPlugin(PocketPlugin.class);   // pocket mode: announcements with the screen off
         super.onCreate(savedInstanceState);
         instanceRef = new WeakReference<>(this);
         getOnBackPressedDispatcher().addCallback(this, backKey);

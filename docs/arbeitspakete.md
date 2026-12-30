@@ -57,8 +57,14 @@ und werden nicht gespeichert. Ein Agent sagt mit `mode` an einer Manifest-Ebene,
 Inhalte gehören (`live`, `game`, `info`, `tech`, `people`); ohne Angabe
 entscheiden Quelle und Typ.
 
-Offen: am Gerät prüfen (Kompass, Vibration, Akku); Hosentaschen-Modus und
-Logbuch; Verlauf von Messwerten (es gibt keine gespeicherten alten Werte);
+**Hosentaschen-Modus** (30.12.2026): `pocketWatch.js` entscheidet, was eine
+Ansage wert ist (reine Logik, `pocketWatch.test.mjs`), `PocketMode.js` speist sie
+und spricht. Nativ: `PocketVoice.java` (Sprache mit vorübergehendem Audiofokus,
+damit Musik pausiert) und der Diensttyp `location` in `AccessoryBleService`. Den
+Takt geben die GPS-Fixe, nicht Timer: Die drosselt eine verdeckte Seite.
+Offen: am Telefon mit gesperrtem Bildschirm und Musik prüfen, Akku messen.
+
+Offen: am Gerät prüfen (Kompass, Vibration, Akku); Logbuch; Verlauf von Messwerten (es gibt keine gespeicherten alten Werte);
 `Minimap.setDocked` benutzt seither niemand mehr.
 
 ### 0 · Jedes Konto kann jedes Gespräch mitlesen — **behoben am 20.10., Rest am 22.10.**

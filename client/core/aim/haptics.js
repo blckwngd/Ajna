@@ -9,7 +9,7 @@
 // Events say WHAT happened; the object type colours the target-change
 // pattern, so a player feels whether the arm crossed a figure or a thing.
 
-export const HAPTIC_EVENTS = ['target', 'target_lost', 'select', 'deselect', 'success', 'error', 'aim_on', 'aim_off', 'fallback', 'calibrated']
+export const HAPTIC_EVENTS = ['target', 'target_lost', 'select', 'deselect', 'success', 'error', 'aim_on', 'aim_off', 'fallback', 'calibrated', 'danger', 'nearby']
 
 // Per object type, felt when the aim moves onto it. Short and distinct:
 // one tick for things, two for figures, a long one for big creatures.
@@ -37,6 +37,9 @@ const BY_EVENT = {
   aim_off:     [0, 15],
   fallback:    [0, 200, 100, 200, 100, 200],
   calibrated:  [0, 30, 40, 30, 40, 30],
+  // Pocket mode: felt through cloth, so longer than the patterns for a hand.
+  danger:      [0, 300, 120, 300, 120, 300],
+  nearby:      [0, 120, 100, 120],
 }
 
 /**

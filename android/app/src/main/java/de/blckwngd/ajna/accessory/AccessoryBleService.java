@@ -56,6 +56,9 @@ public class AccessoryBleService extends Service {
     // user's "run in background" so neither switches the other off.
     public static final String ACTION_AIM_KEEPALIVE = "de.blckwngd.ajna.accessory.AIM_KEEPALIVE";
 
+    /** Pocket mode: location and CPU stay alive with the screen off. */
+    public static final String ACTION_POCKET_START = "de.blckwngd.ajna.accessory.POCKET_START";
+
     public static final String EXTRA_ADDRESS = "address";
     public static final String EXTRA_NAME    = "name";
     public static final String EXTRA_JSON    = "json";
@@ -83,6 +86,20 @@ public class AccessoryBleService extends Service {
     // matters when something is NOT connected.
     private static volatile AccessoryBleService instance;
     private String appStatus = "";
+
+    private volatile boolean pocket = false;
+
+    /** Switches the pocket mode off; without a running service there is nothing to do. */
+    public static void setPocketIfRunning(boolean on) {
+        AccessoryBleService s = instance;
+        if (s == null || s.pocket == on) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            s.pocket = on;
+            if (!s.isAnyActive()) { s.stopEverything(); return; }
+            s.ensureForeground();   // drops the location type
+            s.refreshNotification();
+        });
+    }
 
     public static void setAppStatus(String text) {
         AccessoryBleService s = instance;
@@ -141,6 +158,10 @@ public class AccessoryBleService extends Service {
                 aimKeepAlive = intent.getBooleanExtra(EXTRA_ENABLED, false);
                 if (aimKeepAlive) ensureForeground();
                 break;
+            case ACTION_POCKET_START:
+                pocket = true;
+                ensureForeground();
+                break;
             case ACTION_NUS_START:
                 ensureForeground();
                 connectNus(intent);
@@ -165,7 +186,7 @@ public class AccessoryBleService extends Service {
         return START_STICKY;
     }
 
-    private boolean isAnyActive() { return wandActive || !uwbNodes.isEmpty() || keepAlive || aimKeepAlive || !nusDevices.isEmpty(); }
+    private boolean isAnyActive() { return wandActive || !uwbNodes.isEmpty() || keepAlive || aimKeepAlive || pocket || !nusDevices.isEmpty(); }
 
     // The CPU stays awake only while a device is CONNECTED and streams, or
     // the player aims. Searching and reconnecting need no awake CPU — the
@@ -175,7 +196,7 @@ public class AccessoryBleService extends Service {
     // lock was held from the first UWB search at app start, with no device in
     // reach, and the phone never suspended (measured 30.10.).
     private boolean needsCpu() {
-        if (wandConnected || aimKeepAlive) return true;
+        if (wandConnected || aimKeepAlive || pocket) return true;
         for (String role : uwbNodes.keySet()) if (UwbBridge.isConnected(role)) return true;
         for (Boolean c : nusConnected.values()) if (Boolean.TRUE.equals(c)) return true;
         return false;
@@ -273,7 +294,7 @@ public class AccessoryBleService extends Service {
      * hängendem Main-Thread greift und die Aufräumarbeiten noch propagieren.
      */
     private void quitApp() {
-        wandActive = false; wandConnected = false; keepAlive = false; aimKeepAlive = false;
+        wandActive = false; wandConnected = false; keepAlive = false; aimKeepAlive = false; pocket = false;
         if (wand != null) wand.close();
         for (UwbGatt n : uwbNodes.values()) n.close();
         uwbNodes.clear();
@@ -345,6 +366,7 @@ public class AccessoryBleService extends Service {
     private String deviceText() {
         String d = deviceSummary();
         if (d != null) return d;
+        if (pocket) return "Hosentaschen-Modus aktiv";
         if (aimKeepAlive) return "Zeigen unterwegs aktiv";
         return keepAlive ? "Bereit – kein Gerät verbunden" : "aktiv";
     }
@@ -416,10 +438,19 @@ public class AccessoryBleService extends Service {
     private void startForegroundCompat(String text) {
         Notification n = buildNotification(text);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+            startForeground(NOTIFICATION_ID, n, foregroundType());
         } else {
             startForeground(NOTIFICATION_ID, n);
         }
+    }
+
+    /** Android refuses a type whose permission is missing, so ask for what is used. */
+    private int foregroundType() {
+        if (!pocket) return ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
+        boolean bluetooth = checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        return ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                | (bluetooth ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE : 0);
     }
 
     // Called on every connect / disconnect, so the wake lock follows the links.

@@ -4551,7 +4551,7 @@ console.log('\n── Bedienung unterwegs')
     && /public static void setAppStatus\(String text\)/.test(svc)
     && /public void setStatus\(PluginCall call\)/.test(plugin) && /Wand\.setStatus\(\{ text: String\(text \|\| ''\) \}\)/.test(wand))
   check('der Text geht nur an einen laufenden Dienst und nur bei Änderung',
-    /if \(!\(MobileShell\._bgServiceOn\(\) \|\| this\.wandConnected \|\| this\.uwbConnected\)\) return/.test(shell)
+    /if \(!\(MobileShell\._bgServiceOn\(\) \|\| this\._pocket\?\.active \|\| this\.wandConnected \|\| this\.uwbConnected\)\) return/.test(shell)
     && /if \(!force && text === this\._bgStatusText\) return/.test(shell))
 }
 

@@ -40,7 +40,7 @@
              connection alive with the screen off; the WebView alone cannot. -->
         <service
             android:name=".accessory.AccessoryBleService"
-            android:foregroundServiceType="connectedDevice"
+            android:foregroundServiceType="connectedDevice|location"
             android:exported="false" />
     </application>
 
@@ -49,6 +49,9 @@
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
@@ -84,6 +87,9 @@
     <!-- Foreground service so the wand stays connected with the screen off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- Pocket mode: location while the screen is off. The service is started
+         from the open app, so no background location permission is needed. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android 13+ hides the foreground-service notification without this. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

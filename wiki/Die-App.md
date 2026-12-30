@@ -63,6 +63,11 @@ Zeigt, was um dich herum ist: oben eine Sichtscheibe, die sich mit dir dreht, da
 - **Zielen**: Sichtscheibe gedrückt halten und das Telefon schwenken. Was im Lichtkegel liegt, wird angezeigt; Loslassen erfasst es. Das braucht einen Kompass.
 - **Antippen** eines Punkts oder einer Zeile erfasst direkt. ✕ oder ein Tipp ins Leere löst wieder.
 - **Reichweite**: mit zwei Fingern oder über + und −, von 10 m bis 30 km. Sie bleibt beim Moduswechsel gleich, und Karte und Scanner teilen sich den Maßstab: Zoomst du in der einen Ansicht, ist die andere genauso nah. Gezielt wird nur auf Objekte innerhalb der Reichweite.
+- **Hosentasche** (Knopf in der Sichtscheibe): Du steckst das Telefon ein, und es meldet per Vibration und kurzer Ansage, wenn etwas Neues in deine Nähe kommt oder ein Gegner in Angriffsreichweite ist.
+  - Es zählt, was der gewählte Modus zeigt, und nur innerhalb der eingestellten Reichweite. Was stillsteht, wird erst ab 200 m gemeldet, damit es nicht ständig spricht. Fahrendes und Fliegendes gilt bis zur vollen Reichweite.
+  - Was beim Einschalten schon da ist, wird nicht angesagt. Zwischen zwei Meldungen liegen mindestens 30 Sekunden, mehrere Funde kommen zusammen. Warnungen vor Gegnern kommen sofort.
+  - Laufende Musik pausiert für die Ansage und läuft danach weiter (Android-App). Während eines Telefonats vibriert es nur.
+  - Unter *Einstellungen → Hosentaschen-Modus* schaltest du die Sprache ab. Der Modus hält Standort und Verbindung auch bei gesperrtem Bildschirm aktiv und braucht mehr Akku. Nach einem Neustart der App ist er aus.
 - **Hell und dunkel** (☀ oben rechts): hell für draußen bei Sonne. Gilt für die ganze App.
 
 ## Woher ein Objekt stammt

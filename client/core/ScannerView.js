@@ -58,8 +58,10 @@ export class ScannerView {
    * @param {(rec:object) => void} o.onEdit
    * @param {(rec:object|null) => void} [o.onAim]     what the beam touches right now
    * @param {(rec:object|null) => void} [o.onSelect]  what was locked or released
+   * @param {{active:boolean, onChange:Function}} [o.pocket]  PocketMode
+   * @param {() => void} [o.onPocket]                 switch the pocket mode
    */
-  constructor({ ajna, container, getPosition, getHeading, actions, filters = null, onShowOnMap, onEdit, onAim, onSelect }) {
+  constructor({ ajna, container, getPosition, getHeading, actions, filters = null, onShowOnMap, onEdit, onAim, onSelect, pocket = null, onPocket = null }) {
     Object.assign(this, { ajna, getPosition, getHeading, filters })
     this._range = read(KEY_RANGE, null)      // { rangeM, zoom }: zoom = shared scale it was stored under
     this._signals = []
@@ -84,6 +86,11 @@ export class ScannerView {
     })
     this._offFilters = filters?.onChange?.(() => this._modeChanged()) || null
     this._offTheme = onThemeChange(() => this._applyColors())
+    this._el.pocket.hidden = !pocket
+    this._el.pocket.addEventListener('click', () => onPocket?.())
+    const showPocket = () => this._el.pocket.setAttribute('aria-pressed', String(!!pocket?.active))
+    this._offPocket = pocket?.onChange?.(showPocket) || null
+    showPocket()
     this._modeChanged()
   }
 
@@ -126,6 +133,7 @@ export class ScannerView {
     this.setActive(false)
     this._offFilters?.()
     this._offTheme?.()
+    this._offPocket?.()
     this._resize?.disconnect()
     this.list.destroy()
     this._el.root.remove()
@@ -153,6 +161,7 @@ export class ScannerView {
           <div class="sc-rail" role="group"><div class="sc-bend"></div></div>
           <div class="sc-scope">
             <canvas role="img"></canvas>
+            <button type="button" class="sc-pocket"></button>
             <div class="sc-zoom"><button type="button" data-step="-1">+</button><button type="button" data-step="1">−</button></div>
           </div>
         </div>
@@ -161,7 +170,10 @@ export class ScannerView {
     container.replaceChildren(root)
     const q = (s) => root.querySelector(s)
     this._el = { root, title: q('.sc-title'), gps: q('.sc-gps'), theme: q('.sc-theme'), rail: q('.sc-rail'),
-      canvas: q('canvas'), target: q('.sc-target'), list: q('.sc-list'), zoom: [...root.querySelectorAll('.sc-zoom button')] }
+      canvas: q('canvas'), target: q('.sc-target'), list: q('.sc-list'), zoom: [...root.querySelectorAll('.sc-zoom button')], pocket: q('.sc-pocket') }
+    this._el.pocket.innerHTML = `${icon('pocket', 18)}<span></span>`
+    this._el.pocket.querySelector('span').textContent = t('Hosentasche')
+    this._el.pocket.title = t('Meldet Neues in der Nähe, auch bei gesperrtem Bildschirm')
     this._ctx = this._el.canvas.getContext('2d')
     this._el.rail.setAttribute('aria-label', t('Modus'))
 
