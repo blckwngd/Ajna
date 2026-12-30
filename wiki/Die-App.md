@@ -25,7 +25,7 @@ Zweidimensionale Übersicht auf Basis von OpenStreetMap. Objekte erscheinen als 
 
 - **Kartenebenen** (Knopf oben rechts): die Ajna-Karte in den Farben der App, eine helle, eine dunkle und Satellit; dazu die Interessensbereiche. Die Wahl wird gemerkt.
 - **Objekt antippen** zeigt unten seine Karte mit Entfernung, Richtung und den wichtigsten Aktionen. *Im Scanner* erfasst es dort, *Mehr …* öffnet alle Aktionen — welche erscheinen, hängt von deinen Rechten am Objekt ab. Ein Tipp ins Leere schließt die Karte.
-- **Untersuchen** öffnet das Objekt als Karte im Stil einer Spielkarte: Foto, Bild des 3D-Modells oder Symbol, Werte, Beschreibung, Herkunft und die wichtigsten Aktionen. Das gilt in jeder Ansicht und auch im Inventar. ✕, Escape oder ein Tipp daneben schließt sie.
+- **Untersuchen** öffnet das Objekt als Karte im Stil einer Spielkarte: Foto, Bild des 3D-Modells oder Symbol, Werte, Beschreibung, Herkunft und die wichtigsten Aktionen, dazu *Einsammeln* und *Bearbeiten*, wenn du darfst. Das gilt in jeder Ansicht und auch im Inventar. ✕, Escape oder ein Tipp daneben schließt sie.
 - **Modus** (Leiste links): zeigt nur eine Art von Inhalten, siehe [Scanner](#-scanner).
 - **Zoomen**: mit zwei Fingern, Doppeltipp oder den Knöpfen. Der Maßstab bleibt beim Wechsel der Ansicht, des Modus und nach einem Neustart erhalten.
 - **Knöpfe rechts**: vergrößern, verkleinern, zur eigenen Position.

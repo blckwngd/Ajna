@@ -15,6 +15,7 @@ import { renderServerBadgeText } from './ServerBadge.js'
 import { provenanceText } from './Provenance.js'
 import { applyInteractionSideEffect } from './InteractionReply.js'
 import { openObjectCard } from './ObjectCard.js'
+import { PRESENCE_TYPE } from './PresenceService.js'
 import { privacy } from './PrivacyPolicy.js'
 import { aktionErlaubt, reichweiteVon, abstandM } from './aktionsReichweite.js'
 import { wikiLinkOf } from './wikiLinks.js'
@@ -51,8 +52,9 @@ const EXAMINE_ACTIONS = new Set(['examine', 'untersuchen', 'read', 'lesen'])
 const labelFor = (a) => a?.label || ACTION_LABELS[String(a?.key || '').toLowerCase()] || a?.key || '?'
 
 export class ObjectActions {
-  constructor({ ajna, editorUI, contextMenu, permissionDialog, onInteract, onInteractError, getPosition, onGizmo, onTalk, onQuestAccepted, notify, canShowCard = () => true }) {
+  constructor({ ajna, editorUI, contextMenu, permissionDialog, onInteract, onInteractError, getPosition, onGizmo, onTalk, onQuestAccepted, notify, onEdit = null, canShowCard = () => true }) {
     this.ajna = ajna
+    this.onEdit = onEdit             // views without an editor of their own pass the way there
     this.canShowCard = canShowCard   // false while no DOM is in sight (stereo view)
     this.editorUI = editorUI
     this.contextMenu = contextMenu
@@ -114,6 +116,29 @@ export class ObjectActions {
     return list.map(a => ({ key: a.key, label: labelFor(a) }))
   }
 
+  /** What the player may do with it; asks the server unless they own it. */
+  async rightsOn(record) {
+    const me = this._meFor(record)
+    const isOwner = !!me && !!record.owner && me.id === record.owner
+    const rights = isOwner || !me ? [] : (await this.ajna.myRights?.(record.id)?.catch?.(() => null))?.rights || []
+    const ownerRight = isOwner || rights.includes('owner')
+    return { isOwner, ownerRight, canEdit: ownerRight || rights.includes('edit') }
+  }
+
+  /** May "Einsammeln" be offered? The server has the last word. */
+  canCollect(record) {
+    const me = this._meFor(record)
+    return !!me && !record.carried_by && record.type !== PRESENCE_TYPE && (me.id === record.owner || !!record.state?.portable)
+  }
+
+  collect(record) { return this._pickup(record) }
+
+  /** Opens the editor, or null where this view has none. */
+  get edit() {
+    if (this.onEdit) return this.onEdit
+    return this.editorUI?.fillEditor ? (record) => this.editorUI.fillEditor(record) : null
+  }
+
   /** Object as a card, see ObjectCard.js. */
   showCard(record) {
     openObjectCard(record, { ajna: this.ajna, filters: window.agentFilters || null, actions: this, position: this.getPosition?.() || null })
@@ -130,15 +155,7 @@ export class ObjectActions {
     // verwalten und löschen (Server-Regeln seit Migration owner_right_in_rules).
     // myRights liest den effective_permissions-Cache — schnell und best effort:
     // schlägt die Abfrage fehl, bleibt es beim Besitzer-Check.
-    const me = this._meFor(record)
-    const isOwner = !!me && !!record.owner && me.id === record.owner
-    let rights = isOwner ? ['view', 'edit', 'move', 'owner'] : []
-    if (!isOwner && me) {
-      const r = await this.ajna.myRights?.(record.id)?.catch?.(() => null)
-      rights = r?.rights || []
-    }
-    const ownerRight = isOwner || rights.includes('owner')
-    const canEdit = ownerRight || rights.includes('edit')
+    const { isOwner, ownerRight, canEdit } = await this.rightsOn(record)
 
     // Sammelobjekte (containers.js): auf-/zuklappen, vormerken, hineinlegen,
     // herausnehmen. Der Kandidat fürs Hineinlegen ist das vorgemerkte Objekt.
@@ -149,7 +166,7 @@ export class ObjectActions {
 
     // Einsammeln: eigene Objekte immer, fremde nur wenn `portable`. Nicht,
     // wenn das Objekt schon getragen wird. Server prüft die Rechte final.
-    const collectible = !record.carried_by && (isOwner || !!record.state?.portable)
+    const collectible = this.canCollect(record)
 
     const shownActions = this.actionsFor(record)
 

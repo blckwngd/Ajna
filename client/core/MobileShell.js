@@ -224,6 +224,14 @@ export class MobileShell {
     this._debugTimer = setInterval(() => this._updateDebugInfo(), 2000)
   }
 
+  /** The object editor lives in the map view. */
+  _editOnMap(rec) {
+    const ui = this.getUI?.()
+    if (!ui?.editorUI?.fillEditor) { this._flashNotice(t('Editor nicht verfügbar.')); return }
+    this.switchTo('map')
+    try { ui.editorUI.fillEditor(rec) } catch (e) { this._flashNotice('Editor: ' + (e?.message || e)) }
+  }
+
   // Shared wand/UWB/audio live in the AccessoryHub (one instance per page, even
   // across bundles). We grab the refs once and attach our UI listeners here.
   _wireAccessories() {
@@ -263,6 +271,7 @@ export class MobileShell {
       getPosition: _nbPos,
       // „Sprechen“ öffnet den Privatchat mit dem Konto, dem die Figur gehört.
       onTalk: (rec) => this._talkTo(rec),
+      onEdit: (rec) => this._editOnMap(rec),
       onInteract: (rec, key, { carded } = {}) => {
         const name = rec?.name || rec?.id || 'Objekt'
         const antwort = interactionReply(rec, key, name)
@@ -362,12 +371,7 @@ export class MobileShell {
         },
         // „Bearbeiten": der Objekt-Editor lebt in der Karten-Ansicht → Tab
         // wechseln und dort den Editor mit dem Record öffnen.
-        onEdit: (rec) => {
-          const ui = this.getUI?.()
-          if (!ui?.editorUI?.fillEditor) { this._flashNotice(t('Editor nicht verfügbar.')); return }
-          this.switchTo('map')
-          try { ui.editorUI.fillEditor(rec) } catch (e) { this._flashNotice('Editor: ' + (e?.message || e)) }
-        },
+        onEdit: (rec) => this._editOnMap(rec),
       })
     }
     this._wireFrames(_nbPos)

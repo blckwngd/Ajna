@@ -15,6 +15,7 @@ import { renderServerBadge } from './ServerBadge.js'
 import { wikiLinkOf } from './wikiLinks.js'
 import { ageText, bearingDeg } from './scanReadings.js'
 import { factsOf, imageOf, lifeOf, storyOf } from './objectFacts.js'
+import { isCollectAction } from './InteractionReply.js'
 import { abstandM } from './aktionsReichweite.js'
 import { UI_CSS } from './uiStyles.js'
 
@@ -118,10 +119,16 @@ export function openObjectCard(record, { ajna, filters = null, actions = null, p
     q('.oc-actions').append(b)
   }
   if (actions && !record.carried_by) {
-    for (const a of actions.actionsFor(record).filter(a => !isExamine(a.key)).slice(0, MAX_ACTIONS)) button(a.label, () => actions.trigger(record, a.key))
+    const collectible = actions.canCollect(record)
+    const own = actions.actionsFor(record).filter(a => !isExamine(a.key) && !(collectible && isCollectAction(a.key)))
+    for (const a of own.slice(0, MAX_ACTIONS)) button(a.label, () => actions.trigger(record, a.key))
+    if (collectible) button(t('Einsammeln'), () => actions.collect(record))
   }
   const wiki = wikiLinkOf(record)
   if (wiki) button(t('Artikel'), () => window.open(wiki, '_blank', 'noopener'))
+
+  // The right to edit may have to come from the server first.
+  if (actions?.edit && !person) actions.rightsOn(record).then(r => { if (r.canEdit) button(t('Bearbeiten'), () => actions.edit(record)) }).catch(() => {})
 
   // Only a press that starts beside the card closes it, not a drag out of it.
   let outside = false
@@ -141,7 +148,7 @@ function injectStyles() {
 .oc-wrap { position: fixed; inset: 0; z-index: 5900; display: grid; place-items: center; background: var(--ui-scrim); font: 15px/1.45 var(--ui-font);
   padding: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 12px) 12px calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px); }
 .oc-card { box-sizing: border-box; width: min(350px, 100%); max-height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--ui-ink);
-  background: var(--ui-panel); border: 7px solid var(--ui-accent); border-radius: 26px; box-shadow: 0 18px 60px var(--ui-shadow); animation: oc-in 180ms ease-out; }
+  background: linear-gradient(var(--ui-accent) 0 0) top / 100% 36px no-repeat var(--ui-panel); border: 7px solid var(--ui-accent); border-radius: 26px; box-shadow: 0 18px 60px var(--ui-shadow); animation: oc-in 180ms ease-out; }
 @keyframes oc-in { from { opacity: 0; transform: translateY(18px) rotate(-1.5deg) scale(.96); } }
 .oc-head { display: flex; align-items: center; gap: 6px; padding: 2px 2px 7px 12px; background: var(--ui-accent); color: var(--ui-on); }
 .oc-head h2 { flex: 1; min-width: 0; margin: 0; font: 600 23px/1.12 var(--ui-cond); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
