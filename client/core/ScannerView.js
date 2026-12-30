@@ -16,7 +16,8 @@ import { NearbyList } from './NearbyList.js'
 import { TargetPanel } from './TargetPanel.js'
 import { SCANNER_CSS } from './scannerStyles.js'
 import { SCAN_MODES, ALL, scanMode } from './scanModes.js'
-import { loadScanMap, nextRange, RANGES_M } from './scanMap.js'
+import { loadScanMap, nextRange, clampRange, DEFAULT_RANGE_M } from './scanMap.js'
+import { savedZoom, saveZoom, metresFor, zoomForMetres } from './viewScale.js'
 import { bearingDeg, courseOf, rangeText } from './scanReadings.js'
 import { TAPE_H, drawTape, outlinedText } from './compassTape.js'
 import { gpsText } from './ViewFrame.js'
@@ -24,7 +25,7 @@ import { wgs84ToEnu } from './geoMath.js'
 import { THEMES, currentTheme, mapColors, modeColor, onThemeChange, setThemeChoice, themeBase } from './theme.js'
 import { icon } from './icons.js'
 
-const KEY_RANGES = 'ajna.scanner.ranges'
+const KEY_RANGE = 'ajna.scanner.range'
 
 const FRAME_MS = 80            // 12 pictures a second follow a turning hand
 const AIM_MS = 125             // the list follows the beam 8× a second
@@ -60,7 +61,7 @@ export class ScannerView {
    */
   constructor({ ajna, container, getPosition, getHeading, actions, filters = null, onShowOnMap, onEdit, onAim, onSelect }) {
     Object.assign(this, { ajna, getPosition, getHeading, filters })
-    this._ranges = read(KEY_RANGES, {})
+    this._range = read(KEY_RANGE, null)      // { rangeM, zoom }: zoom = shared scale it was stored under
     this._signals = []
     this._pos = null
     this._map = null
@@ -87,13 +88,27 @@ export class ScannerView {
   }
 
   get mode() { return this.filters?.getMode?.() || ALL }
-  get rangeM() { return this._ranges[this.mode] || scanMode(this.mode).rangeM }
+  get rangeM() { return this._range?.rangeM || DEFAULT_RANGE_M }
+
+  /** Radius of the outer ring in pixels, 0 while the scope is hidden. */
+  get _radius() {
+    const { clientWidth: W, clientHeight: H } = this._el.canvas
+    return W && H ? Math.max(40, Math.min(W / 2, (H - TAPE_H) / 2) - 10) : 0
+  }
+
+  /** Take over the scale if another view changed it since. */
+  _adoptScale() {
+    const zoom = savedZoom(), radius = this._radius
+    if (zoom === null || !radius || !this._pos || zoom === this._range?.zoom) return
+    this._range = { rangeM: clampRange(metresFor(zoom, this._pos.lat, radius)), zoom }
+    this._rangeChanged()
+  }
 
   setActive(on) {
     if (on === this._active) return
     this._active = on
     this.list.setActive(on)
-    if (on) { this._dirty = true; this._tick() }
+    if (on) { this._adopt = true; this._dirty = true; this._tick() }
     else { this._endAim(false); clearTimeout(this._timer); this._timer = null }
   }
 
@@ -196,11 +211,19 @@ export class ScannerView {
     this._dirty = true
   }
 
-  _setRange(rangeM) {
-    if (rangeM === this.rangeM) return
-    this._ranges = { ...this._ranges, [this.mode]: rangeM }
-    write(KEY_RANGES, this._ranges)
-    this._rangeChanged()
+  _setRange(rangeM, keep = true) {
+    rangeM = clampRange(rangeM)
+    if (rangeM !== this.rangeM) {
+      this._range = { ...this._range, rangeM }
+      this._rangeChanged()
+    }
+    if (!keep) return
+    const radius = this._radius
+    if (radius && this._pos) {
+      saveZoom(zoomForMetres(rangeM, this._pos.lat, radius))
+      this._range = { rangeM, zoom: savedZoom() }
+    }
+    write(KEY_RANGE, this._range)
   }
 
   _rangeChanged() {
@@ -238,8 +261,7 @@ export class ScannerView {
       const p = local(ev)
       this._pointers.set(ev.pointerId, p)
       if (this._pinch && this._pointers.size === 2) {
-        const wanted = this._pinch.rangeM * this._pinch.spread / Math.max(20, spread())
-        this._setRange(RANGES_M.reduce((a, b) => Math.abs(Math.log(b / wanted)) < Math.abs(Math.log(a / wanted)) ? b : a))
+        this._setRange(this._pinch.rangeM * this._pinch.spread / Math.max(20, spread()), false)
       } else if (this._press && !this._aiming && Math.hypot(p.x - this._press.x, p.y - this._press.y) > MOVE_TOLERANCE_PX) {
         this._press = null
         clearTimeout(this._holdTimer)
@@ -248,7 +270,7 @@ export class ScannerView {
     const up = (ev) => {
       if (!this._pointers.delete(ev.pointerId)) return
       clearTimeout(this._holdTimer)
-      if (this._pointers.size < 2) this._pinch = null
+      if (this._pinch && this._pointers.size < 2) { this._pinch = null; this._setRange(this.rangeM) }
       if (this._aiming) this._endAim(true)
       else if (this._press && ev.type === 'pointerup') this._tap(this._press)
       this._press = null
@@ -301,6 +323,7 @@ export class ScannerView {
     if (document.hidden) return
     const pos = this.getPosition()
     if (pos && Number.isFinite(pos.lat)) this._pos = pos
+    if (this._adopt && this._pos && this._radius) { this._adopt = false; this._adoptScale() }
     const heading = this.getHeading()
     const d = this._drawn
     const turned = (heading === null) !== (d.heading === null) || (heading !== null && angleDiff(heading, d.heading ?? 0) > HEADING_EPS_DEG)
@@ -319,7 +342,8 @@ export class ScannerView {
 
   /** Fetch the map again when the range changed or the player walked on. */
   _updateMap(now) {
-    const pos = this._pos, rangeM = this.rangeM
+    // Loaded per step, not per pinched value: one map serves all in between.
+    const pos = this._pos, rangeM = nextRange(this.rangeM, 0)
     if (!pos || this._loading || now < (this._retryAt || 0)) return
     const m = this._map
     if (m && m.rangeM === rangeM && distance(m.anchor, pos) < rangeM * RELOAD_SHARE) return
@@ -363,7 +387,7 @@ export class ScannerView {
     const c = this._colors, accent = modeColor(scanMode(this.mode))
     const heading = headingOrNull ?? 0
     const cx = W / 2, cy = TAPE_H + (H - TAPE_H) / 2
-    const radius = Math.max(40, Math.min(W / 2, (H - TAPE_H) / 2) - 10)
+    const radius = this._radius
     const k = radius / this.rangeM
     const v = { ctx, W, H, cx, cy, radius, k, c, accent, heading, rot: -heading * RAD }
 

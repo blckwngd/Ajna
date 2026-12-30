@@ -631,7 +631,10 @@ export class MobileShell {
     // initialisiert wurde oder die Groesse sich geaendert hat. invalidateSize
     // ist der dokumentierte Fix.
     if (tabId === 'map' && window.map?.invalidateSize) {
-      requestAnimationFrame(() => window.map.invalidateSize())
+      requestAnimationFrame(() => {
+        window.map.invalidateSize()
+        window.dispatchEvent(new Event('ajna:map-shown'))
+      })
     }
 
     this._minimap?.setVisible(MINIMAP_TABS.has(tabId))

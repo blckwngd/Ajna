@@ -17,17 +17,17 @@ export const ALL = 'all'
 
 /** `dark`/`light` = accent colour per scanner theme, `icon` = path on a 24×24 grid. */
 export const SCAN_MODES = [
-  { key: ALL,      label: 'Alles',    dark: '#9fb0c3', light: '#52606d', rangeM: 500,
+  { key: ALL,      label: 'Alles',    dark: '#9fb0c3', light: '#52606d',
     icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
-  { key: 'live',   label: 'Live',     dark: '#e9a94b', light: '#8f5800', rangeM: 5000,
+  { key: 'live',   label: 'Live',     dark: '#e9a94b', light: '#8f5800',
     icon: 'M3 12h4l3-8 4 16 3-8h4' },
-  { key: 'game',   label: 'Spiel',    dark: '#b79be8', light: '#6a48b0', rangeM: 200,
+  { key: 'game',   label: 'Spiel',    dark: '#b79be8', light: '#6a48b0',
     icon: 'M12 3l9 9-9 9-9-9z' },
-  { key: 'info',   label: 'Info',     dark: '#6db7d8', light: '#17698f', rangeM: 500,
+  { key: 'info',   label: 'Info',     dark: '#6db7d8', light: '#17698f',
     icon: 'M12 11v6M12 7.2v.3M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z' },
-  { key: 'tech',   label: 'Technik',  dark: '#7cc4a0', light: '#1f7a55', rangeM: 200,
+  { key: 'tech',   label: 'Technik',  dark: '#7cc4a0', light: '#1f7a55',
     icon: 'M5 9a10 10 0 0 1 14 0M8 13a6 6 0 0 1 8 0M12 18v.5' },
-  { key: 'people', label: 'Menschen', dark: '#e08c7d', light: '#a8412f', rangeM: 1000,
+  { key: 'people', label: 'Menschen', dark: '#e08c7d', light: '#a8412f',
     icon: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' },
 ]
 

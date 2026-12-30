@@ -7,7 +7,7 @@ globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) 
 
 const { modeOf, SCAN_MODES } = await import('./scanModes.js')
 const { readingsFor, bearingDeg, ageText, courseOf, distanceText, windName } = await import('./scanReadings.js')
-const { nextRange, zoomFor, roadStyle, RANGES_M } = await import('./scanMap.js')
+const { nextRange, zoomFor, roadStyle, RANGES_M, DEFAULT_RANGE_M } = await import('./scanMap.js')
 const { AgentFilters } = await import('./AgentFilters.js')
 
 const HERE = { lat: 50.36, lon: 7.6 }
@@ -93,7 +93,19 @@ test('range steps stop at both ends', () => {
   assert.equal(nextRange(RANGES_M[0], -1), RANGES_M[0])
   assert.equal(nextRange(RANGES_M.at(-1), 1), RANGES_M.at(-1))
   assert.equal(nextRange(500, 1), 1000)
-  for (const m of SCAN_MODES) assert.ok(RANGES_M.includes(m.rangeM), m.key)
+  assert.ok(RANGES_M.includes(DEFAULT_RANGE_M))
+  // pinched values in between
+  assert.equal(nextRange(620, 1), 1000)
+  assert.equal(nextRange(620, -1), 500)
+  assert.equal(nextRange(620, 0), 1000)
+  assert.equal(nextRange(500.0001, 1), 1000)
+  assert.equal(nextRange(500.0001, 0), 500)
+})
+
+test('map zoom and scanner range describe the same scale', async () => {
+  const { metresFor, zoomForMetres } = await import('./viewScale.js')
+  assert.ok(Math.abs(metresFor(zoomForMetres(500, 50, 170), 50, 170) - 500) < 1e-6)
+  assert.ok(Math.abs(metresFor(0, 0, 256) - 40075016.686) < 1)
 })
 
 test('the map needs few tiles at any range', () => {

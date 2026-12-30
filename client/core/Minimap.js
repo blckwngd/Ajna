@@ -56,7 +56,7 @@ const KEY_THEME  = 'ajna_map_theme'
 const MOVE_EPS_M  = 0.05   // darunter kein setView (Karte steht ohnehin still)
 const HEADING_EPS = 0.25   // Grad, darunter kein Neu-Rotieren des Pfeils
 const ZOOM_MIN    = 12
-const ZOOM_MAX    = 21
+const ZOOM_MAX    = 23
 
 // Objekt-Marker: Abgleich mit 5 Hz statt im Bildtakt. Die Karte ist wenige
 // Zentimeter groß — schneller wäre nicht sichtbar, aber bei einigen tausend
@@ -436,6 +436,7 @@ export class Minimap {
     // Angedockt sitzt das Fenster fest: Dann darf weder gezogen noch die
     // gemerkte Freiposition angewandt werden — sonst schöbe der nächste
     // Fenstergrößenwechsel die oben angedockte Karte wieder zur Seite.
+    this._wirePinch(this._discEl)
     this._dragCleanup = makeDraggable(panel, { key: KEY_POS, aktiv: () => !this._docked })
 
     // Leaflet muss von jeder Größenänderung erfahren — auch von der, die beim
@@ -449,6 +450,27 @@ export class Minimap {
       })
       this._resizeObserver.observe(panel)
     }
+  }
+
+  /** Two fingers on the disc zoom around the camera; one finger moves the panel. */
+  _wirePinch(disc) {
+    const fingers = new Map()
+    let start = null
+    const spread = () => { const [a, b] = [...fingers.values()]; return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }
+    disc.addEventListener('pointerdown', (ev) => {
+      fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+      try { disc.setPointerCapture(ev.pointerId) } catch {}
+      start = fingers.size === 2 && this._map ? { spread: spread(), zoom: this._map.getZoom() } : null
+    })
+    disc.addEventListener('pointermove', (ev) => {
+      if (!fingers.has(ev.pointerId)) return
+      fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+      if (!start || fingers.size !== 2) return
+      const zoom = clamp(Math.round((start.zoom + Math.log2(spread() / start.spread)) * 4) / 4, ZOOM_MIN, ZOOM_MAX)
+      if (zoom !== this._map.getZoom()) this._map.setZoom(zoom, { animate: false })
+    })
+    const up = (ev) => { fingers.delete(ev.pointerId); start = null }
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) disc.addEventListener(type, up)
   }
 
   _zoomBy(delta) {
@@ -678,12 +700,11 @@ export class Minimap {
       const center = (start && Number.isFinite(start.lat)) ? [start.lat, start.lon] : [0, 0]
       const map = L.map(this._panel.querySelector('[data-role="map"]'), {
         // Pannen aus: die Mitte IST die Kamera, ein verschobener Ausschnitt
-        // würde im nächsten Bild sofort zurückspringen. Auch Pinch ist aus —
-        // auf der runden Scheibe gehört die Berührung dem Verschieben des HUDs;
-        // gezoomt wird über die beiden Eckknöpfe (am Schreibtisch zusätzlich
-        // per Mausrad).
+        // würde im nächsten Bild sofort zurückspringen. Leaflets Pinch ist aus,
+        // weil er die Mitte mitnähme; zwei Finger wertet _wirePinch aus. Dazu
+        // die Eckknöpfe und das Mausrad.
         dragging: false, doubleClickZoom: false, boxZoom: false, keyboard: false,
-        touchZoom: false, tap: false, scrollWheelZoom: true,
+        touchZoom: false, tap: false, scrollWheelZoom: true, zoomSnap: 0.25,
         // Eigene Eckknöpfe statt Leaflets Zoom-Leiste: die säße im Kreis in
         // einer abgeschnittenen Ecke.
         // Leaflets Quellenangabe säße IN der Karte und würde mitdrehen —

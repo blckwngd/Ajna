@@ -159,6 +159,6 @@ export function createStyledLayer(L) {
       return canvas
     },
   })
-  return new Layer({ tileSize: SIZE, minZoom: 2, maxZoom: 22, noWrap: true, updateWhenZooming: false,
+  return new Layer({ tileSize: SIZE, minZoom: 2, maxZoom: 24, noWrap: true, updateWhenZooming: false,
     attribution: '&copy; OpenStreetMap contributors, OpenMapTiles' })
 }

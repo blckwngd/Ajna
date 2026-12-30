@@ -9,7 +9,8 @@
 import { sceneryNear, TILE_Z } from './vectorTiles.js'
 import { wgs84ToEnu } from './geoMath.js'
 
-export const RANGES_M = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000]
+/** Steps of the + and − buttons; pinching takes any value in between. */
+export const RANGES_M = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000]
 /** Loaded beyond the outer ring: the corners of the scope, plus some walking. */
 const MARGIN = 2
 const MIN_Z = 8
@@ -20,10 +21,19 @@ const MINOR_ROADS_MAX_M = 1000
 const MAIN_ROAD = /^(motorway|trunk|primary|secondary|tertiary)/
 const NO_ROAD = /^(ferry|aerialway)/
 
+export const DEFAULT_RANGE_M = 500
+
+/** Next step from any range; step 0 is the smallest one that covers it. */
 export const nextRange = (rangeM, step) => {
-  const i = RANGES_M.findIndex(r => r >= rangeM)
-  return RANGES_M[Math.max(0, Math.min(RANGES_M.length - 1, (i < 0 ? RANGES_M.length - 1 : i) + step))]
+  const last = RANGES_M.length - 1
+  let i = RANGES_M.findIndex(r => r >= rangeM * 0.99)
+  if (i < 0) i = last
+  // Between two steps, going up already means the one that covers it.
+  if (step > 0 && RANGES_M[i] > rangeM * 1.01) step--
+  return RANGES_M[Math.max(0, Math.min(last, i + step))]
 }
+
+export const clampRange = (rangeM) => Math.max(RANGES_M[0], Math.min(RANGES_M.at(-1), rangeM))
 
 /** Tile zoom so that the scope needs a handful of tiles, whatever the range. */
 export function zoomFor(lat, rangeM) {

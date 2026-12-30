@@ -88,6 +88,7 @@ export function makeDraggable(el, { key, onClick, handle = null, aktiv = null } 
   const onDown = (e) => {
     if (aktiv && !aktiv()) return
     if (e.button != null && e.button !== 0) return   // nur primär/Touch
+    if (e.isPrimary === false) { onUp(); return }    // zwei Finger zoomen, sie ziehen nicht
     if (dragging) return   // zweiter Finger darf den laufenden Zug nicht kapern
     dragging = true; moved = false
     startX = e.clientX; startY = e.clientY

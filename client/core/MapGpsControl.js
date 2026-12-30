@@ -29,7 +29,7 @@ const STATE = {
 // activation (e.g. to start the shared GPS provider). opts.button = false: the
 // shell brings its own button; it calls `toggle` and hears about changes
 // through opts.onState.
-export function setupMapGps(map, { onError, positionSource, onActivate, button = true, onState } = {}) {
+export function setupMapGps(map, { onError, positionSource, onActivate, button = true, onState, firstFixZoom = 16 } = {}) {
   injectStyles()
 
   let state = STATE.IDLE
@@ -193,7 +193,7 @@ export function setupMapGps(map, { onError, positionSource, onActivate, button =
       // Beim allerersten Fix zentrieren und etwas zoomen, falls die Karte
       // weltweit aussieht. Auf hohem Zoom (User hat schon manuell gezoomt)
       // nicht ungewollt rauszoomen — max() hält das hoehere Level.
-      map.setView(latlng, Math.max(map.getZoom(), 16))
+      map.setView(latlng, Math.max(map.getZoom(), firstFixZoom))
       firstFix = false
     } else if (state === STATE.FOLLOWING) {
       map.panTo(latlng)

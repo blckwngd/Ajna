@@ -26,6 +26,7 @@ Zweidimensionale Übersicht auf Basis von OpenStreetMap. Objekte erscheinen als 
 - **Kartenebenen** (Knopf oben rechts): die Ajna-Karte in den Farben der App, eine helle, eine dunkle und Satellit; dazu die Interessensbereiche. Die Wahl wird gemerkt.
 - **Objekt antippen** zeigt unten seine Karte mit Entfernung, Richtung und den wichtigsten Aktionen. *Im Scanner* erfasst es dort, *Mehr …* öffnet alle Aktionen — welche erscheinen, hängt von deinen Rechten am Objekt ab. Ein Tipp ins Leere schließt die Karte.
 - **Modus** (Leiste links): zeigt nur eine Art von Inhalten, siehe [Scanner](#-scanner).
+- **Zoomen**: mit zwei Fingern, Doppeltipp oder den Knöpfen. Der Maßstab bleibt beim Wechsel der Ansicht, des Modus und nach einem Neustart erhalten.
 - **Knöpfe rechts**: vergrößern, verkleinern, zur eigenen Position.
 - **Eigene Objekte verschieben**: mit gedrücktem Zeiger ziehen.
 - **Rechtsklick / langes Tippen** auf freie Fläche legt ein neues Objekt an dieser Stelle an.
@@ -44,7 +45,7 @@ Dieselbe Welt in 3D, am selben Ort stehend, am Telefon gleich mit Kamerabild. Di
 - **Modus** (Knopf links): antippen zeigt alle Modi.
 - **Beschriftungen** schweben über den Objekten, an einer schmalen Säule zum Boden verankert. Sie skalieren mit der Entfernung; die angeschaute Tafel wird größer. Was draufsteht, bestimmt der Agent über `appearance.label` ([Objektmodell](Objektmodell.md)).
 - **Kulisse**: Straßen, Gebäude und Gewässer aus OSM als Drahtgitter, dazu ein Höhenrelief. Beides zieht mit der Kamera mit.
-- **Minimap**: runde Karte des aktuellen Kamerastandorts, nordorientiert, mit Blickkegel. Ziehen verschiebt sie, die vier Eckknöpfe schalten Kartenstil, Zoom und Schließen.
+- **Minimap**: runde Karte des aktuellen Kamerastandorts, nordorientiert, mit Blickkegel. Ziehen verschiebt sie, zwei Finger zoomen, die vier Eckknöpfe schalten Kartenstil, Zoom und Schließen.
   Objekte im sichtbaren Umkreis erscheinen als reines Symbol und laufen live mit; den Namen zeigt ein Tooltip beim Überfahren (am Telefon beim Antippen). Anfassen lässt sich dort nichts — gehandelt wird in der AR-Ansicht oder auf der großen Karte. Der Inhaltsfilter gilt auch hier.
   Der Ausschnitt folgt der Flughöhe: je höher die Kamera, desto weiter der abgedeckte Radius. Zoomst du von Hand, gilt dein Abstand zur automatischen Stufe weiter — beim Steigen und Sinken zoomt die Karte dann entsprechend mit.
 - **Leiste am rechten Rand**: Inventar, Chat, Freunde, Aufträge, Inhaltsfilter und Minimap liegen in einer Leiste, die der Griff am rechten Rand ein- und ausfährt. Antippen eines Knopfs oder ein Tipp daneben schließt sie wieder; **Anheften** (Nadel) lässt sie offen. Langer Druck auf einen Knopf zeigt seinen Namen. Am Rechner: Taste **H** für die Leiste, die Buchstaben am Knopf (I, C, E, Q, F, M) für die Fenster.
@@ -60,7 +61,7 @@ Zeigt, was um dich herum ist: oben eine Sichtscheibe, die sich mit dir dreht, da
 - **Modus** (Leiste links): *Alles*, *Live* (Flugzeuge, Schiffe, Bus und Bahn, besenderte Tiere), *Spiel*, *Info* (Wikipedia, Denkmäler, Orte), *Technik* (WLAN, Sensoren, eigene Geräte) und *Menschen*. Der Modus gilt auch für Karte und AR und lässt sich dort ebenso umschalten. Dein Inhaltsfilter bleibt unverändert, und nach einem Neustart gilt wieder *Alles*.
 - **Zielen**: Sichtscheibe gedrückt halten und das Telefon schwenken. Was im Lichtkegel liegt, wird angezeigt; Loslassen erfasst es. Das braucht einen Kompass.
 - **Antippen** eines Punkts oder einer Zeile erfasst direkt. ✕ oder ein Tipp ins Leere löst wieder.
-- **Reichweite**: mit zwei Fingern oder über + und −, von 50 m bis 30 km. Gemerkt wird sie je Modus. Gezielt wird nur auf Objekte innerhalb der Reichweite.
+- **Reichweite**: mit zwei Fingern oder über + und −, von 10 m bis 30 km. Sie bleibt beim Moduswechsel gleich, und Karte und Scanner teilen sich den Maßstab: Zoomst du in der einen Ansicht, ist die andere genauso nah. Gezielt wird nur auf Objekte innerhalb der Reichweite.
 - **Hell und dunkel** (☀ oben rechts): hell für draußen bei Sonne. Gilt für die ganze App.
 
 ## Woher ein Objekt stammt

@@ -6,6 +6,7 @@ import { startCompass } from "./core/Compass.js"
 import { initTheme, themeBase, mapColors, onThemeChange } from "./core/theme.js"
 import { createStyledLayer } from "./core/styledMap.js"
 import { SELECTION_EVENT } from "./core/MapCard.js"
+import { MAP_MAX_ZOOM, savedZoom, saveZoom } from "./core/viewScale.js"
 
 initTheme()
 // Inside the app the shell draws title bar, buttons and object card; the
@@ -840,13 +841,26 @@ async function init() {
   const dummyMode = gpsConfig.isDummyMode()
 
   const center = start ? [start.lat, start.lon] : [51.1657, 10.4515]
-  const zoom = start ? 16 : 14
+  const zoom = savedZoom() ?? (start ? 16 : 14)
 
   // preferCanvas: Vektor-Layer (v. a. die vielen WLAN-Abdeckungskreise) rendern
   // auf einem Canvas statt als einzelne SVG-Elemente → skaliert auf hunderte.
-  // maxZoom 22: für präzises Platzieren (Marker/Anker) über die native Tile-
+  // maxZoom 24: für präzises Platzieren (Marker/Anker) über die native Tile-
   // Auflösung hinaus zoomen — die Layer skalieren via maxNativeZoom hoch.
-  const map = window.L.map('map', { preferCanvas: true, maxZoom: 22, zoomControl: !inShell() }).setView(center, zoom)
+  const map = window.L.map('map', { preferCanvas: true, maxZoom: MAP_MAX_ZOOM, zoomControl: !inShell(),
+    // Quarter steps: after a pinch the map stays (almost) where the fingers left it.
+    zoomSnap: 0.25 }).setView(center, zoom)
+  window.L.control.scale({ imperial: false, maxWidth: 110, position: 'bottomleft' }).addTo(map)
+  const mapShown = () => map.getContainer().offsetWidth > 0
+  let adopting = false   // the snapped level must not overwrite the scanner's exact one
+  map.on('zoomend', () => { if (!adopting && mapShown()) saveZoom(map.getZoom()) })
+  // Shown again: the scale may have changed in the scanner.
+  window.addEventListener('ajna:map-shown', () => {
+    const z = savedZoom()
+    if (z === null || Math.abs(z - map.getZoom()) < 0.25) return
+    adopting = true
+    try { map.setZoom(z, { animate: false }) } finally { adopting = false }
+  })
   // Eigenes GPS-Control: erster Klick aktiviert Watch + Follow + Marker,
   // weitere Klicks toggeln nur Follow. Auf Capacitor-Native triggern wir
   // das per Event-Listener (s. mobile.js) sofort beim App-Start.
@@ -858,6 +872,7 @@ async function init() {
   const gpsControl = setupMapGps(map, {
     positionSource: _hub.positionSource,
     onActivate: () => _hub.gps.start(),
+    firstFixZoom: savedZoom() ?? 16,
     button: !inShell(),
     onState: (state) => window.dispatchEvent(new CustomEvent('ajna:map-follow', { detail: state })),
   })
@@ -965,19 +980,19 @@ async function init() {
   // an; die Wahl bleibt gemerkt. Der Label-Kontrast (injectHighlightStyles) folgt
   // dem `contrast` der aktiven Basemap — Satellit nutzt den dunklen Kontrast
   // (heller Text + dunkler Halo liest sich auf Luftbildern am besten).
-  // maxNativeZoom = tiefste echte Tile-Stufe des Anbieters; darüber (bis maxZoom 22)
+  // maxNativeZoom = tiefste echte Tile-Stufe des Anbieters; darüber (bis maxZoom 24)
   // skaliert Leaflet die letzte Stufe hoch — unscharf, aber präzise zu treffen.
   const lightTiles = window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxNativeZoom: 19, maxZoom: 22,
+    maxNativeZoom: 19, maxZoom: MAP_MAX_ZOOM,
     attribution: '&copy; OpenStreetMap contributors'
   })
   const darkTiles = window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    maxNativeZoom: 20, maxZoom: 22, subdomains: 'abcd',
+    maxNativeZoom: 20, maxZoom: MAP_MAX_ZOOM, subdomains: 'abcd',
     attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
   })
   // Esri World Imagery — Achtung: Tile-URL in Reihenfolge {z}/{y}/{x}.
   const satTiles = window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxNativeZoom: 19, maxZoom: 22,
+    maxNativeZoom: 19, maxZoom: MAP_MAX_ZOOM,
     attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
   })
   const styledTiles = createStyledLayer(window.L)
