@@ -5,6 +5,9 @@
 
 import { MobileShell } from "./core/MobileShell.js"
 import { starteSprache } from "./core/i18n.js"
+import { initTheme } from "./core/theme.js"
+
+initTheme()
 
 window.addEventListener('DOMContentLoaded', () => {
   // map.bundle.js init() ist async (await editorUI.init()). Wir verzoegern

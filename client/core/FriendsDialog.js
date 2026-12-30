@@ -37,7 +37,7 @@ export class FriendsDialog {
     this._unsub = null
     this._injectStyles()
     this._launcher = getFabBar().createLauncher({
-      id: 'friends', label: 'Freunde', emoji: '👥', hotkey: 'e',
+      id: 'friends', label: 'Freunde', icon: 'friends', hotkey: 'e',
       onClick: () => this.toggle(),
     })
     this._badge = document.createElement('span')
@@ -132,8 +132,8 @@ export class FriendsDialog {
     const bd = document.createElement('div')
     bd.className = 'ajna-friends-backdrop'
     bd.innerHTML = `
-      <div class="ajna-friends" role="dialog" aria-modal="true" aria-label="${t('Freunde')}">
-        <header><h3>${t('Freunde')}</h3><button class="fd-close" type="button" aria-label="${t('Schließen')}">×</button></header>
+      <div class="ajna-friends ui-sheet" role="dialog" aria-modal="true" aria-label="${t('Freunde')}">
+        <header class="ui-head"><h3>${t('Freunde')}</h3><button class="fd-close" type="button" aria-label="${t('Schließen')}">✕</button></header>
         <section data-sec="incoming"><h4>${t('Einladungen an dich')}</h4><div class="fd-list"></div></section>
         <section data-sec="friends"><h4>${t('Freunde')}</h4><div class="fd-list"></div></section>
         <section data-sec="outgoing"><h4>${t('Gesendete Einladungen')}</h4><div class="fd-list"></div></section>
@@ -287,32 +287,29 @@ export class FriendsDialog {
     el.id = STYLE_ID
     el.textContent = `
     .ajna-friends-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;
-      background:#e0533b;color:#fff;font:600 11px system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
+      background: var(--ui-danger);color: var(--ui-on-danger);font: 600 13px var(--ui-font);display:flex;align-items:center;justify-content:center}
     .ajna-friends-badge[hidden]{display:none}
-    .ajna-friends-backdrop{position:fixed;inset:0;z-index:6000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
-    .ajna-friends{width:100%;max-width:520px;max-height:88vh;overflow:auto;margin:0 16px;background:rgba(18,18,22,.97);color:#eaeaea;
-      border:1px solid #34343e;border-radius:12px;box-shadow:0 12px 48px rgba(0,0,0,.6);font:13px system-ui,sans-serif}
-    .ajna-friends header{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid #2b2b33}
-    .ajna-friends header h3{margin:0;font:600 15px system-ui,sans-serif;flex:1}
-    .ajna-friends .fd-close{background:none;border:none;color:#c9c9d0;font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
+    .ajna-friends-backdrop{--ui-accent:var(--ui-people);position:fixed;inset:0;z-index:6000;background: var(--ui-scrim);display:flex;align-items:center;justify-content:center}
+    .ajna-friends{width:100%;max-width:520px;max-height:88vh;overflow:auto;background: var(--ui-panel);color: var(--ui-ink);
+      border: 1px solid var(--ui-line);border-radius:12px;box-shadow: 0 12px 48px var(--ui-shadow);font: 14px var(--ui-font)}
     .ajna-friends section{padding:8px 14px}
-    .ajna-friends h4{margin:6px 0;font:600 11px system-ui,sans-serif;color:#aab;text-transform:uppercase;letter-spacing:.05em}
-    .ajna-friends .fd-row{display:flex;align-items:center;gap:8px;padding:6px 8px;margin:3px 0;border-radius:8px;background:rgba(255,255,255,.04)}
+    .ajna-friends h4{margin:6px 0;font: 600 13px var(--ui-font);color: var(--ui-dim);}
+    .ajna-friends .fd-row{display:flex;align-items:center;gap:8px;padding:6px 8px;margin:3px 0;border-radius: 4px 12px 12px 4px;background: var(--ui-tint)}
     .ajna-friends .fd-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .ajna-friends .fd-hint{color:#8b8b96;font-size:12px}
+    .ajna-friends .fd-hint{color: var(--ui-dim);font-size: 13.5px}
     .ajna-friends .fd-actions{display:flex;gap:6px}
-    .ajna-friends button{border-radius:8px;border:1px solid #3a3a44;background:none;color:#eaeaea;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
-    .ajna-friends button.primary{background:#2c5d8f;border-color:#2c5d8f;color:#fff}
-    .ajna-friends button.danger{border-color:#7a3a3a;color:#f2b8b8}
-    .ajna-friends .fd-empty{color:#777;font-style:italic;padding:4px 8px;font-size:12px}
+    .ajna-friends button{border-radius: 20px; min-height: 40px;border: 1px solid var(--ui-line);background: none;color: var(--ui-ink);padding: 4px 14px;font: inherit;font-size: 13.5px;cursor:pointer}
+    .ajna-friends button.primary{background: var(--ui-accent);border-color: var(--ui-accent);color: var(--ui-on)}
+    .ajna-friends button.danger{border-color: var(--ui-bad);color: var(--ui-bad)}
+    .ajna-friends .fd-empty{color: var(--ui-dim);font-style:italic;padding:4px 8px;font-size: 13.5px}
     .ajna-friends .fd-add{display:flex;gap:8px}
-    .ajna-friends .fd-add input{flex:1;min-width:0;background:#0f1115;color:#eaeaea;border:1px solid #34343e;border-radius:8px;padding:8px 10px;font:inherit}
-    .ajna-friends .fd-add button{background:#2c5d8f;border-color:#2c5d8f;color:#fff}
-    .ajna-friends .fd-status{margin-top:6px;color:#9fd39f;font-size:12px}
-    .ajna-friends .fd-status.error{color:#f2a0a0}
+    .ajna-friends .fd-add input{flex:1;min-width:0;background: var(--ui-field);color: var(--ui-ink);border: 1px solid var(--ui-line);border-radius: 10px; min-height: 40px;padding:8px 10px;font: inherit}
+    .ajna-friends .fd-add button{background: var(--ui-accent);border-color: var(--ui-accent);color: var(--ui-on)}
+    .ajna-friends .fd-status{margin-top:6px;color: var(--ui-good);font-size: 13.5px}
+    .ajna-friends .fd-status.error{color: var(--ui-bad)}
     .ajna-friends .fd-status[hidden]{display:none}
     .ajna-friends .fd-near{margin-top:10px}
-    .ajna-friends .fd-near-title{font-size:11px;color:#8b8b96;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}`
+    .ajna-friends .fd-near-title{font-size: 13px;color: var(--ui-dim);margin-bottom:4px}`
     document.head.appendChild(el)
   }
 }

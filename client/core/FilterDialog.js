@@ -98,11 +98,12 @@ export class FilterDialog {
     klickDaneben(bd, () => this.close())
 
     const dlg = document.createElement('div')
-    dlg.className = 'ajna-filter-dialog'
+    dlg.className = 'ajna-filter-dialog ui-sheet'
+    dlg.setAttribute('role', 'dialog')
     dlg.innerHTML = `
-      <div class="filter-head">
-        <h3>Inhalte filtern</h3>
-        <button class="filter-close" title="Schließen">✕</button>
+      <div class="ui-head">
+        <h3>${t('Inhalte filtern')}</h3>
+        <button type="button" class="filter-close" aria-label="${t('Schließen')}">✕</button>
       </div>
       <p class="filter-desc">
         Für jeden Agent kannst du auswählen, welche Layer du sehen willst.
@@ -111,16 +112,12 @@ export class FilterDialog {
       </p>
       <div class="filter-modes" data-role="modes" role="group"></div>
       <div class="filter-list" data-role="list"></div>
-      <div class="filter-actions">
-        <button class="filter-close-btn">Schließen</button>
-      </div>
     `
     bd.appendChild(dlg)
     document.body.appendChild(bd)
     this._backdrop = bd
 
     dlg.querySelector('.filter-close').addEventListener('click', () => this.close())
-    dlg.querySelector('.filter-close-btn').addEventListener('click', () => this.close())
   }
 
   _render() {
@@ -150,7 +147,7 @@ export class FilterDialog {
       const b = document.createElement('button')
       b.type = 'button'
       b.textContent = t(m.label)
-      b.style.setProperty('--m', m.dark)
+      b.style.setProperty('--m', `var(--ui-${m.key})`)
       b.setAttribute('aria-pressed', String(this.filters.getMode() === m.key))
       b.addEventListener('click', () => { this.filters.setMode(m.key); this._renderModes(box) })
       return b
@@ -245,75 +242,60 @@ export class FilterDialog {
     style.id = STYLE_ID
     style.textContent = `
       .ajna-filter-backdrop {
+        --ui-accent: var(--ui-info);
         position: fixed; inset: 0;
-        background: rgba(0,0,0,0.55);
+        background: var(--ui-scrim);
         z-index: 4300;
         display: flex; align-items: center; justify-content: center;
       }
       .ajna-filter-dialog {
-        background: rgba(18,18,22,0.98);
-        color: #eaeaea;
-        border: 1px solid #3a3a44;
-        border-radius: 8px;
-        box-shadow: 0 12px 48px rgba(0,0,0,0.6);
-        font: 12px ui-monospace, Menlo, Consolas, monospace;
+        background: var(--ui-panel);
+        color: var(--ui-ink);
+        border: 1px solid var(--ui-line);
+        border-radius: 4px 12px 12px 4px;
+        box-shadow: 0 12px 48px var(--ui-shadow);
+        font: 13.5px ui-monospace, Menlo, Consolas, monospace;
         width: 580px; max-width: 92vw;
         max-height: 88vh; overflow: auto;
         padding: 16px 18px;
       }
-      .ajna-filter-dialog .filter-head {
-        display: flex; align-items: center; justify-content: space-between;
-        margin-bottom: 8px;
-      }
-      .ajna-filter-dialog h3 {
-        margin: 0;
-        font-size: 13px; color: #f1c40f;
-        text-transform: uppercase; letter-spacing: 0.05em;
-      }
-      .ajna-filter-dialog .filter-close {
-        background: transparent; color: #aab;
-        border: 1px solid #3a3a44; border-radius: 4px;
-        padding: 2px 8px; cursor: pointer;
-      }
-      .ajna-filter-dialog .filter-close:hover { color: #fff; }
       .ajna-filter-dialog .filter-modes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
       .ajna-filter-dialog .filter-modes button {
         min-height: 40px; padding: 0 14px; border-radius: 20px; cursor: pointer; font: inherit;
         background: none; border: 1.5px solid var(--m); color: inherit;
       }
-      .ajna-filter-dialog .filter-modes button[aria-pressed="true"] { background: var(--m); color: #0b0f14; font-weight: 600; }
+      .ajna-filter-dialog .filter-modes button[aria-pressed="true"] { background: var(--m); color: var(--ui-on); font-weight: 600; }
       .ajna-filter-dialog .filter-desc {
         margin: 0 0 12px;
-        font-size: 11px; color: #aab; line-height: 1.5;
+        font-size: 13px; color: var(--ui-dim); line-height: 1.5;
       }
       .ajna-filter-dialog .filter-empty {
-        font-size: 11px; color: #777; font-style: italic;
+        font-size: 13px; color: var(--ui-dim); font-style: italic;
         padding: 12px; text-align: center;
       }
       .ajna-filter-dialog .filter-empty-inline {
-        font-size: 11px; color: #777; font-style: italic;
+        font-size: 13px; color: var(--ui-dim); font-style: italic;
       }
 
       .ajna-filter-dialog .filter-card {
-        background: #15151a;
-        border-radius: 4px;
+        background: var(--ui-panel);
+        border-radius: 4px 12px 12px 4px;
         padding: 10px 12px;
         margin-bottom: 8px;
-        border-left: 3px solid #2c5d8f;
+        border-left: 5px solid var(--ui-accent);
       }
       .ajna-filter-dialog .filter-card-head {
         display: flex; align-items: baseline; gap: 8px;
         margin-bottom: 4px;
       }
       .ajna-filter-dialog .filter-card-head strong {
-        font-size: 13px; color: #eaeaea;
+        font-size: 14px; color: var(--ui-ink);
       }
       .ajna-filter-dialog .filter-card-meta {
-        font-size: 10px; color: #888;
-        text-transform: uppercase; letter-spacing: 0.05em;
+        font-size: 12.5px; color: var(--ui-dim);
       }
       .ajna-filter-dialog .filter-card-desc {
-        font-size: 11px; color: #aab; margin-bottom: 8px;
+        font-size: 13px; color: var(--ui-dim); margin-bottom: 8px;
       }
 
       .ajna-filter-dialog .filter-layers {
@@ -326,28 +308,17 @@ export class FilterDialog {
         cursor: pointer;
         padding: 2px 0;
       }
-      .ajna-filter-dialog .filter-layer:hover { color: #f1c40f; }
+      .ajna-filter-dialog .filter-layer:hover { color: var(--ui-accent); }
 
       .ajna-filter-dialog .filter-reset {
         margin-top: 8px;
-        background: transparent; color: #aab;
-        border: 1px solid #3a3a44; border-radius: 4px;
-        padding: 3px 10px; cursor: pointer;
-        font: inherit; font-size: 11px;
+        background: transparent; color: var(--ui-dim);
+        border: 1px solid var(--ui-line); border-radius: 20px; min-height: 40px;
+        padding: 4px 14px; cursor: pointer;
+        font: inherit; font-size: 13px;
       }
-      .ajna-filter-dialog .filter-reset:hover { color: #fff; }
+      .ajna-filter-dialog .filter-reset:hover { color: var(--ui-ink); }
 
-      .ajna-filter-dialog .filter-actions {
-        display: flex; justify-content: flex-end;
-        margin-top: 12px;
-      }
-      .ajna-filter-dialog .filter-close-btn {
-        background: #2c5d8f; color: #fff;
-        border: none; border-radius: 4px;
-        padding: 5px 14px; cursor: pointer;
-        font: inherit;
-      }
-      .ajna-filter-dialog .filter-close-btn:hover { background: #356da6; }
     `
     document.head.appendChild(style)
   }

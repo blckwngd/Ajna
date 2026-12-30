@@ -325,11 +325,11 @@ export class QuestEditor {
     this._veroeffentlichen = veroeffentlichen !== false
     const ov = document.createElement('div')
     ov.className = 'ajna-qe-overlay'
-    ov.innerHTML = `<div class="ajna-qe" role="dialog" aria-modal="true" aria-label="${esc(t('Auftrag bearbeiten'))}">
-      <header>
+    ov.innerHTML = `<div class="ajna-qe ui-sheet" role="dialog" aria-modal="true" aria-label="${esc(t('Auftrag bearbeiten'))}">
+      <header class="ui-head">
         <h3>${esc(t(this._q.id ? 'Auftrag bearbeiten' : 'Neuer Auftrag'))}</h3>
         <span class="qe-serverwahl" data-role="serverwahl"></span>
-        <button class="qe-close" type="button" aria-label="${esc(t('Schließen'))}">×</button>
+        <button class="qe-close" type="button" aria-label="${esc(t('Schließen'))}">✕</button>
       </header>
       <div class="qe-body" data-role="body"></div>
       <div class="qe-fuss">
@@ -754,33 +754,27 @@ export class QuestEditor {
     const s = document.createElement('style')
     s.id = STYLE_ID
     s.textContent = `
-    .ajna-qe-overlay{position:fixed;inset:0;z-index:6200;background:rgba(0,0,0,.5);
+    .ajna-qe-overlay{--ui-accent:var(--ui-game);position:fixed;inset:0;z-index:6200;background: var(--ui-scrim);
       display:flex;align-items:flex-end;justify-content:center}
     .ajna-qe{width:100%;max-width:560px;max-height:min(88vh,760px);display:flex;flex-direction:column;
-      background:rgba(18,18,22,.98);color:#eaeaea;border:1px solid #34343e;border-bottom:none;
-      border-radius:14px 14px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.55);
-      padding-bottom:calc(var(--safe-bottom,env(safe-area-inset-bottom,0px)))}
-    .ajna-qe header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #2b2b33}
-    .ajna-qe header h3{margin:0;font:600 15px system-ui,sans-serif;flex:1 1 auto}
-    .ajna-qe header button{background:none;border:none;color:#b8b8c0;font-size:20px;cursor:pointer;padding:0 6px}
-    .ajna-qe header button:hover{color:#fff}
+      box-shadow: 0 -8px 40px var(--ui-shadow)}
 
     .ajna-qe .qe-body{overflow-y:auto;padding:10px 12px 14px;flex:1;-webkit-overflow-scrolling:touch}
-    .ajna-qe .qe-abschnitt{margin:14px 0 8px;font:600 11px system-ui,sans-serif;letter-spacing:.08em;
-      text-transform:uppercase;color:#f1c40f}
+    .ajna-qe .qe-abschnitt{margin:14px 0 8px;font: 600 13px var(--ui-font);
+     color: var(--ui-accent)}
     .ajna-qe .qe-abschnitt:first-child{margin-top:2px}
-    .ajna-qe .qe-hinweis{margin:2px 0 6px;padding:8px 10px;border-radius:8px;
-      background:rgba(197,139,43,.14);border:1px solid rgba(197,139,43,.4);
-      font:12px system-ui,sans-serif;color:#e5c890}
-    .ajna-qe label{display:block;margin:0 0 9px;font:11px system-ui,sans-serif;color:#9b9ba6}
-    .ajna-qe .qe-feldname{margin:0 0 5px;font:11px system-ui,sans-serif;color:#9b9ba6}
+    .ajna-qe .qe-hinweis{margin:2px 0 6px;padding:8px 10px;border-radius: 4px 12px 12px 4px;
+      background: color-mix(in srgb, var(--ui-warn) 14%, transparent);border: 1px solid var(--ui-warn);
+      font: 13.5px var(--ui-font);color: var(--ui-warn)}
+    .ajna-qe label{display:block;margin:0 0 9px;font: 13px var(--ui-font);color: var(--ui-dim)}
+    .ajna-qe .qe-feldname{margin:0 0 5px;font: 13px var(--ui-font);color: var(--ui-dim)}
     .ajna-qe input[type=text],.ajna-qe input[type=number],.ajna-qe select,.ajna-qe textarea{
-      display:block;width:100%;margin-top:3px;background:#0f1115;color:#eaeaea;
-      border:1px solid #33343e;border-radius:8px;padding:8px 10px;
-      font:13px system-ui,sans-serif;box-sizing:border-box}
+      display:block;width:100%;margin-top:3px;background: var(--ui-field);color: var(--ui-ink);
+      border: 1px solid var(--ui-line);border-radius: 10px;padding:8px 10px;
+      font: 14px var(--ui-font);box-sizing:border-box}
     .ajna-qe textarea{resize:vertical;line-height:1.45}
     .ajna-qe input:focus,.ajna-qe select:focus,.ajna-qe textarea:focus{
-      outline:1px solid #2c5d8f;border-color:#2c5d8f}
+      outline: 1px solid var(--ui-accent);border-color: var(--ui-accent)}
     .ajna-qe input:disabled,.ajna-qe select:disabled,.ajna-qe textarea:disabled{
       opacity:.45;cursor:not-allowed}
     .ajna-qe .qe-zeile{display:flex;gap:10px}
@@ -788,54 +782,54 @@ export class QuestEditor {
     .ajna-qe .qe-paar{display:flex;gap:6px;margin-top:3px}
     .ajna-qe .qe-paar input{width:72px;flex:0 0 auto;margin-top:0}
     .ajna-qe .qe-paar select{flex:1 1 auto;margin-top:0}
-    .ajna-qe .qe-fussnote{margin:-4px 0 10px;font:11px/1.45 system-ui,sans-serif;color:#7f8796}
+    .ajna-qe .qe-fussnote{margin:-4px 0 10px;font: 13px/1.45 var(--ui-font);color: var(--ui-dim)}
     .ajna-qe .qe-haken{margin-bottom:10px}
     .ajna-qe .qe-haken-zeile{display:flex;align-items:center;gap:8px;margin:0 0 5px;
-      font:12px system-ui,sans-serif;color:#d2d2da}
+      font: 13.5px var(--ui-font);color: var(--ui-ink)}
     .ajna-qe .qe-haken-zeile{align-items:flex-start}
     .ajna-qe .qe-haken-zeile input{width:auto;margin:2px 0 0}
     .ajna-qe .qe-haken-titel{display:block}
-    .ajna-qe .qe-haken-hinweis{display:block;margin-top:2px;font:11px/1.45 system-ui,sans-serif;color:#7f8796}
-    .ajna-qe .qe-haken-offen{display:block;margin-top:3px;font:11px/1.45 system-ui,sans-serif;
-      color:#c9a227}
+    .ajna-qe .qe-haken-hinweis{display:block;margin-top:2px;font: 13px/1.45 var(--ui-font);color: var(--ui-dim)}
+    .ajna-qe .qe-haken-offen{display:block;margin-top:3px;font: 13px/1.45 var(--ui-font);
+      color: var(--ui-warn)}
     .ajna-qe .qe-forderungen{display:flex;flex-direction:column;gap:5px;margin-bottom:6px}
     .ajna-qe .qe-forderung{display:flex;gap:6px;align-items:center}
     .ajna-qe .qe-forderung input[type=number]{width:64px;flex:0 0 auto}
     .ajna-qe .qe-forderung input[type=text]{flex:1 1 auto}
-    .ajna-qe .qe-weg{flex:0 0 auto;width:26px;height:26px;padding:0;border-radius:6px;
-      background:#2a2a32;border:1px solid #3a3a44;color:#b8b8c0;cursor:pointer;font-size:15px;line-height:1}
-    .ajna-qe .qe-weg:hover{background:#3a2a2a;color:#e08a6b}
-    .ajna-qe .qe-btn.qe-klein{padding:3px 10px;font-size:12px;margin-bottom:12px}
+    .ajna-qe .qe-weg{flex:0 0 auto;width:26px;height:26px;padding:0;border-radius: 4px 12px 12px 4px;
+      background: var(--ui-raised);border: 1px solid var(--ui-line);color: var(--ui-dim);cursor:pointer;font-size: 15px;line-height:1}
+    .ajna-qe .qe-weg:hover{background: var(--ui-hover);color: var(--ui-bad)}
+    .ajna-qe .qe-btn.qe-klein{padding:3px 10px;font-size: 13.5px;margin-bottom:12px}
     .ajna-qe .qe-serverwahl{position:relative;flex:0 0 auto}
     .ajna-qe .qe-serverwahl[hidden]{display:none}
-    .ajna-qe .qe-badge{background:#2a2a32;border:1px solid #3a3a44;border-radius:6px;
-      color:#c8c8d0;font:11px system-ui,sans-serif;padding:3px 8px;cursor:pointer;white-space:nowrap}
-    .ajna-qe .qe-badge:hover:not(:disabled){background:#33343e;color:#fff}
+    .ajna-qe .qe-badge{background: var(--ui-raised);border: 1px solid var(--ui-line);border-radius: 4px 12px 12px 4px;
+      color: var(--ui-ink);font: 13px var(--ui-font);padding:3px 8px;cursor:pointer;white-space:nowrap}
+    .ajna-qe .qe-badge:hover:not(:disabled){background: var(--ui-hover);color: var(--ui-ink)}
     .ajna-qe .qe-badge:disabled{cursor:default;opacity:.6}
     .ajna-qe .qe-serverliste{position:absolute;right:0;top:calc(100% + 4px);z-index:5;
-      min-width:170px;background:#1c1c22;border:1px solid #3a3a44;border-radius:8px;
-      padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:2px}
+      min-width:170px;background: var(--ui-panel);border: 1px solid var(--ui-line);border-radius: 4px 12px 12px 4px;
+      padding:4px;box-shadow: 0 8px 24px var(--ui-shadow);display:flex;flex-direction:column;gap:2px}
     .ajna-qe .qe-serverliste[hidden]{display:none}
-    .ajna-qe .qe-serverliste button{background:none;border:none;text-align:left;color:#c8c8d0;
-      font:12px system-ui,sans-serif;padding:6px 8px;border-radius:5px;cursor:pointer;width:100%}
-    .ajna-qe .qe-serverliste button:hover{background:#2a2a32;color:#fff}
-    .ajna-qe .qe-serverliste button.on{color:#fff;background:#2c5d8f}
+    .ajna-qe .qe-serverliste button{background: none;border: none;text-align:left;color: var(--ui-ink);
+      font: 13.5px var(--ui-font);padding:6px 8px;border-radius: 4px 12px 12px 4px;cursor:pointer;width:100%}
+    .ajna-qe .qe-serverliste button:hover{background: var(--ui-raised);color: var(--ui-ink)}
+    .ajna-qe .qe-serverliste button.on{color: var(--ui-on);background: var(--ui-accent)}
 
-    .ajna-qe .qe-fuss{border-top:1px solid #2b2b33;padding:10px 12px;background:rgba(24,24,30,.6)}
-    .ajna-qe .qe-fehler{margin-bottom:8px;padding:8px 10px;border-radius:8px;
-      background:rgba(224,83,59,.14);border:1px solid rgba(224,83,59,.45);
-      font:12px/1.5 system-ui,sans-serif;color:#f0a893}
+    .ajna-qe .qe-fuss{border-top: 1px solid var(--ui-line);padding:10px 12px;background: var(--ui-panel)}
+    .ajna-qe .qe-fehler{margin-bottom:8px;padding:8px 10px;border-radius: 4px 12px 12px 4px;
+      background: color-mix(in srgb, var(--ui-bad) 14%, transparent);border: 1px solid var(--ui-bad);
+      font: 13.5px/1.5 var(--ui-font);color: var(--ui-bad)}
     .ajna-qe .qe-fehler[hidden]{display:none}
     .ajna-qe .qe-aktionen{display:flex;gap:8px}
-    .ajna-qe .qe-btn{flex:1 1 auto;min-height:40px;border-radius:9px;border:1px solid #3a3a44;
-      background:#26262e;color:#e2e2e8;font:600 13px system-ui,sans-serif;cursor:pointer;padding:0 14px}
-    .ajna-qe .qe-btn:hover{background:#30303a}
-    .ajna-qe .qe-btn.primaer{background:#2c5d8f;border-color:#3a78b6;color:#fff}
-    .ajna-qe .qe-btn.primaer:hover{background:#356da6}
+    .ajna-qe .qe-btn{flex:1 1 auto;min-height:40px;border-radius: 20px;border: 1px solid var(--ui-line);
+      background: var(--ui-raised);color: var(--ui-ink);font: 600 14px var(--ui-font);cursor:pointer;padding:0 14px}
+    .ajna-qe .qe-btn:hover{background: var(--ui-hover)}
+    .ajna-qe .qe-btn.primaer{background: var(--ui-accent);border-color: var(--ui-accent);color: var(--ui-on)}
+    .ajna-qe .qe-btn.primaer:hover{background: var(--ui-accent); color: var(--ui-on);}
 
     @media (max-width:480px){
       .ajna-qe .qe-zeile{flex-direction:column;gap:0}
-      .ajna-qe .qe-btn{font-size:12px;min-height:38px}
+      .ajna-qe .qe-btn{font-size: 13.5px;min-height:38px}
     }`
     document.head.appendChild(s)
   }

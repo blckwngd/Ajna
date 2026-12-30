@@ -16,6 +16,8 @@
 // Der Text darf eine Funktion sein — sie wird bei JEDEM Öffnen ausgewertet, das
 // Popup zeigt also nie einen veralteten Stand.
 
+import { icon } from './icons.js'
+
 const POPUP_CLASS = 'ajna-info-pop'
 let openPopup = null   // nur EINES gleichzeitig — zwei offene Zettel sind Unfug
 
@@ -30,7 +32,7 @@ export function infoHint(text, { title = '', label = 'Erklärung' } = {}) {
   const btn = document.createElement('button')
   btn.type = 'button'
   btn.className = 'ajna-info-btn'
-  btn.textContent = 'ℹ️'
+  btn.innerHTML = icon('info', 20)
   btn.setAttribute('aria-label', label)
   btn.setAttribute('aria-expanded', 'false')
 
@@ -148,24 +150,23 @@ function injectStyles() {
   style.textContent = `
     .ajna-info-btn {
       background: none; border: none; cursor: pointer; padding: 0 2px;
-      font-size: 12px; line-height: 1; opacity: 0.65;
-      /* Touch-Ziel vergrößern, ohne die Zeile aufzublähen */
-      min-width: 22px; min-height: 22px;
+      /* 40 px to hit, without making the line taller */
+      display: inline-grid; place-items: center; width: 40px; height: 40px; margin: -9px 0; color: var(--ui-dim);
     }
-    .ajna-info-btn:hover, .ajna-info-btn[aria-expanded="true"] { opacity: 1; }
+    .ajna-info-btn:hover, .ajna-info-btn[aria-expanded="true"] { color: var(--ui-ink); }
     .${POPUP_CLASS} {
       position: fixed;
       max-width: min(280px, calc(100vw - 16px));
-      background: rgba(18,18,22,0.97);
-      color: #dcdcdc;
-      border: 1px solid #4a4a55;
-      border-radius: 6px;
-      padding: 8px 10px;
-      font: 11px/1.45 system-ui, -apple-system, sans-serif;
+      background: var(--ui-panel);
+      color: var(--ui-ink);
+      border: 1px solid var(--ui-line);
+      border-radius: 4px 14px 14px 14px;
+      padding: 12px 14px;
+      font: 15px/1.45 var(--ui-font);
       /* Absätze im Text als \\n\\n schreibbar halten — der Inhalt geht als
          textContent rein (kein innerHTML), also muss das CSS die Umbrüche tun. */
       white-space: pre-line;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+      box-shadow: 0 6px 20px var(--ui-shadow);
       /* Über den Dialogen (4100) und der Toast-Leiste (6000): ein Popup, das
          man selbst aufgemacht hat, darf nichts verdecken. */
       z-index: 6100;
@@ -173,7 +174,7 @@ function injectStyles() {
       transition: opacity 120ms ease-out, transform 120ms ease-out;
     }
     .${POPUP_CLASS}.show { opacity: 1; transform: translateY(0); }
-    .ajna-info-title { font-weight: 600; color: #fff; margin-bottom: 4px; }
+    .ajna-info-title { font-weight: 600; color: var(--ui-ink); margin-bottom: 4px; }
   `
   document.head.appendChild(style)
 }

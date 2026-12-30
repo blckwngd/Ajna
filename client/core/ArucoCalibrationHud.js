@@ -31,17 +31,17 @@ export class ArucoCalibrationHud {
     const root = document.createElement('div')
     root.className = 'aruco-calib'
     Object.assign(root.style, {
-      position: 'absolute', left: '12px', right: '12px', bottom: '84px', zIndex: '5',
-      background: 'rgba(0,0,0,0.72)', color: '#fff', borderRadius: '10px', padding: '10px 12px',
-      font: '13px/1.4 system-ui, sans-serif', pointerEvents: 'auto',
+      position: 'absolute', left: '12px', right: '12px', bottom: '10px', zIndex: '1020',
+      background: 'var(--ui-panel)', color: 'var(--ui-ink)', borderRadius: '4px 16px 16px 4px', borderLeft: '6px solid var(--ui-tech)', padding: '14px',
+      font: '15px/1.4 var(--ui-font)', pointerEvents: 'auto',
     })
     root.innerHTML =
       `<div style="font-weight:600;margin-bottom:4px">${t('Kamera kalibrieren')}</div>` +
       `<div class="aruco-calib-hint" style="opacity:.85">${t('Das gedruckte Tag-Blatt schräg aus mehreren Richtungen zeigen, 30–60 cm entfernt.')}</div>` +
       `<div class="aruco-calib-status" style="margin-top:6px;font-family:ui-monospace,monospace;white-space:pre-wrap">…</div>` +
       `<div style="display:flex;gap:8px;margin-top:8px">` +
-      `<button type="button" class="aruco-calib-ok" disabled style="flex:1;padding:8px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font:inherit">${t('Übernehmen')}</button>` +
-      `<button type="button" class="aruco-calib-cancel" style="flex:1;padding:8px;border:0;border-radius:8px;background:#334155;color:#fff;font:inherit">${t('Abbrechen')}</button>` +
+      `<button type="button" class="sc-btn sc-btn-primary aruco-calib-ok" disabled style="--ui-accent:var(--ui-tech)">${t('Übernehmen')}</button>` +
+      `<button type="button" class="sc-btn aruco-calib-cancel" style="--ui-accent:var(--ui-tech)">${t('Abbrechen')}</button>` +
       `</div>`
     this.parent.appendChild(root)
     this._root = root
@@ -69,7 +69,6 @@ export class ArucoCalibrationHud {
       : `${s.accepted} ${t('Bilder')}`
     this._status.textContent = `${now}\n${result}`
     this._ok.disabled = !s.ready
-    if (s.ready) this._ok.style.background = '#16a34a'
   }
 
   finish(save) {

@@ -78,11 +78,12 @@ export class ServerDialog {
     klickDaneben(bd, () => this.close())
 
     const dlg = document.createElement('div')
-    dlg.className = 'ajna-sd-dialog'
+    dlg.className = 'ajna-sd-dialog ui-sheet'
+    dlg.setAttribute('role', 'dialog')
     dlg.innerHTML = `
-      <div class="sd-head">
-        <h3>Server</h3>
-        <button class="sd-close" title="Schließen">✕</button>
+      <div class="ui-head">
+        <h3>${t('Server')}</h3>
+        <button type="button" class="sd-close" aria-label="${t('Schließen')}">✕</button>
       </div>
 
       <div class="sd-status" data-role="status"></div>
@@ -333,96 +334,79 @@ export class ServerDialog {
     style.id = 'ajnaServerDialogStyles'
     style.textContent = `
       .ajna-sd-backdrop {
+        --ui-accent: var(--ui-tech);
         position: fixed; inset: 0;
-        background: rgba(0,0,0,0.55);
+        background: var(--ui-scrim);
         z-index: 4100;
         display: flex; align-items: center; justify-content: center;
       }
       .ajna-sd-dialog {
-        background: rgba(18,18,22,0.98);
-        color: #eaeaea;
-        border: 1px solid #3a3a44;
-        border-radius: 8px;
-        box-shadow: 0 12px 48px rgba(0,0,0,0.6);
-        font: 12px ui-monospace, Menlo, Consolas, monospace;
+        background: var(--ui-panel);
+        color: var(--ui-ink);
+        border: 1px solid var(--ui-line);
+        border-radius: 4px 12px 12px 4px;
+        box-shadow: 0 12px 48px var(--ui-shadow);
+        font: 13.5px ui-monospace, Menlo, Consolas, monospace;
         width: 680px;
         max-width: 92vw;
         max-height: 88vh;
         overflow: auto;
         padding: 16px 18px;
       }
-      .ajna-sd-dialog .sd-head {
-        display: flex; align-items: center; justify-content: space-between;
-        margin-bottom: 12px;
-      }
-      .ajna-sd-dialog h3 {
-        margin: 0;
-        font-size: 13px; color: #f1c40f;
-        text-transform: uppercase; letter-spacing: 0.05em;
-      }
       .ajna-sd-dialog h4 {
         margin: 14px 0 8px;
-        font-size: 11px; color: #aab;
-        text-transform: uppercase; letter-spacing: 0.05em;
+        font-size: 13px; color: var(--ui-dim);
       }
-      .ajna-sd-dialog .sd-close {
-        background: transparent; color: #aab;
-        border: 1px solid #3a3a44; border-radius: 4px;
-        padding: 2px 8px; cursor: pointer;
-      }
-      .ajna-sd-dialog .sd-close:hover { color: #fff; }
 
       .ajna-sd-dialog .sd-status {
         min-height: 18px;
-        font-size: 11px; color: #888; padding: 4px 0;
+        font-size: 13px; color: var(--ui-dim); padding: 4px 0;
       }
-      .ajna-sd-dialog .sd-status.error { color: #d05050; }
+      .ajna-sd-dialog .sd-status.error { color: var(--ui-bad); }
 
       .ajna-sd-dialog .sd-empty {
-        font-size: 11px; color: #777; font-style: italic;
+        font-size: 13px; color: var(--ui-dim); font-style: italic;
         padding: 6px 10px;
       }
 
       .ajna-sd-dialog .sd-server-row {
-        background: #15151a;
-        border-radius: 4px;
+        background: var(--ui-panel);
+        border-radius: 4px 12px 12px 4px;
         padding: 10px 12px;
         margin-bottom: 8px;
-        border-left: 3px solid #3a3a44;
+        border-left: 5px solid var(--ui-line);
         display: grid;
         grid-template-columns: 1fr auto;
         gap: 10px;
       }
-      .ajna-sd-dialog .sd-server-row.default { border-left-color: #f1c40f; }
+      .ajna-sd-dialog .sd-server-row.default { border-left-color: var(--ui-accent); }
 
       .ajna-sd-dialog .sd-server-head {
         display: flex; align-items: center; gap: 8px;
         margin-bottom: 4px;
       }
-      .ajna-sd-dialog .sd-label { font-size: 13px; color: #fff; }
+      .ajna-sd-dialog .sd-label { font-size: 14px; color: var(--ui-ink); }
       .ajna-sd-dialog .sd-server-url {
-        font-size: 11px; color: #88a; word-break: break-all;
+        font-size: 13px; color: var(--ui-info); word-break: break-all;
         margin-bottom: 2px;
       }
-      .ajna-sd-dialog .sd-server-meta { font-size: 11px; color: #888; }
+      .ajna-sd-dialog .sd-server-meta { font-size: 13px; color: var(--ui-dim); }
 
       .ajna-sd-dialog .sd-badge {
         display: inline-block;
-        font-size: 10px;
+        font-size: 12.5px;
         padding: 1px 6px;
-        border-radius: 8px;
-        border: 1px solid #3a3a44;
-        color: #aab;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        border-radius: 4px 12px 12px 4px;
+        border: 1px solid var(--ui-line);
+        color: var(--ui-dim);
       }
-      .ajna-sd-dialog .sd-badge.default { color: #f1c40f; border-color: #6a5520; }
-      .ajna-sd-dialog .sd-badge.online  { color: #6fc8c8; border-color: #245959; }
-      .ajna-sd-dialog .sd-badge.idle    { color: #c8a06f; border-color: #594224; }
-      .ajna-sd-dialog .sd-badge.warn    { color: #e08a3c; border-color: #6a3f18; }
+      .ajna-sd-dialog .sd-badge.default { color: var(--ui-accent); border-color: var(--ui-warn); }
+      .ajna-sd-dialog .sd-badge.online  { color: var(--ui-info); border-color: var(--ui-info); }
+      .ajna-sd-dialog .sd-badge.idle    { color: var(--ui-warn); border-color: var(--ui-warn); }
+      .ajna-sd-dialog .sd-badge.warn    { color: var(--ui-warn); border-color: var(--ui-warn); }
 
       .ajna-sd-dialog .sd-server-actions {
-        min-width: 240px;
+        flex: 1 1 200px;
       }
       .ajna-sd-dialog .sd-action-row,
       .ajna-sd-dialog .sd-login-row {
@@ -431,44 +415,44 @@ export class ServerDialog {
       }
       .ajna-sd-dialog .sd-action-row button,
       .ajna-sd-dialog .sd-login-row button {
-        background: #2c5d8f; color: #fff;
-        border: none; border-radius: 4px;
-        padding: 4px 10px; cursor: pointer;
+        background: var(--ui-accent); color: var(--ui-on);
+        border: none; border-radius: 20px; min-height: 40px;
+        padding: 4px 14px; cursor: pointer;
         font: inherit;
       }
       .ajna-sd-dialog .sd-action-row button:hover,
-      .ajna-sd-dialog .sd-login-row button:hover { background: #356da6; }
+      .ajna-sd-dialog .sd-login-row button:hover { background: var(--ui-accent); color: var(--ui-on); }
       .ajna-sd-dialog .sd-action-row button:disabled,
       .ajna-sd-dialog .sd-login-row button:disabled {
-        background: #2a2a30; color: #555; cursor: not-allowed;
+        background: var(--ui-raised); color: var(--ui-dim); cursor: not-allowed;
       }
-      .ajna-sd-dialog .sd-action-row button.danger { background: #8f3030; }
-      .ajna-sd-dialog .sd-action-row button.danger:hover { background: #a64141; }
+      .ajna-sd-dialog .sd-action-row button.danger { background: var(--ui-danger); color: var(--ui-on-danger); }
+      .ajna-sd-dialog .sd-action-row button.danger:hover { background: var(--ui-danger); color: var(--ui-on-danger); }
 
       .ajna-sd-dialog .sd-login-row input {
         flex: 1; min-width: 100px;
-        background: #0e0e12; color: #eaeaea;
-        border: 1px solid #3a3a44; border-radius: 4px;
+        background: var(--ui-field); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 10px; min-height: 40px;
         padding: 4px 8px; font: inherit;
       }
 
       .ajna-sd-dialog .sd-add-form {
         display: grid;
-        grid-template-columns: 1.5fr 1fr auto;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
         gap: 6px;
       }
       .ajna-sd-dialog .sd-add-form input {
-        background: #0e0e12; color: #eaeaea;
-        border: 1px solid #3a3a44; border-radius: 4px;
+        background: var(--ui-field); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 10px; min-height: 40px;
         padding: 6px 10px; font: inherit;
       }
       .ajna-sd-dialog .sd-add-form button {
-        background: #2c8f5d; color: #fff;
-        border: none; border-radius: 4px;
-        padding: 6px 14px; cursor: pointer;
+        background: var(--ui-accent); color: var(--ui-on);
+        border: none; border-radius: 20px; min-height: 40px;
+        padding: 4px 14px; cursor: pointer;
         font: inherit;
       }
-      .ajna-sd-dialog .sd-add-form button:hover { background: #35a66d; }
+      .ajna-sd-dialog .sd-add-form button:hover { background: var(--ui-accent); color: var(--ui-on); }
     `
     document.head.appendChild(style)
   }

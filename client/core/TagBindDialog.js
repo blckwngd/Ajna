@@ -25,26 +25,26 @@ export class TagBindDialog {
       const root = document.createElement('div')
       root.className = 'tag-bind'
       Object.assign(root.style, {
-        position: 'absolute', left: '12px', right: '12px', bottom: '84px', zIndex: '6',
-        background: 'rgba(0,0,0,0.82)', color: '#fff', borderRadius: '10px', padding: '12px',
-        font: '14px/1.4 system-ui, sans-serif', pointerEvents: 'auto',
+        position: 'absolute', left: '12px', right: '12px', bottom: '10px', zIndex: '1020',
+        background: 'var(--ui-panel)', color: 'var(--ui-ink)', borderRadius: '4px 16px 16px 4px', borderLeft: '6px solid var(--ui-tech)', padding: '14px',
+        font: '15px/1.4 var(--ui-font)', pointerEvents: 'auto',
       })
       const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-      const btn = (cls, label, bg) => `<button type="button" class="${cls}" style="flex:1 1 45%;padding:9px;border:0;border-radius:8px;background:${bg};color:#fff;font:inherit">${esc(label)}</button>`
-      let offer = btn('tb-new', t('Neues Objekt an diesem Tag'), '#1d4ed8')
+      const btn = (cls, label, primary) => `<button type="button" class="sc-btn ${primary ? 'sc-btn-primary ' : ''}${cls}" style="flex:1 1 45%;--ui-accent:var(--ui-tech)">${esc(label)}</button>`
+      let offer = btn('tb-new', t('Neues Objekt an diesem Tag'), true)
       if (marked) {
-        if (!marked.hasAnchor) offer += btn('tb-bind', t('An „{name}“ binden', { name: marked.name }), '#0f766e')
-        else if (marked.locked) offer += btn('tb-extend', t('Verankerung von „{name}“ erweitern', { name: marked.name }), '#0f766e')
+        if (!marked.hasAnchor) offer += btn('tb-bind', t('An „{name}“ binden', { name: marked.name }))
+        else if (marked.locked) offer += btn('tb-extend', t('Verankerung von „{name}“ erweitern', { name: marked.name }))
         else offer += `<div style="flex:1 1 100%;opacity:.8">${esc(t('Zum Erweitern von „{name}“ einen bekannten Tag mit ins Bild nehmen.', { name: marked.name }))}</div>`
       }
       root.innerHTML =
         `<div style="font-weight:600;margin-bottom:6px">${esc(t('Unbekannter Tag'))} · ${esc(dict)} · ID ${id}</div>` +
         `<label style="display:flex;align-items:center;gap:8px;margin-bottom:6px">${esc(t('Kante (mm)'))}` +
-        `<input class="tb-size" type="number" inputmode="decimal" min="10" max="1000" step="1" value="${defaultMm}" style="width:80px;padding:6px;border-radius:6px;border:1px solid #666;background:#111;color:#fff;font:inherit"></label>` +
+        `<input class="tb-size" type="number" inputmode="decimal" min="10" max="1000" step="1" value="${defaultMm}" style="width:80px;min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--ui-line);background:var(--ui-field);color:var(--ui-ink);font:inherit"></label>` +
         `<label class="tb-name-row" style="display:flex;align-items:center;gap:8px;margin-bottom:8px">${esc(t('Name'))}` +
-        `<input class="tb-name" type="text" value="${esc(t('Tag {id}', { id }))}" style="flex:1;padding:6px;border-radius:6px;border:1px solid #666;background:#111;color:#fff;font:inherit"></label>` +
+        `<input class="tb-name" type="text" value="${esc(t('Tag {id}', { id }))}" style="flex:1;min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--ui-line);background:var(--ui-field);color:var(--ui-ink);font:inherit"></label>` +
         `<div style="display:flex;flex-wrap:wrap;gap:8px">${offer}` +
-        btn('tb-ignore', t('Ignorieren'), '#334155') + btn('tb-cancel', t('Abbrechen'), '#334155') + `</div>`
+        btn('tb-ignore', t('Ignorieren')) + btn('tb-cancel', t('Abbrechen')) + `</div>`
       this.parent.appendChild(root)
       this._root = root
       this._resolve = resolve

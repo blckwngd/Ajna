@@ -80,7 +80,7 @@ const fill = (tpl, { z, x, y }) => tpl.replace('{z}', z).replace('{x}', x).repla
  * @returns {Promise<Record<string, Array>>} Layer-Name → Features
  *          (GeoJSON-artig: { type, geometry:{type,coordinates}, properties })
  */
-async function fetchTile(tile) {
+export async function fetchTile(tile) {
   const key = `${tile.z}/${tile.x}/${tile.y}`
   const hit = tileCache.get(key)
   if (hit && Date.now() - hit.ts < TTL_MS) return hit.layers

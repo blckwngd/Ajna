@@ -121,16 +121,16 @@ export function injectKarmaStyles() {
   const el = document.createElement('style')
   el.id = KARMA_STYLE_ID
   el.textContent = `
-  .ajna-karma{display:block;font:12px system-ui,sans-serif}
-  .ajna-karma .ak-sterne{font-size:17px;line-height:1.2;letter-spacing:2px;color:#f1c40f}
-  .ajna-karma .ak-sterne .ak-leer{color:#4a4a55}
+  .ajna-karma{display:block;font: 13.5px var(--ui-font)}
+  .ajna-karma .ak-sterne{font-size: 17px;line-height:1.2;color: var(--ui-accent)}
+  .ajna-karma .ak-sterne .ak-leer{color: var(--ui-dim)}
   .ajna-karma .ak-balken{position:relative;height:7px;margin:5px 0 3px;border-radius:4px;
-    background:#2b2b33;overflow:hidden}
+    background: var(--ui-raised);overflow:hidden}
   .ajna-karma .ak-ist{position:absolute;inset:0 auto 0 0;border-radius:4px;
-    background:linear-gradient(90deg,#c9a227,#f1c40f)}
+    background: var(--ui-panel)}
   .ajna-karma .ak-zahlen{display:flex;justify-content:space-between;
-    font:11px ui-monospace,Menlo,Consolas,monospace;color:#8b8b96}
-  .ajna-karma .ak-satz{margin-top:5px;font:11px/1.45 system-ui,sans-serif;color:#7f8796}`
+    font: 13px var(--ui-font);color: var(--ui-dim)}
+  .ajna-karma .ak-satz{margin-top:5px;font: 13px/1.45 var(--ui-font);color: var(--ui-dim)}`
   document.head.appendChild(el)
 }
 

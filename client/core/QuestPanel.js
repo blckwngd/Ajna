@@ -21,6 +21,7 @@
 // `onAction` meldet, was der Spieler ausgelöst hat, `onReload` holt nach.
 // Übersetzt wird in core/questMapping.js, nicht hier.
 
+import { icon } from './icons.js'
 import { getFabBar } from './FabBar.js'
 import { t } from './i18n.js'
 import { klickDaneben } from './klickDaneben.js'
@@ -35,22 +36,22 @@ const KEY_TAB = 'ajna.quests.tab'
  * hängen daran, WER fragt, nicht am Datensatz allein.
  */
 export const QUEST_STATES = {
-  offen:      { label: 'Offen',        tab: 'verfuegbar', farbe: '#4a9d5f' },
-  angeboten:  { label: 'Angeboten',    tab: 'verfuegbar', farbe: '#c58b2b' },
-  angenommen: { label: 'Angenommen',   tab: 'aktiv',      farbe: '#2c5d8f' },
-  eingereicht:{ label: 'Wird geprüft', tab: 'aktiv',      farbe: '#6b5ba8' },
-  pruefung:   { label: 'Zu prüfen',    tab: 'pruefen',    farbe: '#a8562b' },
+  offen:      { label: 'Offen',        tab: 'verfuegbar', farbe: 'var(--ui-good)' },
+  angeboten:  { label: 'Angeboten',    tab: 'verfuegbar', farbe: 'var(--ui-warn)' },
+  angenommen: { label: 'Angenommen',   tab: 'aktiv',      farbe: 'var(--ui-info)' },
+  eingereicht:{ label: 'Wird geprüft', tab: 'aktiv',      farbe: 'var(--ui-game)' },
+  pruefung:   { label: 'Zu prüfen',    tab: 'pruefen',    farbe: 'var(--ui-people)' },
   // ABGESCHLOSSEN IST NICHT AKTIV. „Aktiv" ist die Liste dessen, woran man
   // gerade arbeitet — ein erledigter Auftrag stand dort und verstopfte sie,
   // ohne dass man etwas mit ihm tun konnte. Er bleibt unter „Meine" auffindbar,
   // wenn er einem gehört; dass er fertig ist, sagt eine Meldung im Verlauf
   // (siehe MobileShell._questStandMelden).
-  erledigt:   { label: 'Erledigt',     tab: 'meine',      farbe: '#5a6068' },
-  abgelaufen: { label: 'Abgelaufen',   tab: 'meine',      farbe: '#8a3b3b' },
-  entwurf:    { label: 'Entwurf',      tab: 'meine',      farbe: '#5a6068' },
+  erledigt:   { label: 'Erledigt',     tab: 'meine',      farbe: 'var(--ui-dim)' },
+  abgelaufen: { label: 'Abgelaufen',   tab: 'meine',      farbe: 'var(--ui-bad)' },
+  entwurf:    { label: 'Entwurf',      tab: 'meine',      farbe: 'var(--ui-dim)' },
   // Ein noch nicht ausgeschriebener Auftrag, den sein Autor selbst durchspielen
   // darf. Bleibt unter „Meine" — dort sucht ihn, wer ihn geschrieben hat.
-  probe:      { label: 'Probelauf',    tab: 'meine',      farbe: '#6b5ba8' },
+  probe:      { label: 'Probelauf',    tab: 'meine',      farbe: 'var(--ui-game)' },
 }
 
 const TABS = [
@@ -289,7 +290,7 @@ export class QuestPanel {
     b.className = 'ajna-quest-launcher'
     b.type = 'button'
     b.title = 'Aufträge'
-    b.innerHTML = `<span aria-hidden="true">📜</span><span class="qp-badge" hidden></span>`
+    b.innerHTML = `${icon('quests', 26)}<span class="qp-badge" hidden></span>`
     this.parent.appendChild(b)
     this.fab = b
     this._badgeEl = b.querySelector('.qp-badge')
@@ -346,14 +347,14 @@ export class QuestPanel {
     const ov = document.createElement('div')
     ov.className = 'ajna-quest-overlay'
     ov.innerHTML = `
-      <div class="ajna-quest" role="dialog" aria-modal="true" aria-label="${esc(t('Aufträge'))}">
-        <header>
+      <div class="ajna-quest ui-sheet" role="dialog" aria-modal="true" aria-label="${esc(t('Aufträge'))}">
+        <header class="ui-head">
           <button class="qp-back" type="button" aria-label="${esc(t('Zurück'))}" hidden>‹</button>
           <h3 data-role="titel">${esc(t('Aufträge'))}</h3>
           <button class="qp-reload" type="button" aria-label="${esc(t('Aktualisieren'))}" title="${esc(t('Aktualisieren'))}">⟳</button>
-          <button class="qp-close" type="button" aria-label="${esc(t('Schließen'))}">×</button>
+          <button class="qp-close" type="button" aria-label="${esc(t('Schließen'))}">✕</button>
         </header>
-        <div class="qp-tabs" role="tablist" data-role="tabs"></div>
+        <div class="qp-tabs ui-tabs" role="tablist" data-role="tabs"></div>
         <div class="qp-body" data-role="body"></div>
       </div>`
     klickDaneben(ov, () => this.close())
@@ -455,7 +456,7 @@ export class QuestPanel {
     return `<div class="qp-row" data-id="${esc(q.id)}">
       <div class="qp-row-kopf">
         <span class="qp-titel">${esc(q.titel)}</span>
-        <span class="qp-status" style="background:${st.farbe}">${esc(t(st.label))}</span>
+        <span class="qp-status" style="background: ${st.farbe}">${esc(t(st.label))}</span>
       </div>
       <div class="qp-kurz">${esc(q.kurz || '')}</div>
       <div class="qp-meta">
@@ -500,7 +501,7 @@ export class QuestPanel {
       <div class="qp-detail">
         <div class="qp-row-kopf">
           <span class="qp-titel gross">${esc(q.titel)}</span>
-          <span class="qp-status" style="background:${st.farbe}">${esc(t(st.label))}</span>
+          <span class="qp-status" style="background: ${st.farbe}">${esc(t(st.label))}</span>
         </div>
         <div class="qp-von">${esc(t('von'))} ${esc(q.quelle || t('unbekannt'))}${q.einreicher ? ` · ${esc(t('eingereicht von'))} ${esc(q.einreicher)}` : ''}</div>
         <p class="qp-text">${esc(q.text || q.kurz || '')}</p>
@@ -710,101 +711,83 @@ export class QuestPanel {
     /* Auslöser — Reihe der schwebenden Knöpfe: 🎒 +16, 💬 +80, 🧭 +144, 📜 +208 */
     .ajna-quest-launcher{position:fixed;right:18px;
       bottom:calc(var(--tabbar-height,0px) + var(--safe-bottom,env(safe-area-inset-bottom,0px)) + 208px);
-      z-index:5500;width:44px;height:44px;border-radius:50%;border:1px solid #3a3a44;
-      background:rgba(24,24,30,.92);color:#eaeaea;font-size:20px;line-height:1;cursor:pointer;
-      box-shadow:0 6px 22px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+      z-index:5500;width:44px;height:44px;border-radius:50%;border: 1px solid var(--ui-line);
+      background: var(--ui-panel);color: var(--ui-ink);font-size: 20px;line-height:1;cursor:pointer;
+      box-shadow: 0 6px 22px var(--ui-shadow);display:flex;align-items:center;justify-content:center}
     .ajna-quest-launcher:active{transform:scale(.96)}
     .ajna-quest-launcher .qp-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;
-      padding:0 4px;border-radius:9px;background:#e0533b;color:#fff;
-      font:600 11px system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
+      padding:0 4px;border-radius:9px;background: var(--ui-danger);color: var(--ui-on-danger);
+      font: 600 13px var(--ui-font);display:flex;align-items:center;justify-content:center}
     .ajna-quest-launcher .qp-badge[hidden]{display:none}
 
-    .ajna-quest-overlay{position:fixed;inset:0;z-index:6100;background:rgba(0,0,0,.45);
+    .ajna-quest-overlay{--ui-accent:var(--ui-game);position:fixed;inset:0;z-index:6100;background: var(--ui-scrim);
       display:flex;align-items:flex-end;justify-content:center}
     .ajna-quest{width:100%;max-width:560px;max-height:min(76vh,620px);display:flex;flex-direction:column;
-      background:rgba(18,18,22,.98);color:#eaeaea;border:1px solid #34343e;border-bottom:none;
-      border-radius:14px 14px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.5);
-      padding-bottom:calc(var(--safe-bottom,env(safe-area-inset-bottom,0px)))}
-    .ajna-quest header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #2b2b33}
-    .ajna-quest header h3{margin:0;font:600 15px system-ui,sans-serif;flex:1 1 auto}
-    .ajna-quest header button{background:none;border:none;color:#b8b8c0;font-size:20px;
-      line-height:1;cursor:pointer;padding:0 6px}
-    .ajna-quest header button:hover{color:#fff}
-    .ajna-quest header .qp-back[hidden]{display:none}
+      box-shadow: 0 -8px 40px var(--ui-shadow)}
 
-    .ajna-quest .qp-tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid #2b2b33}
-    .ajna-quest .qp-tabs[hidden]{display:none}
-    .ajna-quest .qp-tabs button{flex:1 1 0;background:none;border:none;border-bottom:2px solid transparent;
-      color:#9b9ba6;font:13px system-ui,sans-serif;padding:8px 4px 7px;cursor:pointer;
-      display:flex;align-items:center;justify-content:center;gap:6px}
-    .ajna-quest .qp-tabs button.on{color:#fff;border-bottom-color:#2c5d8f}
-    .ajna-quest .qp-count{min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#33343e;
-      color:#d6d9e0;font:600 10px/17px system-ui,sans-serif;text-align:center}
-    .ajna-quest .qp-tabs button.on .qp-count{background:#2c5d8f;color:#fff}
+    .ajna-quest .qp-count{min-width:17px;height:17px;padding:0 4px;border-radius:9px;background: var(--ui-hover);
+      color: var(--ui-ink);font: 600 12.5px/17px var(--ui-font);text-align:center}
+    .ajna-quest .qp-tabs button.on .qp-count{background: var(--ui-on);color: var(--ui-accent)}
 
     .ajna-quest .qp-body{overflow-y:auto;padding:8px 10px 12px;flex:1;-webkit-overflow-scrolling:touch}
-    .ajna-quest .qp-leer{opacity:.55;font:13px system-ui,sans-serif;text-align:center;padding:32px 0}
+    .ajna-quest .qp-leer{opacity:.55;font: 14px var(--ui-font);text-align:center;padding:32px 0}
     .ajna-quest .qp-neu{width:100%;margin:2px 0 8px}
-    .ajna-quest .qp-laedt{font:12px system-ui,sans-serif;color:#8b8b96;padding:4px 2px 8px}
-    .ajna-quest .qp-fehler{font:12px system-ui,sans-serif;color:#e08a6b;padding:6px 8px;margin:2px 0 8px;
-      border-radius:7px;background:rgba(224,138,107,.1);border:1px solid rgba(224,138,107,.3)}
+    .ajna-quest .qp-laedt{font: 13.5px var(--ui-font);color: var(--ui-dim);padding:4px 2px 8px}
+    .ajna-quest .qp-fehler{font: 13.5px var(--ui-font);color: var(--ui-bad);padding:6px 8px;margin:2px 0 8px;
+      border-radius: 4px 12px 12px 4px;background: color-mix(in srgb, var(--ui-bad) 12%, transparent);border: 1px solid var(--ui-bad)}
     .ajna-quest .qp-fehler[hidden]{display:none}
-    .ajna-quest .qp-hinweis{font:12px system-ui,sans-serif;color:#c9a227;padding:6px 8px;margin-bottom:10px;
-      border-radius:7px;background:rgba(201,162,39,.1)}
-    .ajna-quest .qp-eingereicht{background:rgba(255,255,255,.04);border-radius:8px;padding:8px 10px}
-    .ajna-quest .qp-eingereicht div{margin-top:3px;color:#c8c8d0}
+    .ajna-quest .qp-hinweis{font: 13.5px var(--ui-font);color: var(--ui-warn);padding:6px 8px;margin-bottom:10px;
+      border-radius: 4px 12px 12px 4px;background: color-mix(in srgb, var(--ui-warn) 12%, transparent)}
+    .ajna-quest .qp-eingereicht{background: var(--ui-tint);border-radius: 4px 12px 12px 4px;padding:8px 10px}
+    .ajna-quest .qp-eingereicht div{margin-top:3px;color: var(--ui-ink)}
     .ajna-quest .qp-notiz{font-style:italic}
     .ajna-quest .qp-reload[hidden]{display:none}
     .ajna-quest .qp-belege{margin-bottom:10px}
     .ajna-quest .qp-belege:empty{display:none}
-    .ajna-quest .qp-belege-kopf{font:12px system-ui,sans-serif;color:#9aa0a6;margin-bottom:5px}
+    .ajna-quest .qp-belege-kopf{font: 13.5px var(--ui-font);color: var(--ui-dim);margin-bottom:5px}
     .ajna-quest .qp-belege-reihe{display:flex;gap:6px;flex-wrap:wrap}
-    .ajna-quest .qp-belege-reihe img{width:96px;height:72px;object-fit:cover;border-radius:6px;
-      display:block;background:rgba(255,255,255,.06)}
-    .ajna-quest .qp-bildstand{font:12px system-ui,sans-serif;color:#9aa0a6;margin:-4px 0 10px}
+    .ajna-quest .qp-belege-reihe img{width:96px;height:72px;object-fit:cover;border-radius: 4px 12px 12px 4px;
+      display:block;background: var(--ui-tint)}
+    .ajna-quest .qp-bildstand{font: 13.5px var(--ui-font);color: var(--ui-dim);margin:-4px 0 10px}
     .ajna-quest .qp-bildstand[hidden]{display:none}
-    .ajna-quest input[type=file]{font:13px system-ui,sans-serif;color:#c8c8d0;width:100%}
-    .ajna-quest .qp-feld{display:block;font:12px system-ui,sans-serif;color:#9b9ba6;margin-bottom:12px}
+    .ajna-quest input[type=file]{font: 14px var(--ui-font);color: var(--ui-ink);width:100%}
+    .ajna-quest .qp-feld{display:block;font: 13.5px var(--ui-font);color: var(--ui-dim);margin-bottom:12px}
     .ajna-quest .qp-feld textarea{display:block;width:100%;margin-top:5px;box-sizing:border-box;
-      background:#16161b;border:1px solid #33343e;border-radius:7px;color:#e6e6ea;
-      font:13px system-ui,sans-serif;padding:7px 9px;resize:vertical}
-    .ajna-quest .qp-feld textarea:focus{outline:none;border-color:#2c5d8f}
+      background: var(--ui-panel);border: 1px solid var(--ui-line);border-radius: 10px;color: var(--ui-ink);
+      font: 14px var(--ui-font);padding:7px 9px;resize:vertical}
+    .ajna-quest .qp-feld textarea:focus{outline: none;border-color: var(--ui-accent)}
 
     .ajna-quest .qp-row{padding:9px 10px;margin:5px 0;border-radius:9px;cursor:pointer;
-      background:rgba(255,255,255,.035);border:1px solid #2b2b33}
-    .ajna-quest .qp-row:hover{background:rgba(255,255,255,.07);border-color:#3a3a44}
+      background: var(--ui-tint);border: 1px solid var(--ui-line)}
+    .ajna-quest .qp-row:hover{background: var(--ui-raised);border-color: var(--ui-line)}
     .ajna-quest .qp-row-kopf{display:flex;align-items:baseline;gap:8px}
-    .ajna-quest .qp-titel{font:600 14px system-ui,sans-serif;flex:1 1 auto}
-    .ajna-quest .qp-titel.gross{font-size:16px}
-    .ajna-quest .qp-status{flex:0 0 auto;border-radius:5px;padding:2px 7px;color:#fff;
-      font:600 10px system-ui,sans-serif;white-space:nowrap}
-    .ajna-quest .qp-kurz{margin-top:3px;font:12px system-ui,sans-serif;color:#a8a8b4}
+    .ajna-quest .qp-titel{font: 600 14px var(--ui-font);flex:1 1 auto}
+    .ajna-quest .qp-titel.gross{font-size: 16px}
+    .ajna-quest .qp-status{flex:0 0 auto;border-radius: 4px 12px 12px 4px;padding:2px 7px;color: var(--ui-ink);
+      font: 600 12.5px var(--ui-font);white-space:nowrap}
+    .ajna-quest .qp-kurz{margin-top:3px;font: 13.5px var(--ui-font);color: var(--ui-dim)}
     .ajna-quest .qp-meta{margin-top:6px;display:flex;flex-wrap:wrap;gap:10px;
-      font:11px system-ui,sans-serif;color:#8b8b96}
-    .ajna-quest .qp-warn{color:#e08a6b}
+      font: 13px var(--ui-font);color: var(--ui-dim)}
+    .ajna-quest .qp-warn{color: var(--ui-bad)}
 
     .ajna-quest .qp-detail{padding:4px 2px}
-    .ajna-quest .qp-von{margin-top:4px;font:11px system-ui,sans-serif;color:#8b8b96}
-    .ajna-quest .qp-text{margin:10px 0 12px;font:13px/1.5 system-ui,sans-serif;color:#d2d2da}
+    .ajna-quest .qp-von{margin-top:4px;font: 13px var(--ui-font);color: var(--ui-dim)}
+    .ajna-quest .qp-text{margin:10px 0 12px;font: 14px/1.5 var(--ui-font);color: var(--ui-ink)}
     .ajna-quest .qp-fakten{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0 0 12px;
-      font:12px system-ui,sans-serif}
-    .ajna-quest .qp-fakten dt{color:#8b8b96}
-    .ajna-quest .qp-fakten dd{margin:0;color:#e2e2e8}
-    .ajna-quest .qp-anf{margin-bottom:14px;font:12px system-ui,sans-serif}
-    .ajna-quest .qp-anf span{color:#8b8b96}
-    .ajna-quest .qp-anf ul{margin:4px 0 0;padding-left:18px;color:#d2d2da}
+      font: 13.5px var(--ui-font)}
+    .ajna-quest .qp-fakten dt{color: var(--ui-dim)}
+    .ajna-quest .qp-fakten dd{margin:0;color: var(--ui-ink)}
+    .ajna-quest .qp-anf{margin-bottom:14px;font: 13.5px var(--ui-font)}
+    .ajna-quest .qp-anf span{color: var(--ui-dim)}
+    .ajna-quest .qp-anf ul{margin:4px 0 0;padding-left:18px;color: var(--ui-ink)}
     .ajna-quest .qp-aktionen{display:flex;flex-wrap:wrap;gap:8px}
-    .ajna-quest .qp-btn{flex:1 1 auto;min-height:40px;border-radius:9px;border:1px solid #3a3a44;
-      background:#26262e;color:#e2e2e8;font:600 13px system-ui,sans-serif;cursor:pointer;padding:0 14px}
-    .ajna-quest .qp-btn:hover{background:#30303a}
-    .ajna-quest .qp-btn.primaer{background:#2c5d8f;border-color:#3a78b6;color:#fff}
-    .ajna-quest .qp-btn.primaer:hover{background:#356da6}
+    .ajna-quest .qp-btn{flex:1 1 auto;min-height:40px;border-radius: 20px;border: 1px solid var(--ui-line);
+      background: var(--ui-raised);color: var(--ui-ink);font: 600 14px var(--ui-font);cursor:pointer;padding:0 14px}
+    .ajna-quest .qp-btn:hover{background: var(--ui-hover)}
+    .ajna-quest .qp-btn.primaer{background: var(--ui-accent);border-color: var(--ui-accent);color: var(--ui-on)}
+    .ajna-quest .qp-btn.primaer:hover{background: var(--ui-accent); color: var(--ui-on);}
 
-    @media (max-width:480px){
-      .ajna-quest .qp-titel{font-size:13px}
-      .ajna-quest .qp-text{font-size:12px}
-      .ajna-quest .qp-btn{font-size:12px;min-height:38px}
-    }`
+`
     document.head.appendChild(s)
   }
 }

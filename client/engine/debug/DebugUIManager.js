@@ -135,12 +135,12 @@ export class DebugUIManager {
         position: absolute; top: 10px; right: 10px;
         width: 300px; max-height: calc(100vh - 20px);
         overflow-y: auto;
-        background: rgba(18,18,22,0.92);
-        color: #eaeaea;
-        font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+        background: var(--ui-panel);
+        color: var(--ui-ink);
+        font: 13.5px/1.4 var(--ui-font);
         padding: 10px 12px;
         border-radius: 8px;
-        box-shadow: 0 6px 24px rgba(0,0,0,0.4);
+        box-shadow: 0 6px 24px var(--ui-shadow);
         z-index: 2000;
       }
       #debugPanel .dbg-header {
@@ -148,26 +148,22 @@ export class DebugUIManager {
       }
       #debugPanel .dbg-header h3 {
         margin: 0 0 8px;
-        font-size: 13px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #f1c40f;
+        font-size: 14px;
+        color: var(--ui-accent);
       }
       #debugPanel .dbg-close {
-        background: transparent; color: #aab; border: none;
+        background: transparent; color: var(--ui-dim); border: none;
         font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px;
       }
-      #debugPanel .dbg-close:hover { color: #fff; }
+      #debugPanel .dbg-close:hover { color: var(--ui-ink); }
       #debugPanel h4 {
         margin: 0 0 6px;
-        font-size: 11px;
-        color: #aab;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        font-size: 13px;
+        color: var(--ui-dim);
       }
       #debugPanel .dbg-section {
         padding: 8px 0;
-        border-top: 1px solid rgba(255,255,255,0.08);
+        border-top: 1px solid var(--ui-line);
       }
       #debugPanel .dbg-section:first-of-type { border-top: none; }
       #debugPanel .dbg-inline {
@@ -186,12 +182,12 @@ export class DebugUIManager {
         gap: 4px 8px; align-items: center;
         margin-bottom: 6px;
       }
-      #debugPanel .dbg-grid label { color: #aab; }
+      #debugPanel .dbg-grid label { color: var(--ui-dim); }
       #debugPanel input[type=number],
       #debugPanel .dbg-select {
         width: 100%; box-sizing: border-box;
-        background: #15151a; color: #eaeaea;
-        border: 1px solid #2a2a32; border-radius: 4px;
+        background: var(--ui-panel); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 4px;
         padding: 3px 6px; font: inherit;
       }
       #debugPanel .dbg-buttons {
@@ -199,52 +195,52 @@ export class DebugUIManager {
       }
       #debugPanel .dbg-btn {
         flex: 1; padding: 5px 8px; cursor: pointer;
-        background: #2a2a32; color: #eaeaea;
-        border: 1px solid #3a3a44; border-radius: 4px;
+        background: var(--ui-raised); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 4px;
         font: inherit;
       }
-      #debugPanel .dbg-btn:hover { background: #34343d; }
+      #debugPanel .dbg-btn:hover { background: var(--ui-hover); }
       #debugPanel .dbg-btn:disabled { opacity: 0.5; cursor: default; }
       #debugPanel .dbg-btn-primary {
-        background: #2c5d8f; border-color: #3a78b6;
+        background: var(--ui-accent); color: var(--ui-on); border-color: var(--ui-accent);
       }
-      #debugPanel .dbg-btn-primary:hover { background: #356da6; }
+      #debugPanel .dbg-btn-primary:hover { background: var(--ui-accent); color: var(--ui-on); }
       #debugPanel .dbg-readout {
         margin: 0; padding: 4px 6px;
-        background: #15151a; border-radius: 4px;
+        background: var(--ui-panel); border-radius: 4px;
         white-space: pre-wrap;
-        color: #cde;
+        color: var(--ui-info);
       }
       #debugPanel .dbg-counter {
-        font-weight: bold; color: #f1c40f;
+        font-weight: bold; color: var(--ui-accent);
       }
       #debugPanel .dbg-badge {
-        font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase;
+        font-size: 12.5px;
         padding: 2px 8px; border-radius: 10px;
-        background: #444;
+        background: var(--ui-hover);
       }
-      #debugPanel .dbg-badge.real  { background: #2a7a2a; color: #fff; }
-      #debugPanel .dbg-badge.dummy { background: #a67014; color: #fff; }
+      #debugPanel .dbg-badge.real  { background: color-mix(in srgb, var(--ui-good) 30%, transparent); color: var(--ui-ink); }
+      #debugPanel .dbg-badge.dummy { background: color-mix(in srgb, var(--ui-warn) 30%, transparent); color: var(--ui-ink); }
       #debugPanel .dbg-hint {
-        margin: 4px 0 0; font-size: 11px; color: #888;
+        margin: 4px 0 0; font-size: 13px; color: var(--ui-dim);
       }
       #debugPanel .dbg-list-header h4 { margin: 0; }
       #debugPanel .dbg-object-list {
         max-height: 140px; overflow-y: auto;
         margin-top: 4px;
-        background: #15151a; border-radius: 4px;
+        background: var(--ui-panel); border-radius: 4px;
       }
       #debugPanel .dbg-object-row {
         padding: 3px 6px; cursor: pointer;
-        border-bottom: 1px solid rgba(255,255,255,0.05);
+        border-bottom: 1px solid var(--ui-line);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       #debugPanel .dbg-object-row:last-child { border-bottom: none; }
       #debugPanel .dbg-object-row:hover {
-        background: #2a2a32; color: #f1c40f;
+        background: var(--ui-raised); color: var(--ui-accent);
       }
       #debugPanel .dbg-object-empty {
-        padding: 6px; color: #777; font-style: italic; text-align: center;
+        padding: 6px; color: var(--ui-dim); font-style: italic; text-align: center;
       }
     `
     document.head.appendChild(style)

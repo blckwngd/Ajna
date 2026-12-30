@@ -1,4 +1,4 @@
-// QuickActions — Schnellzugriff-Knöpfe am rechten Bildschirmrand für das aktuell
+// QuickActions — Schnellzugriff-Knöpfe am unteren Bildschirmrand für das aktuell
 // ANVISIERTE oder GELOCKTE Objekt (3D- und AR-Ansicht).
 //
 // Zeigt die ersten `max` Interaktionen aus DERSELBEN Liste wie das Kontextmenü
@@ -7,8 +7,6 @@
 //
 // Reine Anzeige + Auslösen: den Fokus liefert der Aufrufer via setTarget(),
 // die Wirkung läuft über den injizierten onAction-Callback.
-
-const STYLE_ID = 'ajna-quickactions-style'
 
 export class QuickActions {
   /**
@@ -23,7 +21,6 @@ export class QuickActions {
     this._el = null
     this._record = null
     this._sig = null
-    this._injectStyles()
   }
 
   /**
@@ -60,10 +57,10 @@ export class QuickActions {
   _render(record, actions) {
     const el = this._ensure()
     el.textContent = ''
-    for (const a of actions) {
+    for (const [i, a] of actions.entries()) {
       const btn = document.createElement('button')
       btn.type = 'button'
-      btn.className = 'ajna-qa-btn'
+      btn.className = i ? 'sc-btn' : 'sc-btn sc-btn-primary'
       btn.textContent = a.label          // Nutzertext → textContent, kein HTML
       btn.title = a.label
       btn.addEventListener('click', (ev) => {
@@ -82,24 +79,4 @@ export class QuickActions {
   }
 
   dispose() { this._el?.remove(); this._el = null; this._record = null; this._sig = null }
-
-  _injectStyles() {
-    if (document.getElementById(STYLE_ID)) return
-    const css = `
-    .ajna-quickactions{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:1001;
-      display:none;flex-direction:column;gap:8px;align-items:flex-end;max-width:44vw}
-    .ajna-qa-btn{pointer-events:auto;cursor:pointer;
-      background:rgba(0,0,0,.62);color:#fff;border:1px solid rgba(255,255,255,.22);
-      border-radius:10px;padding:10px 14px;font:13px system-ui,sans-serif;
-      backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
-      box-shadow:0 4px 16px rgba(0,0,0,.45);
-      max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-      min-height:40px}
-    .ajna-qa-btn:active{transform:scale(.96);background:rgba(30,30,38,.85)}
-    @media (max-width:480px){ .ajna-qa-btn{padding:9px 11px;font-size:12px;min-height:38px} }`
-    const el = document.createElement('style')
-    el.id = STYLE_ID
-    el.textContent = css
-    document.head.appendChild(el)
-  }
 }

@@ -13,6 +13,7 @@
 
 import { compassHeadingDeg } from './compassHeading.js'
 import { BOOT_SOURCES } from './nearbyStatus.js'
+import { t } from './i18n.js'
 
 const STYLE_ID = 'ajnaMapGpsStyles'
 
@@ -25,8 +26,10 @@ const STATE = {
 // opts.positionSource: optional shared FusedPositionSource (GPS+UWB). When given,
 // the marker follows that single source (so map and AR agree, UWB-corrected)
 // instead of Leaflet's own geolocation. opts.onActivate: called on first
-// activation (e.g. to start the shared GPS provider).
-export function setupMapGps(map, { onError, positionSource, onActivate } = {}) {
+// activation (e.g. to start the shared GPS provider). opts.button = false: the
+// shell brings its own button; it calls `toggle` and hears about changes
+// through opts.onState.
+export function setupMapGps(map, { onError, positionSource, onActivate, button = true, onState } = {}) {
   injectStyles()
 
   let state = STATE.IDLE
@@ -82,8 +85,8 @@ export function setupMapGps(map, { onError, positionSource, onActivate } = {}) {
     lastShownDeg = null
   }
 
-  const control = createControl(handleClick)
-  map.addControl(control)
+  const control = button ? createControl(handleClick) : null
+  if (control) map.addControl(control)
 
   function handleClick() {
     if (state === STATE.IDLE) {
@@ -156,7 +159,8 @@ export function setupMapGps(map, { onError, positionSource, onActivate } = {}) {
         waitEl = document.createElement('div')
         waitEl.className = 'ajna-gps-wait'
         waitEl.setAttribute('role', 'status')
-        waitEl.innerHTML = '<span class="spin" aria-hidden="true"></span><span>Standort wird gesucht …</span>'
+        waitEl.innerHTML = '<span class="spin" aria-hidden="true"></span><span></span>'
+        waitEl.lastChild.textContent = t('Standort wird gesucht …')
         map.getContainer().appendChild(waitEl)
       }
     } else if (waitEl) { waitEl.remove(); waitEl = null }
@@ -226,7 +230,8 @@ export function setupMapGps(map, { onError, positionSource, onActivate } = {}) {
   }
 
   function updateButton() {
-    const btn = control.getContainer()?.querySelector('.ajna-gps-btn')
+    onState?.(state)
+    const btn = control?.getContainer()?.querySelector('.ajna-gps-btn')
     if (!btn) return
     btn.classList.toggle('is-following', state === STATE.FOLLOWING)
     btn.classList.toggle('is-located', state === STATE.NOT_FOLLOWING)
@@ -239,6 +244,7 @@ export function setupMapGps(map, { onError, positionSource, onActivate } = {}) {
 
   return {
     activate,
+    toggle: handleClick,
     deactivate,
     isActive: () => watchActive,
     getState: () => state
@@ -308,15 +314,15 @@ function injectStyles() {
     .ajna-gps-btn.is-following:hover { background: #356da6; }
 
     .ajna-gps-wait {
-      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      position: absolute; top: var(--ui-map-top, 12px); left: 50%; transform: translateX(-50%);
       z-index: 1000; display: flex; align-items: center; gap: 8px;
       padding: 7px 14px; border-radius: 999px;
-      background: rgba(20,22,28,0.88); color: #fff; font-size: 13px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.35); pointer-events: none; white-space: nowrap;
+      background: var(--ui-panel); color: var(--ui-ink); font-size: 14px;
+      box-shadow: 0 2px 10px var(--ui-shadow); pointer-events: none; white-space: nowrap;
     }
     .ajna-gps-wait .spin {
       width: 12px; height: 12px; border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff;
+      border: 2px solid var(--ui-line); border-top-color: var(--ui-ink);
       animation: ajna-gps-spin 0.9s linear infinite;
     }
     @keyframes ajna-gps-spin { to { transform: rotate(360deg); } }

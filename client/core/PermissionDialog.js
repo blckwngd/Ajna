@@ -24,79 +24,72 @@ export class PermissionDialog {
     style.id = 'ajnaPermissionDialogStyles'
     style.textContent = `
       .ajna-perm-backdrop {
+        --ui-accent: var(--ui-info);
         position: fixed; inset: 0;
-        background: rgba(0,0,0,0.55);
+        background: var(--ui-scrim);
         z-index: 4000;
         display: flex; align-items: center; justify-content: center;
       }
       .ajna-perm-dialog {
-        background: rgba(18,18,22,0.98);
-        color: #eaeaea;
-        border: 1px solid #3a3a44;
-        border-radius: 8px;
-        box-shadow: 0 12px 48px rgba(0,0,0,0.6);
-        font: 12px ui-monospace, Menlo, Consolas, monospace;
+        background: var(--ui-panel);
+        color: var(--ui-ink);
+        border: 1px solid var(--ui-line);
+        border-radius: 4px 12px 12px 4px;
+        box-shadow: 0 12px 48px var(--ui-shadow);
+        font: 13.5px ui-monospace, Menlo, Consolas, monospace;
         width: 560px;
         max-width: 92vw;
         max-height: 88vh;
         overflow: auto;
         padding: 16px 18px;
       }
-      .ajna-perm-dialog h3 {
-        margin: 0 0 4px;
-        font-size: 13px;
-        color: #f1c40f;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
       .ajna-perm-dialog .pd-sub {
-        font-size: 11px; color: #888; margin-bottom: 12px;
+        font-size: 13px; color: var(--ui-dim); margin-bottom: 12px;
       }
       .ajna-perm-dialog h4 {
         margin: 14px 0 6px;
-        font-size: 11px; color: #aab;
-        text-transform: uppercase; letter-spacing: 0.05em;
+        font-size: 13px; color: var(--ui-dim);
       }
       .ajna-perm-dialog .pd-status {
-        font-size: 11px; color: #888; padding: 8px;
+        font-size: 13px; color: var(--ui-dim); padding: 8px;
       }
-      .ajna-perm-dialog .pd-status.error { color: #d05050; }
+      .ajna-perm-dialog .pd-status.error { color: var(--ui-bad); }
       .ajna-perm-dialog .pd-ace {
         display: grid;
         grid-template-columns: 1fr auto;
         gap: 12px;
         align-items: center;
         padding: 8px 10px;
-        background: #15151a;
-        border-radius: 4px;
+        background: var(--ui-panel);
+        border-radius: 4px 12px 12px 4px;
         margin-bottom: 4px;
-        border-left: 3px solid #3a3a44;
+        border-left: 5px solid var(--ui-line);
       }
-      .ajna-perm-dialog .pd-ace.implicit { border-left-color: #6e8db5; }
-      .ajna-perm-dialog .pd-ace.group    { border-left-color: #c08a35; }
-      .ajna-perm-dialog .pd-ace.user     { border-left-color: #4a8c4a; }
-      .ajna-perm-dialog .pd-ace-subject strong { color: #eaeaea; }
+      .ajna-perm-dialog .pd-ace.implicit { border-left-color: var(--ui-info); }
+      .ajna-perm-dialog .pd-ace.group    { border-left-color: var(--ui-warn); }
+      .ajna-perm-dialog .pd-ace.user     { border-left-color: var(--ui-good); }
+      .ajna-perm-dialog .pd-ace-subject strong { color: var(--ui-ink); }
       .ajna-perm-dialog .pd-ace-subject .pd-meta {
-        display: block; font-size: 10px; color: #888;
+        display: block; font-size: 12.5px; color: var(--ui-dim);
       }
       .ajna-perm-dialog .pd-ace-rights {
         margin-top: 2px;
-        font-size: 11px; color: #cde;
+        font-size: 13px; color: var(--ui-info);
       }
       .ajna-perm-dialog .pd-ace-rights .pd-pill {
         display: inline-block;
         padding: 1px 6px;
-        background: #2a2a32;
+        background: var(--ui-raised);
         border-radius: 10px;
         margin-right: 3px;
-        font-size: 10px;
+        font-size: 12.5px;
       }
       .ajna-perm-dialog .pd-ace-rights .pd-pill.interact {
-        background: #2c4d6f; color: #cde;
+        background: color-mix(in srgb, var(--ui-info) 30%, transparent); color: var(--ui-info);
       }
       .ajna-perm-dialog .pd-add {
-        background: #15151a;
-        border-radius: 4px;
+        background: var(--ui-panel);
+        border-radius: 4px 12px 12px 4px;
         padding: 12px;
         margin-top: 8px;
         display: grid;
@@ -105,17 +98,15 @@ export class PermissionDialog {
       }
       .ajna-perm-dialog .pd-add label {
         display: block;
-        font-size: 10px;
-        color: #aab;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        font-size: 12.5px;
+        color: var(--ui-dim);
         margin-bottom: 4px;
       }
       .ajna-perm-dialog .pd-add select,
       .ajna-perm-dialog .pd-add input[type=text] {
         width: 100%; box-sizing: border-box;
-        background: #0d0d12; color: #eaeaea;
-        border: 1px solid #2a2a32; border-radius: 4px;
+        background: var(--ui-field); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 10px; min-height: 40px;
         padding: 4px 6px; font: inherit;
       }
       .ajna-perm-dialog .pd-rights-row {
@@ -124,34 +115,28 @@ export class PermissionDialog {
       }
       .ajna-perm-dialog .pd-rights-row label {
         display: inline-flex; align-items: center; gap: 4px;
-        background: #0d0d12; padding: 4px 8px;
-        border-radius: 4px; cursor: pointer;
-        text-transform: none; letter-spacing: 0;
-        color: #cde; margin: 0;
+        background: var(--ui-field); padding: 4px 8px;
+        border-radius: 4px 12px 12px 4px; cursor: pointer;
+        text-transform: none;
+        color: var(--ui-info); margin: 0;
       }
       .ajna-perm-dialog .pd-interact-row { grid-column: 1 / -1; }
       .ajna-perm-dialog .pd-add-btn-row { grid-column: 1 / -1; }
       .ajna-perm-dialog button {
-        background: #2a2a32; color: #eaeaea;
-        border: 1px solid #3a3a44; border-radius: 4px;
-        padding: 5px 12px; cursor: pointer; font: inherit;
+        background: var(--ui-raised); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 20px; min-height: 40px;
+        padding: 4px 14px; cursor: pointer; font: inherit;
       }
-      .ajna-perm-dialog button:hover { background: #34343d; }
+      .ajna-perm-dialog button:hover { background: var(--ui-hover); }
       .ajna-perm-dialog button:disabled { opacity: 0.4; cursor: default; }
       .ajna-perm-dialog button.primary {
-        background: #2c5d8f; border-color: #3a78b6;
+        background: var(--ui-accent); color: var(--ui-on); border-color: var(--ui-accent);
       }
-      .ajna-perm-dialog button.primary:hover { background: #356da6; }
+      .ajna-perm-dialog button.primary:hover { background: var(--ui-accent); color: var(--ui-on); }
       .ajna-perm-dialog button.danger {
-        background: #642424; border-color: #8c3030;
+        background: var(--ui-danger); color: var(--ui-on-danger); border-color: var(--ui-bad);
       }
-      .ajna-perm-dialog button.danger:hover { background: #7a2c2c; }
-      .ajna-perm-dialog .pd-footer {
-        margin-top: 16px;
-        display: flex; justify-content: flex-end; gap: 8px;
-        border-top: 1px solid rgba(255,255,255,0.08);
-        padding-top: 12px;
-      }
+      .ajna-perm-dialog button.danger:hover { background: var(--ui-danger); color: var(--ui-on-danger); }
     `
     document.head.appendChild(style)
   }
@@ -165,8 +150,8 @@ export class PermissionDialog {
     const backdrop = document.createElement('div')
     backdrop.className = 'ajna-perm-backdrop'
     backdrop.innerHTML = `
-      <div class="ajna-perm-dialog">
-        <h3>Berechtigungen</h3>
+      <div class="ajna-perm-dialog ui-sheet" role="dialog" aria-modal="true">
+        <div class="ui-head"><h3>${t('Berechtigungen')}</h3><button type="button" class="pd-close" aria-label="${t('Schließen')}">✕</button></div>
         <div class="pd-sub">${this._escape(obj?.name || obj?.id || t('Unbenanntes Objekt'))}${renderServerBadge(this.ajna, obj?._origin)}</div>
 
         <h4>Aktuelle Einträge</h4>
@@ -197,16 +182,12 @@ export class PermissionDialog {
             <label><input type="checkbox" value="owner"> owner</label>
           </div>
           <div class="pd-interact-row">
-            <label>Erlaubte Interaktionen <span style="color:#666">(kommagetrennt, <code>*</code> für alle)</span></label>
+            <label>Erlaubte Interaktionen <span style="color: var(--ui-dim)">(kommagetrennt, <code>*</code> für alle)</span></label>
             <input type="text" class="pd-interact" placeholder="z. B. attack, pet">
           </div>
           <div class="pd-add-btn-row" style="text-align:right;">
             <button class="primary pd-add-btn">Hinzufügen</button>
           </div>
-        </div>
-
-        <div class="pd-footer">
-          <button class="pd-close">Schließen</button>
         </div>
       </div>
     `

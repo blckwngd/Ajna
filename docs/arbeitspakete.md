@@ -13,6 +13,25 @@ Stand: 29. September 2026 (Handbuch-Webseite, C-ITS-Brücke)
 
 ## Als Nächstes
 
+### Design der ganzen App — **gebaut am 30.12.2026, Praxistest offen**
+
+Karte, AR, Einstellungen und alle Dialoge haben den Aufbau des Scanners.
+
+| Datei in `client/core/` | Aufgabe |
+|---|---|
+| `theme.js` | Farben für dunkel und hell als `--ui-…`; Wahl unter `ajna.theme`, Ereignis `ajna:theme` |
+| `uiStyles.js` | gemeinsames CSS: `.ui-head` (Titelleiste), `.ui-sheet` (Dialog), `.ui-tabs`, `.sc-btn` |
+| `ViewFrame.js` | Titelleiste, Modusleiste und Kompassband über Karte und AR |
+| `MapCard.js`, `styledMap.js` | Objektkarte unten; Vektorkarte in den Farben des Themes |
+| `icons.js` | Liniensymbole statt Emojis |
+
+Neue Oberfläche nimmt nur `--ui-…`, keine festen Farben. `theme.test.mjs` prüft
+den Kontrast beider Themes und ob jede benutzte Variable existiert. Ein neues
+Theme ist ein Eintrag in `THEMES`.
+
+Offen: am Gerät draußen prüfen; eine Fantasy-Variante gibt es nur als Entwurf,
+gedacht als eigener Client.
+
 ### Scanner — **gebaut am 29.12.2026, am Telefon läuft er, Praxistest offen**
 
 Ersetzt den Reiter „Objekte": `ScannerView.js` (Sichtscheibe, Gesten),

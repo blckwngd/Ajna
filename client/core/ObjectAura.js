@@ -22,8 +22,9 @@ export class ObjectAura {
    *   getFilters liefert die AgentFilters-Instanz — nur sie weiß, wem ein
    *   Source-Name gehört, und damit, ob die Herkunft eines Objekts stimmt.
    */
-  constructor({ parent = document.body, getMe = () => null, getFilters = () => null } = {}) {
+  constructor({ parent = document.body, getMe = () => null, getFilters = () => null, cardParent = parent } = {}) {
     this.parent = parent
+    this.cardParent = cardParent
     this.getMe = getMe
     this.getFilters = getFilters
     this._active = false     // AR-Modus an?
@@ -65,10 +66,7 @@ export class ObjectAura {
   _showReticle() {
     if (!this._reticle) {
       const r = document.createElement('div')
-      r.style.cssText =
-        'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:999;pointer-events:none;' +
-        'width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.7);' +
-        'box-shadow:0 0 4px rgba(0,0,0,.6);background:rgba(255,255,255,.12)'
+      r.className = 'ar-reticle'
       this.parent.appendChild(r)
       this._reticle = r
     }
@@ -86,15 +84,7 @@ export class ObjectAura {
     if (this._card) return this._card
     const el = document.createElement('div')
     el.className = 'ar-object-aura'
-    // Unter dem Kompass-Badge (safe-top + 8), oberhalb der Bildmitte.
-    el.style.cssText =
-      'position:absolute;left:50%;transform:translateX(-50%);' +
-      'top:calc(env(safe-area-inset-top, 0px) + 64px);z-index:1000;pointer-events:none;' +
-      'min-width:150px;max-width:min(86vw,340px);text-align:center;' +
-      'background:rgba(0,0,0,.6);color:#fff;font:13px system-ui,sans-serif;' +
-      'padding:8px 12px;border-radius:11px;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);' +
-      'box-shadow:0 6px 22px rgba(0,0,0,.45)'
-    this.parent.appendChild(el)
+    this.cardParent.appendChild(el)
     this._card = el
     return el
   }
@@ -108,14 +98,14 @@ export class ObjectAura {
     try { emoji = emojiOf(record) || '' } catch {}
 
     const head = document.createElement('div')
-    head.style.cssText = 'font-size:11px;opacity:.75;letter-spacing:.02em'
+    head.className = 'ar-aura-kind'
     head.textContent = `${emoji ? emoji + ' ' : ''}${typeText}`.trim()
 
-    const name = document.createElement('div')
-    name.style.cssText = 'font-size:16px;font-weight:600;margin-top:1px;word-break:break-word'
+    const name = document.createElement('h2')
     name.textContent = record?.name || record?.id || 'Objekt'
 
-    el.append(head, name)
+    el.append(name, head)
+    el.style.setProperty('--ui-accent', `var(--ui-${this.getFilters?.()?.modeOf?.(record) || 'all'})`)
 
     // Chips — nur was vorhanden ist (wächst mit Reputation/Fraktion/Tags).
     const chips = []
@@ -154,10 +144,10 @@ export class ObjectAura {
 
     if (chips.length) {
       const row = document.createElement('div')
-      row.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:7px'
+      row.className = 'ar-aura-chips'
       for (const c of chips) {
         const s = document.createElement('span')
-        s.style.cssText = `font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.1);border-left:3px solid ${c.c}`
+        s.style.setProperty('--c', c.c)
         if (c.title) s.title = c.title
         s.textContent = c.t
         row.appendChild(s)
@@ -169,7 +159,7 @@ export class ObjectAura {
     const note = call?.task || record?.description || record?.state?.note
     if (note) {
       const n = document.createElement('div')
-      n.style.cssText = 'font-size:12px;opacity:.85;margin-top:7px;line-height:1.3'
+      n.className = 'ar-aura-note'
       const s = String(note)
       n.textContent = s.length > 140 ? s.slice(0, 139).trimEnd() + '…' : s
       el.appendChild(n)

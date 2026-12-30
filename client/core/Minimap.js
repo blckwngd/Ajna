@@ -29,6 +29,7 @@
 // gezeichneten Kreis liegt, höchstens OBJ_MAX Stück (die nächsten zuerst),
 // abgeglichen mit OBJ_SYNC_MS statt in jedem Bild.
 
+import { icon } from './icons.js'
 import { makeDraggable } from './draggable.js'
 import { getFabBar } from './FabBar.js'
 import { iconOf } from './Appearance.js'
@@ -369,7 +370,7 @@ export class Minimap {
     this.fab.type = 'button'
     this.fab.className = 'ajna-mm-fab'
     this.fab.title = 'Minimap'
-    this.fab.textContent = '🧭'
+    this.fab.innerHTML = icon('minimap', 26)
     this.container.appendChild(this.fab)
     this.fab.addEventListener('click', () => this.toggle())
     // Erneutes Anmelden unter derselben Kennung ersetzt den Eintrag — _buildDom
@@ -813,10 +814,10 @@ export class Minimap {
     s.textContent = `
     /* Auslöser — Reihe der schwebenden Knöpfe: 🎒 +16, 💬 +80, 🧭 +144 */
     .ajna-mm-fab{position:fixed;right:16px;bottom:${bottom};z-index:5500;
-      width:48px;height:48px;border-radius:50%;border:1px solid #3a3a44;
-      background:rgba(24,24,30,.92);color:#eaeaea;font-size:22px;line-height:1;cursor:pointer;
-      display:flex;align-items:center;justify-content:center;box-shadow:0 6px 22px rgba(0,0,0,.45)}
-    .ajna-mm-fab.active{background:#2c5d8f;border-color:#3a78b6;color:#fff}
+      width:48px;height:48px;border-radius:50%;border: 1px solid var(--ui-line);
+      background: var(--ui-panel);color: var(--ui-ink);font-size: 22px;line-height:1;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;box-shadow: 0 6px 22px var(--ui-shadow)}
+    .ajna-mm-fab.active{background: var(--ui-accent);border-color: var(--ui-accent);color: var(--ui-on)}
     .ajna-mm-fab:active{transform:scale(.96)}
 
     /* Quadratischer Rahmen, runde Scheibe darin. Die vier Ecken des Quadrats
@@ -824,7 +825,7 @@ export class Minimap {
        sitzen die Bedienknöpfe, sie kosten also keine Kartenfläche. */
     .ajna-mm-panel{position:fixed;right:16px;bottom:calc(${bottom} + 60px);z-index:5400;
       width:var(--mm-size);height:var(--mm-size);--mm-size:clamp(124px,30vw,236px);
-      background:transparent;cursor:move;touch-action:none}
+      background: transparent;cursor:move;touch-action:none}
     .ajna-mm-panel[hidden]{display:none}
     /* Angedockt: oben mittig, außerhalb der Sicherheitsabstände. Nicht mehr
        ziehbar — im angedockten Modus IST die Position die Aussage. */
@@ -832,15 +833,15 @@ export class Minimap {
       bottom:auto;right:auto;left:50%;transform:translateX(-50%);cursor:default}
 
     .ajna-mm-disc{position:absolute;inset:0;border-radius:50%;overflow:hidden;
-      background:#12141a;border:2px solid rgba(255,255,255,.20);
-      box-shadow:0 8px 30px rgba(0,0,0,.55), inset 0 0 24px rgba(0,0,0,.45)}
+      background: var(--ui-panel);border: 2px solid var(--ui-line);
+      box-shadow: 0 8px 30px var(--ui-shadow), inset 0 0 24px var(--ui-shadow)}
     /* Die Scheibe hält den Drehwinkel; alles darin bezieht sich darauf. */
     .ajna-mm-disc{--mm-drehung:0deg}
     /* Die Karte dreht sich, der Ausschnitt bleibt. Ein Quadrat, um seinen
        Mittelpunkt gedreht, deckt den einbeschriebenen Kreis in JEDER Lage —
        die 2 % Vergrößerung sind nur gegen Kantenglättung an den vier
        Berührpunkten. */
-    .ajna-mm-canvas{position:absolute;inset:0;background:#12141a;
+    .ajna-mm-canvas{position:absolute;inset:0;background: var(--ui-panel);
       transform:rotate(var(--mm-drehung)) scale(1.02);transform-origin:50% 50%}
     /* Marker und Beschriftungen drehen gegen — die Karte darf sich drehen,
        Schrift nicht.
@@ -860,24 +861,24 @@ export class Minimap {
     /* 11 px vom Rand: ganz unten ist die Kreissehne zu kurz, der Text würde
        an den Seiten abgeschnitten. */
     .ajna-mm-canvas .leaflet-control-attribution{margin:0 0 11px;padding:0 5px;pointer-events:auto;
-      font:8px system-ui,sans-serif;line-height:12px;border-radius:6px;
-      background:rgba(0,0,0,.45);color:#d6d9e0;white-space:nowrap}
-    .ajna-mm-canvas .leaflet-control-attribution a{color:#9dc4ee}
+      font: 8px var(--ui-font);line-height:12px;border-radius:6px;
+      background: var(--ui-scrim);color: var(--ui-ink);white-space:nowrap}
+    .ajna-mm-canvas .leaflet-control-attribution a{color: var(--ui-info)}
 
     /* Eckknöpfe */
     .ajna-mm-chip{position:absolute;width:var(--mm-chip);height:var(--mm-chip);
       --mm-chip:clamp(22px,calc(var(--mm-size) * .15),28px);border-radius:50%;cursor:pointer;
-      border:1px solid #3a3a44;background:rgba(24,24,30,.94);color:#d6d9e0;
-      font:calc(var(--mm-chip) * .54)/1 system-ui,sans-serif;
+      border: 1px solid var(--ui-line);background: var(--ui-panel);color: var(--ui-ink);
+      font: calc(var(--mm-chip) * .54)/1 var(--ui-font);
       display:flex;align-items:center;justify-content:center;
-      padding:0;box-shadow:0 3px 10px rgba(0,0,0,.5);z-index:10}
-    .ajna-mm-chip:hover{color:#fff;background:rgba(44,93,143,.95);border-color:#3a78b6}
+      padding:0;box-shadow: 0 3px 10px var(--ui-shadow);z-index:10}
+    .ajna-mm-chip:hover{color: var(--ui-ink);background: color-mix(in srgb, var(--ui-info) 30%, transparent);border-color: var(--ui-accent)}
     .ajna-mm-chip:active{transform:scale(.92)}
     .ajna-mm-chip.mm-tl{left:-4px;top:-4px}
     .ajna-mm-chip.mm-tr{right:-4px;top:-4px}
     /* − und + brauchen mehr Punktgröße als die Symbole, um gleich groß zu wirken. */
-    .ajna-mm-chip.mm-bl{left:-4px;bottom:-4px;font-size:calc(var(--mm-chip) * .70)}
-    .ajna-mm-chip.mm-br{right:-4px;bottom:-4px;font-size:calc(var(--mm-chip) * .66)}
+    .ajna-mm-chip.mm-bl{left:-4px;bottom:-4px;font-size: calc(var(--mm-chip) * .70)}
+    .ajna-mm-chip.mm-br{right:-4px;bottom:-4px;font-size: calc(var(--mm-chip) * .66)}
 
     /* Kamera-Marke: sitzt fest in der Mitte, nur die Rotation ändert sich.
        Keine CSS-Transition — die Nachführung läuft im Bildtakt, eine
@@ -890,14 +891,14 @@ export class Minimap {
     /* Das SVG trägt feste Maße im Markup — hier auf die Containergröße ziehen,
        sonst schrumpft nur der Rahmen und der Blickkegel bliebe groß. */
     .ajna-mm-self svg{width:100%;height:100%;display:block}
-    .ajna-mm-cone{fill:rgba(80,160,255,.30);stroke:rgba(120,190,255,.65);stroke-width:1}
-    .ajna-mm-dot{fill:#4da3ff;stroke:#fff;stroke-width:1.5}
+    .ajna-mm-cone{fill: var(--ui-info);stroke: var(--ui-info);stroke-width:1}
+    .ajna-mm-dot{fill: var(--ui-info);stroke: var(--ui-ink);stroke-width:1.5}
 
     /* Nur noch die Maßstabs-Angabe: Der Nordschalter ist ein Knopf und bringt
        seine eigene Optik mit (siehe unten). */
     .ajna-mm-radius{position:absolute;left:50%;transform:translateX(-50%);z-index:500;
-      font:600 10px system-ui,sans-serif;color:#eaeaea;pointer-events:none;
-      background:rgba(0,0,0,.45);border-radius:5px;padding:0 5px;white-space:nowrap}
+      font: 600 12.5px var(--ui-font);color: var(--ui-ink);pointer-events:none;
+      background: var(--ui-scrim);border-radius:5px;padding:0 5px;white-space:nowrap}
     .ajna-mm-north{position:absolute;z-index:501}
     /* Der Nordring dreht mit der Karte und trägt die Nadel an den Rand, an dem
        Norden wirklich liegt. Ohne ihn wüsste in einer gedrehten Karte niemand
@@ -909,16 +910,16 @@ export class Minimap {
        über die Schrift. 34 px ist die Grenze, unter der Tippen zum Glücksspiel
        wird. */
     .ajna-mm-north{top:0;left:50%;transform:translateX(-50%);
-      min-width:34px;min-height:34px;padding:0;border:0;background:none;
+      min-width:34px;min-height:34px;padding:0;border: 0;background: none;
       display:flex;align-items:center;justify-content:center;
       pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;
-      font:600 11px system-ui,sans-serif;color:#eaeaea}
+      font: 600 13px var(--ui-font);color: var(--ui-ink)}
     /* Die Marke im Knopf — nur sie ist zu sehen. */
     .ajna-mm-north::before{content:'';position:absolute;left:50%;top:50%;
       width:22px;height:17px;margin:-8.5px 0 0 -11px;
-      border-radius:5px;background:rgba(0,0,0,.45);z-index:-1}
-    .ajna-mm-north.mm-nord-fest::before{background:rgba(80,160,255,.55);
-      box-shadow:0 0 0 1px rgba(160,205,255,.75)}
+      border-radius:5px;background: var(--ui-scrim);z-index:-1}
+    .ajna-mm-north.mm-nord-fest::before{background: var(--ui-info); color: var(--ui-on);
+      box-shadow: 0 0 0 1px rgba(160,205,255,.75)}
     .ajna-mm-north:active{opacity:.7}
 
     /* Nordmarke: das „N" wandert am Rand mit und steht dort, wo Norden
@@ -930,8 +931,8 @@ export class Minimap {
     .ajna-mm-nordmarke{position:absolute;left:50%;top:2px;
       width:16px;height:16px;margin-left:-8px;border-radius:50%;
       display:flex;align-items:center;justify-content:center;
-      font:700 10px system-ui,sans-serif;color:#ffd9d2;
-      background:rgba(190,60,45,.85);box-shadow:0 0 0 1px rgba(0,0,0,.45);
+      font: 700 12.5px var(--ui-font);color: var(--ui-on-danger);
+      background: var(--ui-danger);box-shadow: 0 0 0 1px var(--ui-shadow);
       /* Gegendrehung, damit der Buchstabe aufrecht bleibt, während der Ring
          dreht — ein kopfstehendes N liest niemand. */
       rotate:calc(-1 * var(--mm-drehung))}
@@ -941,31 +942,31 @@ export class Minimap {
     /* Quellenangabe: ausserhalb der Drehung, damit sie waagerecht bleibt. */
     .ajna-mm-attr{position:absolute;left:0;right:0;bottom:11px;z-index:500;
       text-align:center;pointer-events:auto;
-      font:8px system-ui,sans-serif;line-height:12px;color:#d6d9e0;white-space:nowrap}
+      font: 8px var(--ui-font);line-height:12px;color: var(--ui-ink);white-space:nowrap}
     .ajna-mm-attr:empty{display:none}
-    .ajna-mm-radius{bottom:27px;font-weight:500;color:#c9cdd6}
+    .ajna-mm-radius{bottom:27px;font-weight:500;color: var(--ui-ink)}
 
     .ajna-mm-status{position:absolute;inset:0;z-index:600;display:flex;align-items:center;
       justify-content:center;text-align:center;padding:10px;
-      font:12px system-ui,sans-serif;color:#8a8f99;background:rgba(18,18,22,.9)}
+      font: 13.5px var(--ui-font);color: var(--ui-dim);background: var(--ui-panel)}
     .ajna-mm-status[hidden]{display:none}
 
     /* Objekt-Symbole: nur der Glyph, kein Kästchen und kein Name. Ein Schatten
        darunter, damit ein dunkles Emoji auf der Satellitenkachel nicht
        verschwindet. */
-    .ajna-mm-marker{background:none;border:none}
+    .ajna-mm-marker{background: none;border: none}
     .ajna-mm-glyph{display:block;width:var(--mm-ico);height:var(--mm-ico);line-height:var(--mm-ico);
       --mm-ico:clamp(15px,calc(var(--mm-size) * .115),22px);text-align:center;
-      font-size:calc(var(--mm-ico) * .78);filter:drop-shadow(0 0 2px rgba(0,0,0,.85)) drop-shadow(0 0 1px rgba(0,0,0,.9));
+      font-size: calc(var(--mm-ico) * .78);filter:drop-shadow(0 0 2px rgba(0,0,0,.85)) drop-shadow(0 0 1px rgba(0,0,0,.9));
       cursor:default;user-select:none}
     /* Name erst beim Überfahren (am Telefon: beim Antippen). */
-    .ajna-mm-canvas .leaflet-tooltip.ajna-mm-tip{background:rgba(18,18,22,.94);color:#eaeaea;
-      border:1px solid #3a3a44;border-radius:6px;padding:2px 6px;
-      font:11px system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.5)}
-    .ajna-mm-canvas .leaflet-tooltip.ajna-mm-tip::before{border-top-color:#3a3a44}
+    .ajna-mm-canvas .leaflet-tooltip.ajna-mm-tip{background: var(--ui-panel);color: var(--ui-ink);
+      border: 1px solid var(--ui-line);border-radius:6px;padding:2px 6px;
+      font: 13px var(--ui-font);white-space:nowrap;box-shadow: 0 2px 10px var(--ui-shadow)}
+    .ajna-mm-canvas .leaflet-tooltip.ajna-mm-tip::before{border-top-color: var(--ui-line)}
     .ajna-mm-canvas .leaflet-tooltip.ajna-mm-tip .mm-tip-nb{opacity:.6}
     .ajna-mm-canvas .leaflet-tooltip.ajna-mm-tip .mm-tip-id{display:block;opacity:.5;
-      font:10px ui-monospace,Menlo,Consolas,monospace;user-select:all}`
+      font: 12.5px var(--ui-font);user-select:all}`
     document.head.appendChild(s)
   }
 }

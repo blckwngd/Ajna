@@ -16,7 +16,7 @@
 const REFRESH_MS = 4000
 
 export class InterestAreaDebug {
-  constructor({ map, ajna, getInterestArea, source = 'world-director' }) {
+  constructor({ map, ajna, getInterestArea, source = 'world-director', button = true }) {
     this.map = map
     this.L = window.L
     this.ajna = ajna
@@ -25,7 +25,7 @@ export class InterestAreaDebug {
     this.on = false
     this.layer = this.L.layerGroup()
     this._timer = null
-    this._addControl()
+    if (button) this._addControl()
     this._addStatusBox()
   }
 
@@ -51,7 +51,7 @@ export class InterestAreaDebug {
   _addStatusBox() {
     const div = document.createElement('div')
     div.className = 'ia-dbg-status'
-    div.style.cssText = 'position:absolute;bottom:12px;left:12px;z-index:1000;background:rgba(0,0,0,.82);color:#eee;font:11px/1.45 monospace;padding:8px 10px;border-radius:6px;max-width:360px;white-space:pre-wrap;display:none;pointer-events:none'
+    div.style.cssText = 'position:absolute;bottom:26px;left:12px;z-index:1000;background:rgba(0,0,0,.82);color:#eee;font:11px/1.45 monospace;padding:8px 10px;border-radius:6px;max-width:360px;white-space:pre-wrap;display:none;pointer-events:none'
     this.map.getContainer().appendChild(div)
     this._status = div
   }

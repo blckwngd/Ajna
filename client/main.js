@@ -55,6 +55,10 @@ import { inventoryDevices } from "./core/inventoryDevices.js"
 import { spawnRandomAndEdit, directorSpawnItems } from "./core/SpawnHere.js"
 import { SpawnFunken } from "./engine/SpawnFunken.js"
 import { t, starteSprache, setzeSprache, sprache, fehlende } from "./core/i18n.js"
+import { initTheme } from "./core/theme.js"
+import { gpsText } from "./core/ViewFrame.js"
+
+initTheme()
 
 // Sprache laden, bevor irgendetwas gezeichnet wird. Ohne Datei bleibt es
 // Deutsch — die Oberfläche ist nie halb leer, nur unübersetzt.
@@ -1014,8 +1018,12 @@ async function init() {
 
   // Objekt-Aura („Call-Out") — schwebende Identität/Metadaten des fokussierten
   // Objekts in der AR (D-Raum-Vorbild). Fokus liefert der Gaze-Loop unten.
+  const arBottom = document.createElement('div')   // card and buttons for the aimed object
+  arBottom.className = 'ar-bottom'
+  arRoot.appendChild(arBottom)
   const objectAura = new ObjectAura({
     parent: arRoot,
+    cardParent: arBottom,
     getMe: () => ajnaManager.currentUser?.(),
     getFilters: () => _agentFilters,
   })
@@ -1332,7 +1340,8 @@ async function init() {
   // Editor + Debug start hidden (editor open by default on wide screens),
   // opened on demand from a small AR toolbar; each panel has its own close
   // button. Keeps the AR view unobstructed.
-  const _arOverlay = setupArOverlayControls(arRoot, uiContainer, debugManager)
+  const _arOverlay = setupArOverlayControls(arRoot, uiContainer, debugManager, {
+    isOn: () => _debugCam?.activeMode === "player", set: setArMode })
   _openArEditor = _arOverlay.openEditor
 
   // ── Editor-Gizmos: Objekt in 3D verschieben/drehen (Babylon GizmoManager) ──
@@ -1521,7 +1530,7 @@ async function init() {
   // Objekts als Knöpfe am rechten Rand (3D + AR). Aktionsliste und Auslösen
   // kommen aus ObjectActions — dieselbe Quelle wie das Kontextmenü.
   const quickActions = new QuickActions({
-    parent: arRoot,
+    parent: arBottom,
     getActions: (rec) => objectActions.actionsFor(rec),
     onAction: (rec, key) => objectActions.trigger(rec, key),
   })
@@ -3521,15 +3530,11 @@ function setupHoverSystem(scene, engine, canvas) {
 function setupPositionSourceHud(positionSource, arRoot = document.body, gps = null) {
   const el = document.createElement('div')
   el.id = 'posSourceHud'
-  Object.assign(el.style, {
-    // Below the Android status bar (safe-area inset) so the clock doesn't cover it.
-    position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 10px)', left: '10px', zIndex: 1000,
-    font: '12px/1.4 system-ui, sans-serif', padding: '3px 8px',
-    borderRadius: '6px', color: '#fff', background: 'rgba(0,0,0,0.55)',
-    // Tippbar, um zwischen echtem GPS und Dummy umzuschalten (nur das Badge
-    // fängt Taps; der Rest der AR-Ansicht bleibt durchlässig).
-    pointerEvents: gps ? 'auto' : 'none', cursor: gps ? 'pointer' : 'default', userSelect: 'none'
-  })
+  // In the app it is a segment of the title bar, stand-alone a small badge.
+  const frame = window.ajnaArFrame
+  el.className = 'ui-seg'
+  if (!frame) Object.assign(el.style, { position: 'absolute', top: '8px', left: '8px', zIndex: 1011, height: '36px', borderRadius: '18px', fontSize: '15px' })
+  el.style.cursor = gps ? 'pointer' : 'default'
   if (gps) {
     el.title = 'Tippen: GPS-Quelle umschalten (Echt ↔ Dummy)'
     el.addEventListener('click', () => {
@@ -3549,8 +3554,13 @@ function setupPositionSourceHud(positionSource, arRoot = document.body, gps = nu
       render()
     })
   }
-  arRoot.appendChild(el)
+  if (frame) frame.bar.insertBefore(el, frame.bar.children[1] || null)
+  else arRoot.appendChild(el)
 
+  const show = (text, warn = false) => {
+    if (el.textContent !== text) el.textContent = text
+    el.style.borderColor = warn ? 'var(--ui-warn)' : ''
+  }
   const render = () => {
     // activeSource: 'uwb' | 'real' | 'dummy' | 'last' | 'gps' | null. Der
     // GPSProvider liefert 'real' (echtes GPS), 'dummy' (von Hand gesetzt) bzw.
@@ -3560,21 +3570,10 @@ function setupPositionSourceHud(positionSource, arRoot = document.body, gps = nu
     const src = positionSource.activeSource
     if (src === 'uwb') {
       const q = positionSource.quality
-      el.style.background = 'rgba(20,120,40,0.75)'
-      el.textContent = `UWB${Number.isFinite(q) ? ` · q${q}` : ''}`
-    } else if (src === 'dummy') {
-      el.style.background = 'rgba(120,80,0,0.7)'
-      el.textContent = 'GPS (Dummy)'
-    } else if (src === 'last') {
-      el.style.background = 'rgba(120,80,0,0.7)'
-      el.textContent = 'GPS (zuletzt)'
-    } else if (src) {
-      el.style.background = 'rgba(0,0,0,0.55)'
-      el.textContent = 'GPS'
-    } else {
-      el.style.background = 'rgba(120,80,0,0.7)'
-      el.textContent = '… kein Fix'
-    }
+      show(`UWB${Number.isFinite(q) ? ` · q${q}` : ''}`)
+    } else if (src === 'dummy') show(t('Testposition'), true)
+    else if (src && src !== 'last') show(gpsText(positionSource.getWorldPosition?.() || {}))
+    else show(t('Kein GPS'), true)
   }
   render()
   setInterval(render, 400)
@@ -3583,18 +3582,18 @@ function setupPositionSourceHud(positionSource, arRoot = document.body, gps = nu
 // Hide the Editor (#ui) and Debug panels by default and provide a small AR
 // toolbar to open them on demand; each panel gets its own close button. Keeps
 // the AR view unobstructed. Works embedded (arRoot = AR view) and standalone.
-function setupArOverlayControls(arRoot, uiEl, debugManager) {
+function setupArOverlayControls(arRoot, uiEl, debugManager, camera) {
   if (!document.getElementById('arOverlayStyles')) {
     const s = document.createElement('style')
     s.id = 'arOverlayStyles'
     s.textContent = `
       .ar-toolbar { position:absolute; bottom:10px; left:10px; z-index:1000; display:flex; gap:6px; }
-      .ar-toolbar button { background:rgba(20,24,30,0.85); color:#eaeaea; border:1px solid #2a2f37;
-        border-radius:6px; padding:6px 10px; font:12px ui-sans-serif,system-ui,sans-serif; cursor:pointer; }
-      .ar-toolbar button.active { background:#2c5d8f; border-color:#3a78b6; color:#fff; }
-      .ar-panel-close { position:absolute; top:4px; right:6px; z-index:5;
-        background:transparent; border:none; color:#aab; font-size:20px; line-height:1; cursor:pointer; }
-      .ar-panel-close:hover { color:#fff; }
+      .ar-toolbar button { min-height:36px; background:var(--ui-panel); color:var(--ui-ink); border:1px solid var(--ui-line);
+        border-radius:18px; padding:4px 14px; font:14px var(--ui-font); cursor:pointer; }
+      .ar-toolbar button.active { background:var(--ui-accent); border-color:var(--ui-accent); color:var(--ui-on); }
+      .ar-panel-close { position:absolute; top:4px; right:6px; z-index:5; width:40px; height:40px;
+        background:transparent; border:none; color:var(--ui-dim); font-size:20px; line-height:1; cursor:pointer; }
+      .ar-panel-close:hover { color:var(--ui-ink); }
     `
     document.head.appendChild(s)
   }
@@ -3618,6 +3617,18 @@ function setupArOverlayControls(arRoot, uiEl, debugManager) {
     if (getComputedStyle(uiEl).position === 'static') uiEl.style.position = 'absolute'
   }
 
+  const toggleEditor = () => { uiEl.style.display = (uiEl.style.display === 'none') ? 'block' : 'none'; syncActive() }
+  const openEditor = () => { if (uiEl) { uiEl.style.display = 'block'; syncActive() } }
+  // In the app both live in the menu of the title bar.
+  if (window.ajnaArFrame) {
+    window.ajnaArFrame.addMenu({ html: '⋯', label: t('Mehr'), items: () => [
+      { label: t('Kamerabild'), checked: camera.isOn(), onClick: () => camera.set(!camera.isOn()) },
+      uiEl && { label: t('Editor'), checked: uiEl.style.display !== 'none', onClick: toggleEditor },
+      debugManager && { label: t('Debug'), checked: !!debugManager.isOpen?.(), onClick: () => debugManager.toggle() },
+    ].filter(Boolean) })
+    return { openEditor }
+  }
+
   const bar = document.createElement('div')
   bar.className = 'ar-toolbar'
   const mkBtn = (label) => { const b = document.createElement('button'); b.textContent = label; bar.appendChild(b); return b }
@@ -3629,13 +3640,11 @@ function setupArOverlayControls(arRoot, uiEl, debugManager) {
     if (editorBtn) editorBtn.classList.toggle('active', uiEl.style.display !== 'none')
     if (debugBtn) debugBtn.classList.toggle('active', !!debugManager.isOpen?.())
   }
-  if (editorBtn) editorBtn.onclick = () => { uiEl.style.display = (uiEl.style.display === 'none') ? 'block' : 'none'; syncActive() }
+  if (editorBtn) editorBtn.onclick = toggleEditor
   if (debugBtn) debugBtn.onclick = () => { debugManager.toggle(); syncActive() }
   syncActive()
 
-  // Expose a way to force the editor open (e.g. when editing / creating an
-  // object while it is minimized).
-  const openEditor = () => { if (uiEl) { uiEl.style.display = 'block'; syncActive() } }
+  // openEditor: force it open, e.g. when an object is edited while it is hidden.
   return { openEditor }
 }
 

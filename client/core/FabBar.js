@@ -25,6 +25,7 @@
 // rule costs nothing).
 
 import { t } from './i18n.js'
+import { icon } from './icons.js'
 
 const KEY = '__ajnaFabBar'
 const STORE_PINNED = 'ajna.fabs.pinned'
@@ -118,18 +119,18 @@ export class FabBar {
    * Build a plain launcher button and register it — for a dialog that has no
    * panel class of its own.
    *
-   * @param {{id: string, label: string, emoji: string, hotkey?: string,
+   * @param {{id: string, label: string, icon: string, hotkey?: string,
    *          onClick: () => void, parent?: HTMLElement, posKey?: string}} opts
    * @returns {{ el: HTMLElement, dispose: () => void }}
    */
-  createLauncher({ id, label, emoji, hotkey, onClick, parent = null }) {
+  createLauncher({ id, label, icon: symbol, hotkey, onClick, parent = null }) {
     const host = parent || document.body
     const el = document.createElement('button')
     el.type = 'button'
     el.className = `ajna-fab-launcher ajna-fab-${id}`
     el.title = hotkey ? `${label} (${hotkey.toUpperCase()})` : label
     el.setAttribute('aria-label', label)
-    el.innerHTML = `<span aria-hidden="true">${emoji}</span>`
+    el.innerHTML = icon(symbol, 26)
     host.appendChild(el)   // register() moves it into the dock right away
     el.addEventListener('click', () => onClick())
     const unregister = this.register({ id, el, label, hotkey, toggle: onClick })
@@ -209,7 +210,7 @@ export class FabBar {
     dock.innerHTML = `
       <button type="button" class="ajna-fab-handle"><span class="ajna-fab-chevron" aria-hidden="true">‹</span></button>
       <div class="ajna-fab-dock-bar">
-        <button type="button" class="ajna-fab-pin"><span aria-hidden="true">📌</span></button>
+        <button type="button" class="ajna-fab-pin">${icon('pin', 18)}</button>
         <div class="ajna-fab-dock-items"></div>
       </div>
       <div class="ajna-fab-tip" role="tooltip" hidden></div>`
@@ -341,7 +342,7 @@ export class FabBar {
          screen by its own width; the handle hangs on its left edge and so
          stays visible. 160 ms: noticeable, not slow. */
       .ajna-fab-dock {
-        position: fixed; right: 0; top: 50%; z-index: 5600;
+        position: fixed; right: 0; top: 50%; z-index: 1100; /* above the views, below every dialog */
         transform: translate(100%, -50%);
         transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
         -webkit-touch-callout: none; user-select: none;
@@ -350,8 +351,8 @@ export class FabBar {
       .ajna-fab-dock-bar {
         display: flex; flex-direction: column; align-items: center; gap: 10px;
         padding: 10px 8px; border-radius: 16px 0 0 16px;
-        border: 1px solid rgba(255,255,255,0.18); border-right: none;
-        background: rgba(20,22,28,0.88); box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+        border: 1px solid var(--ui-line); border-right: none;
+        background: var(--ui-panel); box-shadow: 0 4px 18px var(--ui-shadow);
         max-height: calc(100vh - 140px); overflow-y: auto; overflow-x: hidden;
       }
       .ajna-fab-dock-items { display: flex; flex-direction: column; gap: 10px; }
@@ -371,33 +372,33 @@ export class FabBar {
       .ajna-fab-dock .${FAB_CLASS}[style*="display: none"] { display: none !important; }
       /* Buttons built by createLauncher have no panel CSS of their own. */
       .ajna-fab-launcher {
-        padding: 0; border: 1px solid rgba(255,255,255,0.25);
-        background: rgba(32,36,46,0.92); color: #fff;
+        padding: 0; border: 1px solid var(--ui-line);
+        background: var(--ui-raised); color: var(--ui-ink);
       }
-      .ajna-fab-launcher:hover { background: rgba(44,50,64,0.95); }
+      .ajna-fab-launcher:hover { background: var(--ui-hover); }
       .ajna-fab-dock .${FAB_CLASS}:active { transform: scale(0.94); }
 
       .ajna-fab-pin {
         width: 34px; height: 34px; border-radius: 50%; padding: 0;
-        border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06);
-        color: #fff; font-size: 16px; line-height: 1; cursor: pointer; opacity: 0.7;
+        border: 1px solid var(--ui-line); background: var(--ui-tint);
+        color: var(--ui-ink); font-size: 16px; line-height: 1; cursor: pointer; opacity: 0.7;
         display: flex; align-items: center; justify-content: center;
         -webkit-tap-highlight-color: transparent;
       }
-      .ajna-fab-pin.active { opacity: 1; background: rgba(241,196,15,0.25); border-color: #f1c40f; }
+      .ajna-fab-pin.active { opacity: 1; background: color-mix(in srgb, var(--ui-warn) 25%, transparent); border-color: var(--ui-accent); }
 
       /* The handle: a tab on the dock's left edge, big enough for a thumb. */
       .ajna-fab-handle {
         position: absolute; right: 100%; top: 50%; transform: translateY(-50%);
         width: 30px; height: 72px; padding: 0;
-        border: 1px solid rgba(255,255,255,0.18); border-right: none;
+        border: 1px solid var(--ui-line); border-right: none;
         border-radius: 12px 0 0 12px;
-        background: rgba(20,22,28,0.82); color: #fff; cursor: pointer;
+        background: var(--ui-panel); color: var(--ui-ink); cursor: pointer;
         display: flex; align-items: center; justify-content: center;
-        box-shadow: -2px 0 10px rgba(0,0,0,0.35);
+        box-shadow: -2px 0 10px var(--ui-shadow);
         -webkit-tap-highlight-color: transparent;
       }
-      .ajna-fab-handle:hover { background: rgba(32,36,46,0.95); }
+      .ajna-fab-handle:hover { background: var(--ui-raised); }
       .ajna-fab-chevron {
         font-size: 28px; line-height: 1; opacity: 0.9;
         transition: transform 160ms ease;
@@ -408,8 +409,8 @@ export class FabBar {
       .ajna-fab-tip {
         position: absolute; right: calc(100% + 38px); transform: translateY(-50%);
         padding: 6px 10px; border-radius: 8px; white-space: nowrap;
-        background: rgba(20,22,28,0.95); color: #fff; font-size: 14px;
-        border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+        background: var(--ui-panel); color: var(--ui-ink); font-size: 14px;
+        border: 1px solid var(--ui-line); box-shadow: 0 2px 10px var(--ui-shadow);
         pointer-events: none;
       }
       .ajna-fab-tip[hidden] { display: none; }

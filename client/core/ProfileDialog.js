@@ -71,11 +71,12 @@ export class ProfileDialog {
     klickDaneben(bd, () => this.close())
 
     const dlg = document.createElement('div')
-    dlg.className = 'ajna-prof-dialog'
+    dlg.className = 'ajna-prof-dialog ui-sheet'
+    dlg.setAttribute('role', 'dialog')
     dlg.innerHTML = `
-      <div class="prof-head">
-        <h3>Mein Profil</h3>
-        <button class="prof-close" title="Schließen">✕</button>
+      <div class="ui-head">
+        <h3>${t('Mein Profil')}</h3>
+        <button type="button" class="prof-close" aria-label="${t('Schließen')}">✕</button>
       </div>
 
       <section class="prof-privacy">
@@ -352,48 +353,33 @@ export class ProfileDialog {
     style.id = 'ajnaProfileDialogStyles'
     style.textContent = `
       .ajna-prof-backdrop {
+        --ui-accent: var(--ui-people);
         position: fixed; inset: 0;
-        background: rgba(0,0,0,0.55);
+        background: var(--ui-scrim);
         z-index: 4200;
         display: flex; align-items: center; justify-content: center;
       }
       .ajna-prof-dialog {
-        background: rgba(18,18,22,0.98);
-        color: #eaeaea;
-        border: 1px solid #3a3a44;
-        border-radius: 8px;
-        box-shadow: 0 12px 48px rgba(0,0,0,0.6);
-        font: 12px ui-monospace, Menlo, Consolas, monospace;
+        background: var(--ui-panel);
+        color: var(--ui-ink);
+        border: 1px solid var(--ui-line);
+        border-radius: 4px 12px 12px 4px;
+        box-shadow: 0 12px 48px var(--ui-shadow);
+        font: 13.5px ui-monospace, Menlo, Consolas, monospace;
         width: 600px; max-width: 92vw;
         max-height: 88vh; overflow: auto;
         padding: 16px 18px;
       }
-      .ajna-prof-dialog .prof-head {
-        display: flex; align-items: center; justify-content: space-between;
-        margin-bottom: 8px;
-      }
-      .ajna-prof-dialog h3 {
-        margin: 0;
-        font-size: 13px; color: #f1c40f;
-        text-transform: uppercase; letter-spacing: 0.05em;
-      }
       .ajna-prof-dialog h4 {
         margin: 14px 0 8px;
-        font-size: 11px; color: #aab;
-        text-transform: uppercase; letter-spacing: 0.05em;
+        font-size: 13px; color: var(--ui-dim);
       }
-      .ajna-prof-dialog .prof-close {
-        background: transparent; color: #aab;
-        border: 1px solid #3a3a44; border-radius: 4px;
-        padding: 2px 8px; cursor: pointer;
-      }
-      .ajna-prof-dialog .prof-close:hover { color: #fff; }
       .ajna-prof-dialog .prof-desc {
         margin: 0 0 10px;
-        font-size: 11px; color: #aab; line-height: 1.5;
+        font-size: 13px; color: var(--ui-dim); line-height: 1.5;
       }
       .ajna-prof-dialog .prof-empty {
-        font-size: 11px; color: #777; font-style: italic;
+        font-size: 13px; color: var(--ui-dim); font-style: italic;
         padding: 8px 10px;
       }
 
@@ -401,35 +387,34 @@ export class ProfileDialog {
         display: grid;
         grid-template-columns: 1fr auto auto;
         gap: 8px; align-items: center;
-        background: #15151a;
-        border-radius: 4px;
+        background: var(--ui-panel);
+        border-radius: 4px 12px 12px 4px;
         padding: 8px 10px;
         margin-bottom: 6px;
-        border-left: 3px solid #2c5d8f;
+        border-left: 5px solid var(--ui-accent);
       }
-      .ajna-prof-dialog .prof-ace-label { color: #eaeaea; }
+      .ajna-prof-dialog .prof-ace-label { color: var(--ui-ink); }
       .ajna-prof-dialog .prof-ace-rights { display: flex; gap: 4px; flex-wrap: wrap; }
       .ajna-prof-dialog .prof-pill {
-        font-size: 10px; padding: 1px 6px;
-        border-radius: 8px;
-        border: 1px solid #356da6;
-        color: #6fc8ff;
-        text-transform: uppercase; letter-spacing: 0.05em;
+        font-size: 12.5px; padding: 1px 6px;
+        border-radius: 4px 12px 12px 4px;
+        border: 1px solid var(--ui-accent);
+        color: var(--ui-info);
       }
       .ajna-prof-dialog .prof-pill-interact {
-        border-color: #6a5520; color: #f1c40f;
+        border-color: var(--ui-warn); color: var(--ui-accent);
       }
       .ajna-prof-dialog .prof-remove {
-        background: #8f3030; color: #fff;
-        border: none; border-radius: 4px;
+        background: var(--ui-danger); color: var(--ui-on-danger);
+        border: none; border-radius: 4px 12px 12px 4px;
         padding: 2px 8px; cursor: pointer;
         font: inherit;
       }
-      .ajna-prof-dialog .prof-remove:hover { background: #a64141; }
+      .ajna-prof-dialog .prof-remove:hover { background: var(--ui-danger); color: var(--ui-on-danger); }
 
       .ajna-prof-dialog .prof-add {
-        background: #15151a;
-        border-radius: 4px;
+        background: var(--ui-panel);
+        border-radius: 4px 12px 12px 4px;
         padding: 10px;
         margin-bottom: 8px;
       }
@@ -440,43 +425,43 @@ export class ProfileDialog {
         margin-bottom: 6px;
       }
       .ajna-prof-dialog .prof-add-row label {
-        color: #aab; font-size: 11px;
+        color: var(--ui-dim); font-size: 13px;
       }
       .ajna-prof-dialog .prof-add select,
       .ajna-prof-dialog .prof-add input[type=text] {
-        background: #0e0e12; color: #eaeaea;
-        border: 1px solid #3a3a44; border-radius: 4px;
+        background: var(--ui-field); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 10px; min-height: 40px;
         padding: 4px 8px; font: inherit;
       }
       .ajna-prof-dialog .prof-rights {
-        display: flex; gap: 12px;
+        display: flex; flex-wrap: wrap; gap: 8px 14px;
       }
       .ajna-prof-dialog .prof-rights label {
-        font-size: 12px; color: #eaeaea;
+        font-size: 13.5px; color: var(--ui-ink);
         display: inline-flex; align-items: center; gap: 4px;
       }
 
       .ajna-prof-dialog button.primary {
-        background: #2c5d8f; color: #fff;
-        border: none; border-radius: 4px;
-        padding: 5px 12px; cursor: pointer;
+        background: var(--ui-accent); color: var(--ui-on);
+        border: none; border-radius: 20px; min-height: 40px;
+        padding: 4px 14px; cursor: pointer;
         font: inherit;
       }
-      .ajna-prof-dialog button.primary:hover { background: #356da6; }
+      .ajna-prof-dialog button.primary:hover { background: var(--ui-accent); color: var(--ui-on); }
       .ajna-prof-dialog button {
-        background: #2a2a32; color: #eaeaea;
-        border: 1px solid #3a3a44; border-radius: 4px;
-        padding: 5px 12px; cursor: pointer;
+        background: var(--ui-raised); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 20px; min-height: 40px;
+        padding: 4px 14px; cursor: pointer;
         font: inherit;
       }
-      .ajna-prof-dialog button:hover { background: #34343d; }
+      .ajna-prof-dialog button:hover { background: var(--ui-hover); }
 
       .ajna-prof-dialog .prof-status {
         min-height: 18px;
-        font-size: 11px; color: #888; padding: 6px 0;
+        font-size: 13px; color: var(--ui-dim); padding: 6px 0;
       }
-      .ajna-prof-dialog .prof-status.ok    { color: #6fd28e; }
-      .ajna-prof-dialog .prof-status.error { color: #d05050; }
+      .ajna-prof-dialog .prof-status.ok    { color: var(--ui-good); }
+      .ajna-prof-dialog .prof-status.error { color: var(--ui-bad); }
 
       .ajna-prof-dialog .prof-actions {
         display: flex; gap: 8px; justify-content: flex-end;

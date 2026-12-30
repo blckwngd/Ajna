@@ -81,7 +81,7 @@ export function renderServerBadge(ajna, originId) {
   const label = serverLabelFor(ajna, originId)
   const color = serverColorFor(ajna, originId)
   const safe = escapeHtml(label)
-  return `<span class="ajna-server-badge" style="color:${color}" title="${safe}">${safe}</span>`
+  return `<span class="ajna-server-badge" style="color:color-mix(in srgb, ${color} 62%, var(--ui-ink))" title="${safe}">${safe}</span>`
 }
 
 /** Plain-Text-Variante für Kontexte ohne HTML (z. B. ContextMenu-Titel). */

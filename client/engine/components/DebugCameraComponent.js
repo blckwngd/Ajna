@@ -125,6 +125,8 @@ export class DebugCameraComponent extends BaseComponent {
   }
 
   #createUI() {
+    // In the app the switch is an entry of the menu in the title bar (main.js).
+    if (window.ajnaArFrame) return
     this.button = document.createElement("button")
     this.button.innerText = "Switch Camera"
     // Unten LINKS über der Editor/Debug-Leiste. Vorher unten rechts — dort
@@ -136,12 +138,12 @@ export class DebugCameraComponent extends BaseComponent {
     this.button.style.left = "10px"
     this.button.style.zIndex = 1000
     this.button.style.padding = "6px 12px"
-    this.button.style.background = "#2c5d8f"
-    this.button.style.color = "#fff"
-    this.button.style.border = "1px solid #3a78b6"
-    this.button.style.borderRadius = "4px"
+    this.button.style.background = "var(--ui-panel)"
+    this.button.style.color = "var(--ui-ink)"
+    this.button.style.border = "1px solid var(--ui-line)"
+    this.button.style.borderRadius = "18px"
     this.button.style.cursor = "pointer"
-    this.button.style.font = "12px ui-monospace, Menlo, Consolas, monospace"
+    this.button.style.font = "14px var(--ui-font)"
 
     this.button.onclick = () => (this.onToggle ? this.onToggle() : this.toggle())
 

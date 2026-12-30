@@ -1,4 +1,4 @@
-// TargetPanel — the read-out below the scope: what is this, how far, which
+// TargetPanel — the read-out of one object, below the scope and on the map: what is this, how far, which
 // way, what does it measure, and what can I do with it.
 //
 // It is rebuilt only when the TARGET or its set of actions changes; values are
@@ -12,6 +12,8 @@ import { provenanceInfo, renderProvenanceBadge } from './Provenance.js'
 import { wikiLinkOf } from './wikiLinks.js'
 import { NearbyList, kindLabel } from './NearbyList.js'
 import { readingsFor, ageText } from './scanReadings.js'
+import { textureOf } from './Appearance.js'
+import { describeRequires } from './InteractionReply.js'
 
 const MAX_ACTIONS = 3
 /** Every record offers it; here it is the "Details" button. */
@@ -20,10 +22,12 @@ const isExamine = (a) => ['examine', 'untersuchen'].includes(String(a?.key || ''
 export class TargetPanel {
   /**
    * @param {{ajna:object, container:HTMLElement, actions:object, filters:object|null,
-   *          onShowOnMap:(rec:object)=>void, onEdit:(rec:object)=>void, onRelease:()=>void}} opts
+   *          onShowOnMap?:(rec:object)=>void, onScan?:(rec:object)=>void,
+   *          onMore?:(rec:object, button:HTMLElement)=>void, onEdit?:(rec:object)=>void,
+   *          onRelease:()=>void}} opts   a button appears only for a given callback
    */
-  constructor({ ajna, container, actions, filters = null, onShowOnMap, onEdit, onRelease }) {
-    Object.assign(this, { ajna, container, actions, filters, onShowOnMap, onEdit, onRelease })
+  constructor({ ajna, container, actions, filters = null, onShowOnMap, onScan, onMore, onEdit, onRelease }) {
+    Object.assign(this, { ajna, container, actions, filters, onShowOnMap, onScan, onMore, onEdit, onRelease })
     this._sig = ''
     this.clear('')
   }
@@ -44,12 +48,13 @@ export class TargetPanel {
     const owner = this.ajna.isOwn?.(rec) === true
     const canPick = !rec.carried_by && (owner || !!rec.state?.portable) && String(rec.type || '').toLowerCase() !== PRESENCE_TYPE
     const wiki = wikiLinkOf(rec)
-    const sig = JSON.stringify([rec.id, rel.locked, owner, canPick, wiki, acts])
-    if (sig !== this._sig) { this._sig = sig; this._id = rec.id; this._build({ acts, owner, canPick, wiki, locked: rel.locked }) }
+    const image = textureOf(rec)
+    const sig = JSON.stringify([rec.id, rel.locked, owner, canPick, wiki, image, acts])
+    if (sig !== this._sig) { this._sig = sig; this._id = rec.id; this._build({ acts, owner, canPick, wiki, image, locked: rel.locked }) }
     this._fill(rec, rel)
   }
 
-  _build({ acts, owner, canPick, wiki, locked }) {
+  _build({ acts, owner, canPick, wiki, image, locked }) {
     this.container.className = 'sc-target'
     this.container.innerHTML = `
       <div class="sc-t-head">
@@ -57,10 +62,16 @@ export class TargetPanel {
         <div class="sc-t-origin"></div>
       </div>
       <div class="sc-t-values"></div>
+      <a class="sc-t-image" target="_blank" rel="noopener" hidden><img alt="" loading="lazy"></a>
       <p class="sc-t-desc"></p>
       <div class="sc-t-actions"></div>`
     const q = (s) => this.container.querySelector(s)
     this._el = { name: q('h2'), sub: q('.sc-t-sub'), origin: q('.sc-t-origin'), values: q('.sc-t-values'), desc: q('.sc-t-desc') }
+    // `textureOf` only lets https addresses through.
+    if (image && locked) {
+      const a = q('.sc-t-image')
+      a.href = image; a.firstChild.src = image; a.hidden = false
+    }
     // While aiming the read-out is a preview; buttons would only flicker past.
     if (!locked) return
 
@@ -71,11 +82,13 @@ export class TargetPanel {
       b.type = 'button'
       b.className = primary ? 'sc-btn sc-btn-primary' : 'sc-btn'
       b.textContent = label
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', async (ev) => {
+        // The map would take the same tap as "beside the card".
+        ev.stopPropagation()
         const r = rec()
         if (!r) return
         b.disabled = true
-        try { await run(r) }
+        try { await run(r, b) }
         catch (err) { console.warn('[scanner] action failed:', err?.message || err) }
         finally { b.disabled = false }
       })
@@ -84,16 +97,18 @@ export class TargetPanel {
     acts.forEach((a, i) => button(a.label, r => this.actions.trigger(r, a.key), i === 0))
     if (wiki) button(t('Artikel'), () => { window.open(wiki, '_blank', 'noopener') }, !acts.length)
     button(t('Details'), r => this.actions.trigger(r, 'examine'), !acts.length && !wiki)
-    button(t('Auf Karte'), r => this.onShowOnMap?.(r))
+    if (this.onShowOnMap) button(t('Auf Karte'), r => this.onShowOnMap(r))
+    if (this.onScan) button(t('Im Scanner'), r => this.onScan(r))
     if (canPick) button(t('Einsammeln'), r => this.actions._pickup(r))
-    if (owner) button(t('Bearbeiten'), r => this.onEdit?.(r))
+    if (owner && this.onEdit) button(t('Bearbeiten'), r => this.onEdit(r))
+    if (this.onMore) button(t('Mehr …'), (r, b) => this.onMore(r, b))
     const release = document.createElement('button')
     release.type = 'button'
     release.className = 'sc-t-release'
     release.textContent = '✕'
     release.title = t('Lösen')
     release.setAttribute('aria-label', t('Lösen'))
-    release.addEventListener('click', () => this.onRelease?.())
+    release.addEventListener('click', (ev) => { ev.stopPropagation(); this.onRelease?.() })
     q('.sc-t-head').appendChild(release)
   }
 
@@ -129,10 +144,19 @@ export class TargetPanel {
       setText(label, v.label); setText(value, v.value); setText(unit, v.unit)
     })
 
-    const desc = person ? '' : String(inSprache(rec.description) || '').trim()
+    const desc = person ? '' : describe(rec)
     setText(e.desc, desc)
     e.desc.hidden = !desc
   }
+}
+
+/** A quest says what to do and what it asks for; everything else describes itself. */
+function describe(rec) {
+  if (String(rec.type || '').toLowerCase() !== 'call') return String(inSprache(rec.description) || '').trim()
+  const call = rec.state?.call || {}
+  const requires = describeRequires(call)
+  return [inSprache(call.task) || t('Auftrag ohne Beschreibung'),
+    requires.length ? `${t('Gefordert')}: ${requires.join(', ')}` : ''].filter(Boolean).join(' · ')
 }
 
 function setText(el, text) { if (el.textContent !== text) el.textContent = text }

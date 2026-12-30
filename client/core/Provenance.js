@@ -92,7 +92,7 @@ export function renderProvenanceBadge(filters, record, { onlyWarnings = false } 
   if (!info) return ''
   if (onlyWarnings && !isProvenanceWarning(info)) return ''
   const t = escapeHtml(info.text), h = escapeHtml(info.title)
-  return `<span class="ajna-prov-badge" style="color:${info.color}" title="${h}">${t}</span>`
+  return `<span class="ajna-prov-badge" style="color:color-mix(in srgb, ${info.color} 62%, var(--ui-ink))" title="${h}">${t}</span>`
 }
 
 /** Klartext-Zusatz für Kopfzeilen, die per textContent gerendert werden. */
@@ -107,7 +107,7 @@ export function injectProvenanceStyles() {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return
   const s = document.createElement('style')
   s.id = STYLE_ID
-  s.textContent = `.ajna-prov-badge{font-size:11px;padding:1px 6px;border-radius:999px;
-    background:rgba(255,255,255,.08);white-space:nowrap;margin-left:6px}`
+  s.textContent = `.ajna-prov-badge{font-size:12.5px;padding:1px 6px;border-radius:999px;
+    background:var(--ui-raised);white-space:nowrap;margin-left:6px}`
   document.head.appendChild(s)
 }

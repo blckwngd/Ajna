@@ -31,55 +31,48 @@ export class GroupDialog {
     style.id = 'ajnaGroupDialogStyles'
     style.textContent = `
       .ajna-gd-backdrop {
+        --ui-accent: var(--ui-people);
         position: fixed; inset: 0;
-        background: rgba(0,0,0,0.55);
+        background: var(--ui-scrim);
         z-index: 4000;
         display: flex; align-items: center; justify-content: center;
       }
       .ajna-gd-dialog {
-        background: rgba(18,18,22,0.98);
-        color: #eaeaea;
-        border: 1px solid #3a3a44;
-        border-radius: 8px;
-        box-shadow: 0 12px 48px rgba(0,0,0,0.6);
-        font: 12px ui-monospace, Menlo, Consolas, monospace;
+        background: var(--ui-panel);
+        color: var(--ui-ink);
+        border: 1px solid var(--ui-line);
+        border-radius: 4px 12px 12px 4px;
+        box-shadow: 0 12px 48px var(--ui-shadow);
+        font: 13.5px ui-monospace, Menlo, Consolas, monospace;
         width: 620px;
         max-width: 92vw;
         max-height: 88vh;
         overflow: auto;
         padding: 16px 18px;
       }
-      .ajna-gd-dialog h3 {
-        margin: 0 0 14px;
-        font-size: 13px;
-        color: #f1c40f;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
       .ajna-gd-dialog h4 {
         margin: 14px 0 8px;
-        font-size: 11px; color: #aab;
-        text-transform: uppercase; letter-spacing: 0.05em;
+        font-size: 13px; color: var(--ui-dim);
       }
       .ajna-gd-dialog .gd-status {
-        font-size: 11px; color: #888; padding: 8px;
+        font-size: 13px; color: var(--ui-dim); padding: 8px;
       }
-      .ajna-gd-dialog .gd-status.error { color: #d05050; }
+      .ajna-gd-dialog .gd-status.error { color: var(--ui-bad); }
       .ajna-gd-dialog .gd-empty {
-        font-size: 11px; color: #777; font-style: italic;
+        font-size: 13px; color: var(--ui-dim); font-style: italic;
         padding: 6px 10px;
       }
       .ajna-gd-dialog .gd-empty-inline {
-        font-size: 11px; color: #777; font-style: italic;
+        font-size: 13px; color: var(--ui-dim); font-style: italic;
       }
 
       /* --- Owned group rows --- */
       .ajna-gd-dialog .gd-group-row {
-        background: #15151a;
-        border-radius: 4px;
+        background: var(--ui-panel);
+        border-radius: 4px 12px 12px 4px;
         padding: 10px 12px;
         margin-bottom: 8px;
-        border-left: 3px solid #c08a35;
+        border-left: 5px solid var(--ui-warn);
       }
       .ajna-gd-dialog .gd-group-header {
         display: flex; gap: 6px; align-items: center;
@@ -87,16 +80,14 @@ export class GroupDialog {
       }
       .ajna-gd-dialog .gd-group-header input {
         flex: 1;
-        background: #0d0d12; color: #eaeaea;
-        border: 1px solid #2a2a32; border-radius: 4px;
+        background: var(--ui-field); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 4px 12px 12px 4px;
         padding: 4px 6px; font: inherit;
       }
       .ajna-gd-dialog label {
         display: block;
-        font-size: 10px;
-        color: #888;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
+        font-size: 12.5px;
+        color: var(--ui-dim);
         margin: 4px 0 4px;
       }
       .ajna-gd-dialog .gd-subblock {
@@ -108,18 +99,18 @@ export class GroupDialog {
       }
       .ajna-gd-dialog .gd-tag {
         display: inline-flex; align-items: center; gap: 4px;
-        background: #2a2a32; color: #eaeaea;
+        background: var(--ui-raised); color: var(--ui-ink);
         padding: 2px 4px 2px 8px;
         border-radius: 10px;
-        font-size: 11px;
+        font-size: 13px;
       }
       .ajna-gd-dialog .gd-tag button {
-        background: transparent; color: #d05050;
+        background: transparent; color: var(--ui-bad);
         border: none; padding: 0 4px;
         cursor: pointer; font: inherit;
         line-height: 1;
       }
-      .ajna-gd-dialog .gd-tag button:hover { color: #ff7070; }
+      .ajna-gd-dialog .gd-tag button:hover { color: var(--ui-bad); }
       .ajna-gd-dialog .gd-add-row {
         display: flex; gap: 4px;
         margin-top: 4px;
@@ -127,8 +118,8 @@ export class GroupDialog {
       .ajna-gd-dialog .gd-add-row input,
       .ajna-gd-dialog .gd-add-row select {
         flex: 1;
-        background: #0d0d12; color: #eaeaea;
-        border: 1px solid #2a2a32; border-radius: 4px;
+        background: var(--ui-field); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 10px; min-height: 40px;
         padding: 3px 6px; font: inherit;
       }
 
@@ -137,12 +128,12 @@ export class GroupDialog {
         display: flex; gap: 6px;
         margin-top: 8px;
         padding-top: 8px;
-        border-top: 1px dashed rgba(255,255,255,0.08);
+        border-top: 1px dashed var(--ui-line);
       }
       .ajna-gd-dialog .gd-create-row input {
         flex: 1;
-        background: #0d0d12; color: #eaeaea;
-        border: 1px solid #2a2a32; border-radius: 4px;
+        background: var(--ui-field); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 10px; min-height: 40px;
         padding: 4px 6px; font: inherit;
       }
       .ajna-gd-dialog .gd-membership-row {
@@ -150,47 +141,41 @@ export class GroupDialog {
         grid-template-columns: 1fr auto;
         gap: 6px 12px;
         align-items: center;
-        background: #15151a;
-        border-radius: 4px;
+        background: var(--ui-panel);
+        border-radius: 4px 12px 12px 4px;
         padding: 8px 12px;
         margin-bottom: 4px;
-        border-left: 3px solid #6e8db5;
+        border-left: 5px solid var(--ui-info);
       }
       .ajna-gd-dialog .gd-membership-name {
-        color: #eaeaea;
+        color: var(--ui-ink);
       }
       .ajna-gd-dialog .gd-membership-meta {
         grid-column: 1;
-        font-size: 10px; color: #888;
+        font-size: 12.5px; color: var(--ui-dim);
       }
 
       /* --- Buttons --- */
       .ajna-gd-dialog button {
-        background: #2a2a32; color: #eaeaea;
-        border: 1px solid #3a3a44; border-radius: 4px;
-        padding: 4px 10px; cursor: pointer; font: inherit;
+        background: var(--ui-raised); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 20px; min-height: 40px;
+        padding: 4px 14px; cursor: pointer; font: inherit;
       }
-      .ajna-gd-dialog button:hover { background: #34343d; }
+      .ajna-gd-dialog button:hover { background: var(--ui-hover); }
       .ajna-gd-dialog button:disabled { opacity: 0.45; cursor: default; }
-      .ajna-gd-dialog button:disabled:hover { background: #2a2a32; }
+      .ajna-gd-dialog button:disabled:hover { background: var(--ui-raised); }
       .ajna-gd-dialog button.primary {
-        background: #2c5d8f; border-color: #3a78b6;
+        background: var(--ui-accent); color: var(--ui-on); border-color: var(--ui-accent);
       }
-      .ajna-gd-dialog button.primary:hover { background: #356da6; }
+      .ajna-gd-dialog button.primary:hover { background: var(--ui-accent); color: var(--ui-on); }
       .ajna-gd-dialog button.danger {
-        background: #642424; border-color: #8c3030;
+        background: var(--ui-danger); color: var(--ui-on-danger); border-color: var(--ui-bad);
       }
-      .ajna-gd-dialog button.danger:hover { background: #7a2c2c; }
+      .ajna-gd-dialog button.danger:hover { background: var(--ui-danger); color: var(--ui-on-danger); }
 
-      .ajna-gd-dialog .gd-footer {
-        margin-top: 16px;
-        display: flex; justify-content: flex-end; gap: 8px;
-        border-top: 1px solid rgba(255,255,255,0.08);
-        padding-top: 12px;
-      }
       .ajna-gd-dialog .gd-hint {
-        font-size: 10px;
-        color: #888;
+        font-size: 12.5px;
+        color: var(--ui-dim);
         font-style: italic;
         margin-top: 4px;
       }
@@ -201,21 +186,21 @@ export class GroupDialog {
         grid-template-columns: 1fr auto;
         gap: 8px 12px;
         align-items: center;
-        background: #15151a;
-        border-radius: 4px;
+        background: var(--ui-panel);
+        border-radius: 4px 12px 12px 4px;
         padding: 8px 12px;
         margin-bottom: 4px;
-        border-left: 3px solid #f1c40f;
+        border-left: 5px solid var(--ui-accent);
       }
-      .ajna-gd-dialog .gd-invite-title strong { color: #f1c40f; }
+      .ajna-gd-dialog .gd-invite-title strong { color: var(--ui-accent); }
       .ajna-gd-dialog .gd-invite-actions {
         display: flex; gap: 4px;
       }
       .ajna-gd-dialog .gd-tag-pending {
-        background: #3a3a32;
-        color: #d0c060;
+        background: var(--ui-hover);
+        color: var(--ui-warn);
       }
-      .ajna-gd-dialog .gd-tag-pending button { color: #d05050; }
+      .ajna-gd-dialog .gd-tag-pending button { color: var(--ui-bad); }
     `
     document.head.appendChild(style)
   }
@@ -231,8 +216,8 @@ export class GroupDialog {
     const backdrop = document.createElement('div')
     backdrop.className = 'ajna-gd-backdrop'
     backdrop.innerHTML = `
-      <div class="ajna-gd-dialog">
-        <h3>Gruppen</h3>
+      <div class="ajna-gd-dialog ui-sheet" role="dialog" aria-modal="true">
+        <div class="ui-head"><h3>${t('Gruppen')}</h3><button type="button" class="gd-close" aria-label="${t('Schließen')}">✕</button></div>
 
         <h4>Eingehende Einladungen</h4>
         <div class="gd-incoming-list"><div class="gd-status">lade …</div></div>
@@ -248,10 +233,6 @@ export class GroupDialog {
         <div class="gd-membership-list"><div class="gd-status">lade …</div></div>
         <div class="gd-hint">
           Spieler können später aus Gruppen austreten — die Funktion folgt im nächsten Schritt.
-        </div>
-
-        <div class="gd-footer">
-          <button class="gd-close">Schließen</button>
         </div>
       </div>
     `

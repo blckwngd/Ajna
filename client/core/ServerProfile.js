@@ -65,10 +65,10 @@ export class ServerProfile {
     if (!this._server()) return
     const ov = document.createElement('div')
     ov.className = 'ajna-sp-overlay'
-    ov.innerHTML = `<div class="ajna-sp" role="dialog" aria-modal="true" aria-label="Server-Profil">
-      <header>
+    ov.innerHTML = `<div class="ajna-sp ui-sheet" role="dialog" aria-modal="true" aria-label="Server-Profil">
+      <header class="ui-head">
         <h3 data-role="titel"></h3>
-        <button class="sp-close" type="button" aria-label="Schließen">×</button>
+        <button class="sp-close" type="button" aria-label="${t('Schließen')}">✕</button>
       </header>
       <div class="sp-body" data-role="body"></div>
       <div class="sp-status" data-role="status" hidden></div>
@@ -222,41 +222,36 @@ export class ServerProfile {
     const el = document.createElement('style')
     el.id = STYLE_ID
     el.textContent = `
-    .ajna-sp-overlay{position:fixed;inset:0;z-index:6300;background:rgba(0,0,0,.5);
-      display:flex;align-items:center;justify-content:center;padding:16px}
+    .ajna-sp-overlay{--ui-accent:var(--ui-tech);position:fixed;inset:0;z-index:6300;background: var(--ui-scrim);
+      display:flex;align-items:center;justify-content:center}
     .ajna-sp{width:100%;max-width:440px;max-height:min(86vh,700px);display:flex;flex-direction:column;
-      background:rgba(18,18,22,.98);color:#eaeaea;border:1px solid #34343e;border-radius:14px;
-      box-shadow:0 12px 48px rgba(0,0,0,.55)}
-    .ajna-sp header{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid #2b2b33}
-    .ajna-sp header h3{margin:0;font:600 15px system-ui,sans-serif;flex:1 1 auto;
-      overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .ajna-sp header button{background:none;border:none;color:#b8b8c0;font-size:20px;cursor:pointer;padding:0 6px}
-    .ajna-sp header button:hover{color:#fff}
+      background: var(--ui-panel);color: var(--ui-ink);border: 1px solid var(--ui-line);border-radius:14px;
+      box-shadow: 0 12px 48px var(--ui-shadow)}
     .ajna-sp .sp-body{overflow-y:auto;padding:12px 13px 14px}
 
     .ajna-sp .sp-fakten{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;
-      font:12px system-ui,sans-serif}
-    .ajna-sp .sp-fakten dt{color:#8b8b96}
-    .ajna-sp .sp-fakten dd{margin:0;color:#e2e2e8}
-    .ajna-sp .sp-url{font:11px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+      font: 13.5px var(--ui-font)}
+    .ajna-sp .sp-fakten dt{color: var(--ui-dim)}
+    .ajna-sp .sp-fakten dd{margin:0;color: var(--ui-ink)}
+    .ajna-sp .sp-url{font: 13px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
     .ajna-sp .sp-abschnitt{display:flex;align-items:center;gap:6px;margin:16px 0 8px;
-      font:600 11px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f1c40f}
-    .ajna-sp .sp-fussnote{margin-top:7px;font:11px/1.5 system-ui,sans-serif;color:#7f8796}
+      font: 600 13px var(--ui-font);color: var(--ui-accent)}
+    .ajna-sp .sp-fussnote{margin-top:7px;font: 13px/1.5 var(--ui-font);color: var(--ui-dim)}
     .ajna-sp .sp-priv-zeile{display:flex;gap:8px;align-items:center}
-    .ajna-sp .sp-priv-zeile select{flex:1 1 auto;background:#0f1115;color:#eaeaea;border:1px solid #33343e;
-      border-radius:8px;padding:7px 9px;font:13px system-ui,sans-serif}
-    .ajna-sp .sp-priv-zeile button{background:none;border:none;color:#9b9ba6;font-size:15px;cursor:pointer}
-    .ajna-sp .sp-priv-zeile button:hover{color:#fff}
+    .ajna-sp .sp-priv-zeile select{flex:1 1 auto;background: var(--ui-field);color: var(--ui-ink);border: 1px solid var(--ui-line);
+      border-radius: 10px; min-height: 40px;padding:7px 9px;font: 14px var(--ui-font)}
+    .ajna-sp .sp-priv-zeile button{background: none;border: none;color: var(--ui-dim);font-size: 15px;cursor:pointer}
+    .ajna-sp .sp-priv-zeile button:hover{color: var(--ui-ink)}
     .ajna-sp .sp-aktionen{display:flex;flex-wrap:wrap;gap:8px}
-    .ajna-sp .sp-btn{flex:1 1 auto;min-height:38px;border-radius:9px;border:1px solid #3a3a44;
-      background:#26262e;color:#e2e2e8;font:600 12px system-ui,sans-serif;cursor:pointer;padding:0 12px}
-    .ajna-sp .sp-btn:hover{background:#30303a}
-    .ajna-sp .sp-btn.gefahr{background:#7a3030;border-color:#8f3a3a;color:#fff}
-    .ajna-sp .sp-btn.gefahr:hover{background:#8f3a3a}
+    .ajna-sp .sp-btn{flex:1 1 auto;min-height:38px;border-radius: 20px;border: 1px solid var(--ui-line);
+      background: var(--ui-raised);color: var(--ui-ink);font: 600 13.5px var(--ui-font);cursor:pointer;padding:0 12px}
+    .ajna-sp .sp-btn:hover{background: var(--ui-hover)}
+    .ajna-sp .sp-btn.gefahr{background: var(--ui-danger);border-color: var(--ui-bad);color: var(--ui-on-danger)}
+    .ajna-sp .sp-btn.gefahr:hover{background: var(--ui-danger); color: var(--ui-on-danger);}
     .ajna-sp .sp-btn:disabled{opacity:.4;cursor:not-allowed}
-    .ajna-sp .sp-status{padding:9px 13px;border-top:1px solid #2b2b33;
-      font:12px system-ui,sans-serif;color:#9b9ba6}
-    .ajna-sp .sp-status.fehler{color:#f0a893}
+    .ajna-sp .sp-status{padding:9px 13px;border-top: 1px solid var(--ui-line);
+      font: 13.5px var(--ui-font);color: var(--ui-dim)}
+    .ajna-sp .sp-status.fehler{color: var(--ui-bad)}
     .ajna-sp .sp-status[hidden]{display:none}`
     document.head.appendChild(el)
   }

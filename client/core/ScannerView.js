@@ -17,10 +17,13 @@ import { TargetPanel } from './TargetPanel.js'
 import { SCANNER_CSS } from './scannerStyles.js'
 import { SCAN_MODES, ALL, scanMode } from './scanModes.js'
 import { loadScanMap, nextRange, RANGES_M } from './scanMap.js'
-import { bearingDeg, courseOf, rangeText, windName } from './scanReadings.js'
+import { bearingDeg, courseOf, rangeText } from './scanReadings.js'
+import { TAPE_H, drawTape, outlinedText } from './compassTape.js'
+import { gpsText } from './ViewFrame.js'
 import { wgs84ToEnu } from './geoMath.js'
+import { THEMES, currentTheme, mapColors, modeColor, onThemeChange, setThemeChoice, themeBase } from './theme.js'
+import { icon } from './icons.js'
 
-const KEY_THEME = 'ajna.scanner.theme'
 const KEY_RANGES = 'ajna.scanner.ranges'
 
 const FRAME_MS = 80            // 12 pictures a second follow a turning hand
@@ -34,16 +37,7 @@ const HEADING_EPS_DEG = 0.4
 const MOVE_EPS_M = 0.3
 const RELOAD_SHARE = 0.35      // walked this share of the range: fetch the map again
 const MAP_RETRY_MS = 15000
-const TAPE_H = 40
-const TAPE_PX_PER_DEG = 2.7
 
-const COLORS = {
-  dark: { scope: '#0d131a', ink: '#e6ebf0', dim: '#94a3b3', on: '#0b0f14', water: '#12283a', park: '#101d1a',
-    building: '#17212b', outline: '#2b3947', minor: '#33424f', main: '#566a7b' },
-  light: { scope: '#f8fafb', ink: '#17212b', dim: '#52606d', on: '#ffffff', water: '#d3e3ec', park: '#e6efe6',
-    building: '#dde3e8', outline: '#c3ccd4', minor: '#a9b4bf', main: '#7d8a97' },
-}
-const FONT = '"Bahnschrift", "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif'
 const RAD = Math.PI / 180
 
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback } }
@@ -66,7 +60,6 @@ export class ScannerView {
    */
   constructor({ ajna, container, getPosition, getHeading, actions, filters = null, onShowOnMap, onEdit, onAim, onSelect }) {
     Object.assign(this, { ajna, getPosition, getHeading, filters })
-    this._theme = read(KEY_THEME, 'dark') === 'light' ? 'light' : 'dark'
     this._ranges = read(KEY_RANGES, {})
     this._signals = []
     this._pos = null
@@ -89,6 +82,7 @@ export class ScannerView {
       onRelease: () => this.release(),
     })
     this._offFilters = filters?.onChange?.(() => this._modeChanged()) || null
+    this._offTheme = onThemeChange(() => this._applyColors())
     this._modeChanged()
   }
 
@@ -116,6 +110,7 @@ export class ScannerView {
   destroy() {
     this.setActive(false)
     this._offFilters?.()
+    this._offTheme?.()
     this._resize?.disconnect()
     this.list.destroy()
     this._el.root.remove()
@@ -160,8 +155,7 @@ export class ScannerView {
       b.type = 'button'
       b.className = 'sc-mode'
       b.dataset.mode = m.key
-      b.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${m.icon}"/></svg><span></span>`
+      b.innerHTML = `${icon(m.icon, 20)}<span></span>`
       b.querySelector('span').textContent = t(m.label)
       b.title = t(m.label)
       b.addEventListener('click', () => this.filters?.setMode?.(m.key))
@@ -172,11 +166,7 @@ export class ScannerView {
       b.setAttribute('aria-label', b.dataset.step === '1' ? t('Reichweite vergrößern') : t('Reichweite verkleinern'))
       b.addEventListener('click', () => this._setRange(nextRange(this.rangeM, Number(b.dataset.step))))
     }
-    this._el.theme.addEventListener('click', () => {
-      this._theme = this._theme === 'dark' ? 'light' : 'dark'
-      write(KEY_THEME, this._theme)
-      this._applyColors()
-    })
+    this._el.theme.addEventListener('click', () => setThemeChoice(themeBase() === 'dark' ? 'light' : 'dark'))
     this._wirePointer()
     this._resize = new ResizeObserver(() => { this._dirty = true })
     this._resize.observe(this._el.canvas)
@@ -195,12 +185,13 @@ export class ScannerView {
 
   _applyColors() {
     const { root, theme, modes } = this._el
-    root.dataset.theme = this._theme
-    root.style.setProperty('--sc-accent', scanMode(this.mode)[this._theme])
-    for (const b of modes) b.style.setProperty('--m', scanMode(b.dataset.mode)[this._theme])
-    for (const m of SCAN_MODES) root.style.setProperty(`--sc-mode-${m.key}`, m[this._theme])
-    theme.textContent = this._theme === 'dark' ? '☀' : '☾'
-    theme.title = this._theme === 'dark' ? t('Helle Ansicht') : t('Dunkle Ansicht')
+    const { ink, dim, on } = THEMES[currentTheme()].vars
+    this._colors = { ...mapColors(), scope: mapColors().ground, ink, dim, on }
+    root.style.setProperty('--ui-accent', `var(--ui-${this.mode})`)
+    for (const b of modes) b.style.setProperty('--m', `var(--ui-${b.dataset.mode})`)
+    const dark = themeBase() === 'dark'
+    theme.textContent = dark ? '☀' : '☾'
+    theme.title = dark ? t('Helle Ansicht') : t('Dunkle Ansicht')
     theme.setAttribute('aria-label', theme.title)
     this._dirty = true
   }
@@ -346,8 +337,7 @@ export class ScannerView {
 
   _updateReadout() {
     const pos = this._pos
-    const acc = Number(pos?.accuracy)
-    const gps = !pos ? t('Kein GPS') : acc > 0 ? `GPS ±${Math.max(1, Math.round(acc))} m` : 'GPS'
+    const gps = gpsText(pos)
     if (this._el.gps.textContent !== gps) this._el.gps.textContent = gps
 
     const rec = this._target()
@@ -370,7 +360,7 @@ export class ScannerView {
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr)
     }
-    const c = COLORS[this._theme], accent = scanMode(this.mode)[this._theme]
+    const c = this._colors, accent = modeColor(scanMode(this.mode))
     const heading = headingOrNull ?? 0
     const cx = W / 2, cy = TAPE_H + (H - TAPE_H) / 2
     const radius = Math.max(40, Math.min(W / 2, (H - TAPE_H) / 2) - 10)
@@ -385,7 +375,7 @@ export class ScannerView {
     this._drawRings(v)
     const count = this._drawSignals(v)
     this._drawPlayer(v)
-    this._drawTape(v, headingOrNull)
+    drawTape(ctx, { W, heading: headingOrNull, accent, ground: c.scope, outline: c.scope, ink: c.ink, dim: c.dim, on: c.on })
     const summary = t('{n} Signale · {range}', { n: count, range: rangeText(this.rangeM) })
     this._label(v, summary, 12, H - 12, 'left', c.ink, 14)
     if (this._map) this._label(v, '© OpenStreetMap', W - 24, H - 12, 'right', c.dim, 10)
@@ -465,7 +455,7 @@ export class ScannerView {
       if (x < 0 || x > W || y < TAPE_H || y > H) continue
       this._hits.push({ id: o.id, x, y })
       const mode = this.mode === ALL ? (this.filters?.modeOf?.(o) || ALL) : this.mode
-      ctx.fillStyle = scanMode(mode)[this._theme]
+      ctx.fillStyle = modeColor(scanMode(mode))
       ctx.strokeStyle = c.scope
       ctx.lineWidth = 2
       ctx.save()
@@ -505,44 +495,8 @@ export class ScannerView {
     ctx.stroke(); ctx.fill()
   }
 
-  _drawTape(v, headingOrNull) {
-    const { ctx, W, cx, c, accent, heading } = v
-    ctx.globalAlpha = 0.9
-    ctx.fillStyle = c.scope
-    ctx.fillRect(0, 0, W, TAPE_H)
-    ctx.globalAlpha = 1
-    ctx.strokeStyle = c.dim
-    ctx.lineWidth = 1
-    const span = Math.ceil(W / 2 / TAPE_PX_PER_DEG / 5) * 5
-    for (let d = Math.ceil((heading - span) / 5) * 5; d <= heading + span; d += 5) {
-      const x = cx + (d - heading) * TAPE_PX_PER_DEG
-      if (x < 8 || x > W - 8) continue
-      const deg = ((d % 360) + 360) % 360
-      ctx.beginPath(); ctx.moveTo(x, TAPE_H); ctx.lineTo(x, deg % 15 ? TAPE_H - 5 : TAPE_H - 9); ctx.stroke()
-      if (deg % 45 === 0 && Math.abs(x - cx) > 34) this._label(v, windName(deg), x, 25, 'center', c.ink, 14)
-    }
-    // Without a compass the map is simply north up; no invented degrees.
-    const text = headingOrNull === null ? t('N') : `${Math.round(heading) % 360}°`
-    ctx.fillStyle = headingOrNull === null ? c.dim : accent
-    ctx.beginPath(); ctx.roundRect(cx - 27, 5, 54, 24, 12); ctx.fill()
-    ctx.beginPath(); ctx.moveTo(cx - 5, 30); ctx.lineTo(cx + 5, 30); ctx.lineTo(cx, 38); ctx.fill()
-    ctx.fillStyle = c.on
-    ctx.font = `600 16px ${FONT}`
-    ctx.textAlign = 'center'
-    ctx.fillText(text, cx, 23)
-  }
-
   _label({ ctx, c }, text, x, y, align, color, px) {
-    ctx.save()
-    ctx.font = `500 ${px}px ${FONT}`
-    ctx.textAlign = align
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = 4
-    ctx.strokeStyle = c.scope
-    ctx.strokeText(text, x, y)
-    ctx.fillStyle = color
-    ctx.fillText(text, x, y)
-    ctx.restore()
+    outlinedText(ctx, text, { x, y, align, color, px, outline: c.scope })
   }
 }
 

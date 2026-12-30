@@ -7,6 +7,7 @@
 // jeweilige View etwas beisteuern muss. Der Verlauf selbst ist persistent
 // (MessageLog/localStorage), das Fenster ist nur die Ansicht.
 
+import { icon } from './icons.js'
 import { messageLog, CATS } from './MessageLog.js'
 import { getFabBar } from './FabBar.js'
 import { Toast } from './Toast.js'
@@ -259,7 +260,7 @@ export class MessageLogPanel {
     btn.className = 'ajna-msglog-launcher'
     btn.type = 'button'
     btn.setAttribute('aria-label', 'Chat')
-    btn.innerHTML = '<span class="mlg-ico">💬</span><span class="mlg-badge" hidden>0</span>'
+    btn.innerHTML = '' + icon('chat', 26) + '<span class="mlg-badge" hidden>0</span>'
     this.parent.appendChild(btn)
     this._launcher = btn
     this._badge = btn.querySelector('.mlg-badge')
@@ -324,18 +325,18 @@ export class MessageLogPanel {
     const ov = document.createElement('div')
     ov.className = 'ajna-msglog-overlay'
     ov.innerHTML = `
-      <div class="ajna-msglog" role="dialog" aria-modal="true" aria-label="Chat">
-        <header>
+      <div class="ajna-msglog ui-sheet" role="dialog" aria-modal="true" aria-label="Chat">
+        <header class="ui-head">
           <h3>Chat</h3>
-          <div class="mlg-filter" role="group">
-            <button type="button" data-f="player" class="${this._filter === 'player' ? 'on' : ''}">${t('Allgemein')}</button>
-            <button type="button" data-f="all" class="${this._filter === 'all' ? 'on' : ''}">${t('Alle')}</button>
-            <button type="button" data-f="gespraech" data-role="tab-gespraech" hidden
-                    class="${this._filter === 'gespraech' ? 'on' : ''}"></button>
-          </div>
           <button class="mlg-clear" type="button" title="${t('Verlauf leeren')}">${t('Leeren')}</button>
-          <button class="mlg-close" type="button" aria-label="Schließen">×</button>
+          <button class="mlg-close" type="button" aria-label="${t('Schließen')}">✕</button>
         </header>
+        <div class="mlg-filter ui-tabs" role="group">
+          <button type="button" data-f="player" class="${this._filter === 'player' ? 'on' : ''}">${t('Allgemein')}</button>
+          <button type="button" data-f="all" class="${this._filter === 'all' ? 'on' : ''}">${t('Alle')}</button>
+          <button type="button" data-f="gespraech" data-role="tab-gespraech" hidden
+                  class="${this._filter === 'gespraech' ? 'on' : ''}"></button>
+        </div>
         <div class="mlg-list" data-role="list"></div>
         <div class="mlg-hinweis" data-role="hinweis">Zum Schreiben eine Figur antippen → „Sprechen“.</div>
         <form class="mlg-compose" data-role="compose" hidden>
@@ -613,69 +614,62 @@ export class MessageLogPanel {
     if (document.getElementById(STYLE_ID)) return
     const css = `
     .ajna-msglog-launcher{position:fixed;right:18px;bottom:calc(var(--tabbar-height,0px) + var(--safe-bottom,env(safe-area-inset-bottom,0px)) + 80px);z-index:5500;
-      width:48px;height:48px;border-radius:50%;border:1px solid #3a3a44;background:rgba(24,24,30,.92);color:#eaeaea;
-      font-size:22px;line-height:1;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+      width:48px;height:48px;border-radius:50%;border: 1px solid var(--ui-line);background: var(--ui-panel);color: var(--ui-ink);
+      font-size: 22px;line-height:1;cursor:pointer;box-shadow: 0 6px 22px var(--ui-shadow);display:flex;align-items:center;justify-content:center}
     .ajna-msglog-launcher .mlg-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;
-      background:#e0533b;color:#fff;font:600 11px system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
+      background: var(--ui-danger);color: var(--ui-on-danger);font: 600 13px var(--ui-font);display:flex;align-items:center;justify-content:center}
     /* Höhere Spezifität als die Basisregel — sonst überstimmt display:flex das
        hidden-Attribut und der Zähler bliebe mit veralteter Zahl stehen. */
     .ajna-msglog-launcher .mlg-badge[hidden]{display:none}
-    .ajna-msglog .mlg-compose{border-top:1px solid #2b2b33;padding:8px 10px;
-      display:flex;flex-direction:column;gap:8px;background:rgba(24,24,30,.6)}
+    .ajna-msglog .mlg-compose{border-top: 1px solid var(--ui-line);padding:8px 10px;
+      display:flex;flex-direction:column;gap:8px;background: var(--ui-panel)}
     .ajna-msglog .mlg-compose[hidden]{display:none}
     .ajna-msglog .mlg-inputrow{display:flex;gap:8px}
     .ajna-msglog .mlg-inputrow[hidden]{display:none}
-    .ajna-msglog .mlg-inputrow input{flex:1;min-width:0;background:#0f1115;color:#eaeaea;
-      border:1px solid #34343e;border-radius:8px;padding:10px 12px;font:inherit;font-size:15px}
-    .ajna-msglog .mlg-inputrow input:focus{outline:1px solid #2c5d8f;border-color:#2c5d8f}
-    .ajna-msglog .mlg-inputrow button{background:#2c5d8f;color:#fff;border:none;border-radius:8px;
-      padding:0 16px;font-size:16px;cursor:pointer}
-    .ajna-msglog .mlg-inputrow button:active{background:#356da6}
-    .ajna-msglog .mlg-hinweis{padding:8px 12px;border-top:1px solid #2b2b33;
-      background:rgba(24,24,30,.6);color:#8b8b96;font:12px system-ui,sans-serif}
+    .ajna-msglog .mlg-inputrow input{flex:1;min-width:0;background: var(--ui-field);color: var(--ui-ink);
+      border: 1px solid var(--ui-line);border-radius:8px;padding:10px 12px;font: inherit;font-size: 15px}
+    .ajna-msglog .mlg-inputrow input:focus{outline: 1px solid var(--ui-accent);border-color: var(--ui-accent)}
+    .ajna-msglog .mlg-inputrow button{background: var(--ui-accent);color: var(--ui-on);border: none;border-radius:8px;
+      padding:0 16px;font-size: 16px;cursor:pointer}
+    .ajna-msglog .mlg-inputrow button:active{background: var(--ui-accent); color: var(--ui-on);}
+    .ajna-msglog .mlg-hinweis{padding:8px 12px;border-top: 1px solid var(--ui-line);
+      background: var(--ui-panel);color: var(--ui-dim);font: 13.5px var(--ui-font)}
     .ajna-msglog .mlg-hinweis[hidden]{display:none}
     .ajna-msglog .mlg-choices{display:flex;flex-wrap:wrap;gap:6px}
     .ajna-msglog .mlg-choices[hidden]{display:none}
-    .ajna-msglog .mlg-choice{background:rgba(44,93,143,.25);color:#dbe6f2;
-      border:1px solid #3a78b6;border-radius:999px;padding:8px 14px;
-      font:inherit;font-size:14px;cursor:pointer;text-align:left}
-    .ajna-msglog .mlg-choice:active{background:rgba(44,93,143,.5)}
+    .ajna-msglog .mlg-choice{background: color-mix(in srgb, var(--ui-info) 25%, transparent);color: var(--ui-ink);
+      border: 1px solid var(--ui-accent);border-radius:999px;padding:8px 14px;
+      font: inherit;font-size: 14px;cursor:pointer;text-align:left}
+    .ajna-msglog .mlg-choice:active{background: color-mix(in srgb, var(--ui-info) 30%, transparent)}
     /* Der Schleier fängt nur den Klick daneben — er dunkelt nichts ab. Und das
        Fenster ist flach und durchscheinend: Die Szene dahinter soll zu erahnen
        bleiben, der Chat ist eine Zeile im Spiel, kein Bildschirm darüber. */
-    .ajna-msglog-overlay{position:fixed;inset:0;z-index:6100;background:transparent;display:flex;align-items:flex-end;justify-content:center}
-    .ajna-msglog{width:100%;max-width:560px;max-height:min(42vh,400px);display:flex;flex-direction:column;
-      background:rgba(18,18,22,.72);color:#eaeaea;border:1px solid rgba(80,80,92,.6);border-bottom:none;border-radius:14px 14px 0 0;
-      box-shadow:0 -8px 40px rgba(0,0,0,.45);padding-bottom:calc(var(--safe-bottom,env(safe-area-inset-bottom,0px)))}
-    .ajna-msglog header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #2b2b33}
-    .ajna-msglog header h3{margin:0;font:600 15px system-ui,sans-serif;flex:0 0 auto}
-    .ajna-msglog .mlg-filter{margin-left:auto;display:flex;border:1px solid #3a3a44;border-radius:8px;overflow:hidden}
-    .ajna-msglog .mlg-filter button{background:none;border:none;color:#b8b8c0;font:12px system-ui,sans-serif;padding:4px 10px;cursor:pointer}
-    .ajna-msglog .mlg-filter button.on{background:#33343e;color:#fff}
+    .ajna-msglog-overlay{--ui-accent:var(--ui-people);position:fixed;inset:0;z-index:6100;background: transparent;display:flex;align-items:flex-end;justify-content:center}
+    .ajna-msglog{width:100%;max-width:560px;max-height:min(46vh,440px);display:flex;flex-direction:column;
+      box-shadow: 0 -8px 40px var(--ui-shadow)}
+    .ajna-msglog.ui-sheet{background: color-mix(in srgb, var(--ui-bg) 90%, transparent)}
     /* Der Gespraechs-Reiter traegt einen Namen und kann laenger sein als
        „Allgemein" — begrenzen, damit die Kopfzeile nicht umbricht. */
     .ajna-msglog .mlg-filter button[data-f="gespraech"]{max-width:10em;overflow:hidden;
-      text-overflow:ellipsis;white-space:nowrap;border-left:1px solid #3a3a44}
-    .ajna-msglog .mlg-ende{background:none;border:1px solid #7a3a3a;color:#f2b8b8;
-      border-radius:8px;font:12px system-ui,sans-serif;padding:4px 10px;cursor:pointer;margin-left:6px}
-    .ajna-msglog .mlg-ende:hover{background:rgba(122,58,58,.25)}
-    .ajna-msglog .mlg-clear{background:none;border:1px solid #3a3a44;color:#c9c9d0;border-radius:8px;font:12px system-ui,sans-serif;padding:4px 10px;cursor:pointer}
-    .ajna-msglog .mlg-close{background:none;border:none;color:#c9c9d0;font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
+      text-overflow:ellipsis;white-space:nowrap;border-left: 1px solid var(--ui-line)}
+    .ajna-msglog .mlg-ende{background: none;border: 1px solid var(--ui-bad);color: var(--ui-bad);
+      border-radius:8px;font: 13.5px var(--ui-font);padding:4px 10px;cursor:pointer;margin-left:6px}
+    .ajna-msglog .mlg-ende:hover{background: color-mix(in srgb, var(--ui-bad) 25%, transparent)}
     .ajna-msglog .mlg-list{overflow-y:auto;padding:8px 12px;flex:1;-webkit-overflow-scrolling:touch}
-    .ajna-msglog .mlg-empty{opacity:.55;font:13px system-ui,sans-serif;text-align:center;padding:24px 0}
+    .ajna-msglog .mlg-empty{opacity:.55;font: 14px var(--ui-font);text-align:center;padding:24px 0}
     .ajna-msglog .mlg-row{display:flex;gap:8px;align-items:baseline;padding:5px 8px;margin:3px 0;border-radius:8px;
-      border-left:3px solid #444;background:rgba(255,255,255,.03);font:13px system-ui,sans-serif}
-    .ajna-msglog .mlg-row .mlg-t{color:#7d7d88;font:11px ui-monospace,Menlo,Consolas,monospace;flex:0 0 auto}
+      border-left: 3px solid var(--ui-line);background: var(--ui-tint);font: 14px var(--ui-font)}
+    .ajna-msglog .mlg-row .mlg-t{color: var(--ui-dim);font: 13px ui-monospace,Menlo,Consolas,monospace;flex:0 0 auto}
     .ajna-msglog .mlg-row .mlg-i{flex:0 0 auto}
     .ajna-msglog .mlg-row .mlg-x{flex:1;word-break:break-word;white-space:pre-wrap}
-    .ajna-msglog .mlg-x .mlg-link{color:#7fb2ff;text-decoration:underline;word-break:break-all}
-    .ajna-msglog .mlg-x .mlg-link:hover{color:#a8ccff}
-    .ajna-msglog .mlg-dialog{border-left-color:#5b8dd6}
-    .ajna-msglog .mlg-interact{border-left-color:#c79be0}
-    .ajna-msglog .mlg-system{border-left-color:#6fae7a}
-    .ajna-msglog .mlg-uwb{border-left-color:#d6a95b}
-    .ajna-msglog .mlg-debug{border-left-color:#666;opacity:.85}
-    .ajna-msglog .mlg-debug .mlg-x{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}`
+    .ajna-msglog .mlg-x .mlg-link{color: var(--ui-info);text-decoration:underline;word-break:break-all}
+    .ajna-msglog .mlg-x .mlg-link:hover{color: var(--ui-info)}
+    .ajna-msglog .mlg-dialog{border-left-color: var(--ui-info)}
+    .ajna-msglog .mlg-interact{border-left-color: var(--ui-game)}
+    .ajna-msglog .mlg-system{border-left-color: var(--ui-good)}
+    .ajna-msglog .mlg-uwb{border-left-color: var(--ui-warn)}
+    .ajna-msglog .mlg-debug{border-left-color: var(--ui-line);opacity:.85}
+    .ajna-msglog .mlg-debug .mlg-x{font-family: ui-monospace,Menlo,Consolas,monospace;font-size: 13.5px}`
     const el = document.createElement('style')
     el.id = STYLE_ID
     el.textContent = css

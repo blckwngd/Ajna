@@ -17,6 +17,7 @@
 // Die eigentliche AR-Kamera-Orientierung macht weiterhin Babylons
 // DeviceOrientation-Input — dies hier liest NUR mit und bewertet.
 
+import { t } from './i18n.js'
 import { messageLog } from './MessageLog.js'
 
 const STILL_RATE = 12      // deg/s: darunter gilt das Gerät als ruhig (Gyro-Betrag)
@@ -160,44 +161,46 @@ export class CompassCalibration {
 
   // ── Badge ────────────────────────────────────────────────────────────
   _show() { if (!this._el) this._build(); this._el.style.display = 'flex'; this._render() }
-  _hide() { if (this._el) this._el.style.display = 'none' }
+  _hide() { if (this._el) { this._el.style.display = 'none'; this._hintEl.hidden = true } }
 
   _build() {
-    const el = document.createElement('div')
-    el.className = 'ar-compass-cal'
-    el.style.cssText =
-      'position:absolute;left:50%;transform:translateX(-50%);' +
-      'top:calc(env(safe-area-inset-top, 0px) + 8px);z-index:1000;pointer-events:none;' +
-      'display:flex;flex-direction:column;align-items:center;gap:2px;' +
-      'background:rgba(0,0,0,.55);color:#fff;font:12px system-ui,sans-serif;' +
-      'padding:5px 10px;border-radius:9px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);text-align:center'
-    el.innerHTML =
-      '<div class="acc-line" style="display:flex;align-items:center;gap:7px"></div>' +
-      '<div class="acc-hint" style="font-size:11px;opacity:.85"></div>'
-    this.parent.appendChild(el)
+    // In the app: a segment of the title bar, the bearing itself is on the tape
+    // below. The stand-alone AR page has no bar and gets a small badge.
+    const frame = window.ajnaArFrame
+    const el = frame ? frame.addSegment({}) : document.createElement('div')
+    const hint = document.createElement('div')
+    hint.className = 'ui-frame-hint'
+    hint.hidden = true
+    if (frame) frame.el.appendChild(hint)
+    else {
+      el.className = 'ui-seg ar-compass-badge'
+      const box = document.createElement('div')
+      box.className = 'ui-frame'
+      el.style.cssText = 'width:max-content;height:36px;margin:0 auto;border-radius:18px'
+      box.append(el, hint)
+      this.parent.appendChild(box)
+      this._box = box
+    }
     this._el = el
-    this._lineEl = el.querySelector('.acc-line')
-    this._hintEl = el.querySelector('.acc-hint')
+    this._lineEl = el
+    this._hintEl = hint
   }
 
   _render() {
     if (!this._el || !this._lineEl) return
-    const color = this._quality === 'good' ? '#54c26b' : this._quality === 'ok' ? '#e6b23a' : this._quality === 'bad' ? '#e0533b' : '#9aa0aa'
+    const color = { good: 'var(--ui-good)', ok: 'var(--ui-warn)', bad: 'var(--ui-bad)' }[this._quality] || 'var(--ui-dim)'
     const word = this._quality === 'good' ? 'gut' : this._quality === 'ok' ? 'mittel' : this._quality === 'bad' ? 'schlecht' : '…'
     const hdg = this._heading == null ? '–' : `${this._absolute ? '' : '~'}${Math.round(this._heading)}°`
     const detail = this._accuracy != null && this._accuracy >= 0
       ? `±${Math.round(this._accuracy)}°`
       : (this._jitter != null && this._still ? `±${this._jitter.toFixed(1)}°` : '')
-    this._lineEl.innerHTML =
-      `<span title="Kompass-Heading">🧭 ${hdg}</span>` +
-      `<span style="width:9px;height:9px;border-radius:50%;background:${color};display:inline-block"></span>` +
-      `<span style="color:${color}">${word}</span>` +
-      (detail ? `<span style="opacity:.7">${detail}</span>` : '')
-    this._hintEl.textContent = this._quality === 'bad'
-      ? 'Kompass kalibrieren: Gerät in liegender 8 bewegen'
-      : (this._accuracy == null && this._jitter == null ? 'Ruhig halten zum Messen der Drift' : '')
-    this._hintEl.style.display = this._hintEl.textContent ? 'block' : 'none'
+    const bearing = this._box ? ` ${hdg}` : ''
+    this._lineEl.innerHTML = `<span style="width:10px;height:10px;border-radius:5px;background:${color}"></span><span class="ui-seg-text"></span>`
+    this._lineEl.lastChild.textContent = t('Kompass') + bearing
+    this._lineEl.title = `${t('Kompass')} ${word}${detail ? ` · ${detail}` : ''}`
+    this._hintEl.textContent = this._quality === 'bad' ? t('Kompass kalibrieren: Gerät in liegender 8 bewegen') : ''
+    this._hintEl.hidden = !this._hintEl.textContent
   }
 
-  dispose() { this._stopSensors(); this._el?.remove(); this._el = null }
+  dispose() { this._stopSensors(); this._el?.remove(); this._hintEl?.remove(); this._box?.remove(); this._el = null }
 }

@@ -120,10 +120,9 @@ export class ArFovCalibration {
     wrap.className = 'ar-fov-cal'
     wrap.style.cssText =
       'position:absolute;left:50%;transform:translateX(-50%);' +
-      'bottom:calc(env(safe-area-inset-bottom, 0px) + 74px);z-index:1000;' +
-      'display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.6);color:#fff;' +
-      'font:12px system-ui,sans-serif;padding:6px 10px;border-radius:8px;' +
-      'backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);user-select:none'
+      'top:112px;z-index:1006;' +
+      'display:flex;align-items:center;gap:8px;background:var(--ui-panel);color:var(--ui-ink);' +
+      'font:14px var(--ui-font);padding:8px 16px;border-radius:20px;border:1px solid var(--ui-line);user-select:none'
     wrap.innerHTML =
       '<span title="Bodengitter an reales Kamerabild angleichen">FOV</span>' +
       '<input type="range" min="0.5" max="2.0" step="0.02" style="width:150px">' +

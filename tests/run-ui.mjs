@@ -2975,7 +2975,7 @@ console.log('\n── Sprache: ein Zustand für alle Bündel')
   // Neu zeichnen wäre eine Liste, die beim nächsten neuen Fenster unvollständig
   // ist — die Oberfläche wird an vielen Stellen einmal beim Start gebaut.
   check('das Umstellen lädt die Ansicht neu', /setzeSprache\(sprachWahl\.value\)[\s\S]{0,400}location\.reload\(\)/.test(shell))
-  check('und sagt das auch', /die Ansicht lädt dabei neu/.test(shell))
+  check('und sagt das auch', /Die Ansicht lädt dabei neu/.test(shell))
 }
 
 
@@ -3503,7 +3503,8 @@ console.log('\n── Peil-Knopf')
   check('gesprochen wird über denselben Announcer wie in AR',
     /this\._announcer\?\.target\?\.\(rec\)/.test(shell) && /this\._announcer\?\.selected\?\.\(rec\)/.test(shell))
   // Eine halb leere Karte ohne Erklaerung saehe nach einem Fehler aus.
-  check('Karte und AR sagen, dass ein Modus aktiv ist', /_updateModeChip\(\)/.test(shell) && /setMode\(ALL\)/.test(shell))
+  check('Karte und AR sagen, dass ein Modus aktiv ist',
+    /_wireFrames\(getPosition\)/.test(shell) && /ui-rail/.test(readFileSync(new URL('../client/core/ViewFrame.js', import.meta.url), 'utf8')))
 
   const { texte: EN } = await import('../client/lang/en.js')
   const ohne = []
@@ -4406,31 +4407,24 @@ console.log('\n── Erweiterte Funktionen')
   check('der Schalter selbst ist immer sichtbar',
     /data-action="advanced-toggle"/.test(shell))
 
-  // Einklappbare Abschnitte als Akkordeon: große Überschrift mit EINEM Pfeil
-  // (eigene Kopfzeile, kein <details> — dessen nativer Pfeil stand daneben),
-  // immer nur ein Abschnitt offen, anfangs „Konto", pro Gerät gemerkt und beim
-  // Neuaufbau des Panels wiederhergestellt.
-  check('die Einstellungen bestehen aus einklappbaren Abschnitten mit eigener Kopfzeile',
+  // Uebersicht mit Stand, jeder Abschnitt oeffnet als eigene Seite. Welcher
+  // offen ist, uebersteht den Neuaufbau des Panels.
+  check('die Einstellungen bestehen aus Abschnitten mit Symbol, Titel und Stand',
     /_fold\(id, title, body\)/.test(shell) && /<section class="settings-section settings-fold\$\{open \? ' open' : ''\}" data-section="\$\{id\}"/.test(shell)
-    && /<button type="button" class="settings-fold-head" aria-expanded="\$\{open\}"><h3>\$\{escapeHtml\(title\)\}<\/h3>/.test(shell)
+    && /class="settings-fold-icon">\$\{icon\(look\.icon, 24\)\}/.test(shell) && /class="settings-fold-state">\$\{escapeHtml\(this\._sectionState\(id\)\)\}/.test(shell)
     && !/<details class="settings-section/.test(shell))
-  check('anfangs ist nur „Konto" aufgeklappt',
-    /static DEFAULT_OPEN = 'account'/.test(shell) && /_fold\('account', t\('Konto'\)/.test(shell))
-  check('Akkordeon: Öffnen eines Abschnitts schließt den bisherigen',
-    /_toggleSection\(root, id\) \{\s*const willOpen = this\._openSection\(\) !== id/.test(shell)
-    && /const on = sec\.dataset\.section === this\._openId/.test(shell)
-    && /addEventListener\('click', \(\) => this\._toggleSection\(root, head\.closest\('\.settings-fold'\)\.dataset\.section\)\)/.test(shell))
-  check('der offene Abschnitt wird pro Gerät gemerkt (auch eine alte Liste wird gelesen)',
-    /static OPEN_KEY = 'ajna\.settings\.open'/.test(shell) && /if \(Array\.isArray\(v\)\) id = v\[0\] \?\? null/.test(shell)
-    && /localStorage\.setItem\(MobileShell\.OPEN_KEY, JSON\.stringify\(this\._openId\)\)/.test(shell))
+  check('ein Abschnitt öffnet als eigene Seite, seine Kopfzeile führt zurück',
+    /_showSection\(this\._openId === id \? null : id\)/.test(shell) && /\.settings-view\.has-open > :not\(\.open\) \{ display: none; \}/.test(readFileSync(new URL('../client/index.html', import.meta.url), 'utf8')))
+  check('der offene Abschnitt übersteht den Neuaufbau des Panels',
+    /const open = this\._openId === id/.test(shell) && /classList\.toggle\('has-open', !!this\._openId\)/.test(shell))
   check('die Gliederung: Konto, Privatsphäre, Sprache & Audio, Sichtweite, AR-Ansicht, Tracking, Geräte, System, Debug, Hilfe',
     ['account','privacy','display','range','ar','tracking','devices','system','debug','help'].every(id => new RegExp(`_fold\\('${id}', `).test(shell)))
   check('Tracking (Kamera, SLAM, Marker, Kalibrierung) hat einen eigenen Abschnitt',
     (() => { const i = shell.indexOf("_fold('tracking'"), j = shell.indexOf("_fold('system'"); const blk = shell.slice(i, j); return /data-field="ar-camera"/.test(blk) && /data-field="track-slam"/.test(blk) && /data-field="track-marker"/.test(blk) && /data-action="aruco-calibrate"/.test(blk) })())
   check('Hintergrund, Standort und Erweitert sind zu „System" zusammengelegt',
     (() => { const i = shell.indexOf("_fold('system'"), j = shell.indexOf("_fold('help'"); const blk = shell.slice(i, j); return /data-field="bg-service"/.test(blk) && /data-field="real-gps"/.test(blk) && /data-action="advanced-toggle"/.test(blk) })())
-  check('die Überschrift der Abschnitte ist groß, die alte Kapitälchen-Zeile bleibt den Geräte-Fenstern',
-    (() => { const html = readFileSync(new URL('../client/index.html', import.meta.url), 'utf8'); return /\.settings-fold \.settings-fold-head h3 \{\s*margin: 0; font-size: 19px/.test(html) && /\.settings-section h3 \{\s*margin: 0 0 10px;\s*font-size: 11px/.test(html) && /\.settings-fold-body\[hidden\] \{ display: none; \}/.test(html) })())
+  check('geschlossene Abschnitte sind ausgeblendet',
+    /class="settings-fold-body"\$\{open \? '' : ' hidden'\}/.test(shell))
   check('am Desktop ist die Einstellungsspalte auf 720 px begrenzt',
     (() => { const html = readFileSync(new URL('../client/index.html', import.meta.url), 'utf8'); return /@media \(min-width: 860px\) \{\s*\.settings-view \{ align-items: center; \}\s*\.settings-view > \* \{ width: 100%; max-width: 720px; \}/.test(html) })())
   check('index.html wird wie die Bundles ohne Browser-Cache ausgeliefert',
@@ -4480,7 +4474,7 @@ console.log('\n── Bedienung unterwegs')
     /_onArTab\(\) \{\s*this\._ensureAr\(\)/.test(shell) && !/xrSupported\(|_arPreview/.test(shell)
     && !/ar-hint|In Chrome öffnen/.test(html))
   check('die Brille in der AR-Ansicht schaltet die Stereo-Ansicht der App (Cardboard-Split auf der Spielerkamera); langes Drücken gibt an Chrome weiter',
-    /class="ar-xr-launch" data-action="ar-stereo" hidden/.test(html)
+    /data-action="ar-stereo"[^>]* hidden/.test(html)
     && /data-action="ar-stereo"\]/.test(shell) && /window\.ajnaStereo/.test(shell) && /this\._openXrInChrome\(\)/.test(shell)
     && /import \{ StereoView \} from "\.\/core\/StereoView\.js"/.test(main) && /window\.ajnaStereo = \{/.test(main)
     && /RIG_MODE_VR, \{ vrCameraMetrics: metrics \}/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8'))
@@ -4490,7 +4484,7 @@ console.log('\n── Bedienung unterwegs')
     && /registerPlugin\('Stereo'\)/.test(readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8'))
     && /registerPlugin\(StereoPlugin\.class\)/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/MainActivity.java', import.meta.url), 'utf8'))
     && /SCREEN_ORIENTATION_SENSOR_LANDSCAPE/.test(readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8'))
-    && /safe-area-inset-right, 0px\) \+ 10px/.test(html))
+    && /safe-area-inset-right, 0px\) \+ 8px/.test(readFileSync(new URL('../client/core/uiStyles.js', import.meta.url), 'utf8')))
   const hud = readFileSync(new URL('../client/core/StereoHud.js', import.meta.url), 'utf8')
   const sview = readFileSync(new URL('../client/core/StereoView.js', import.meta.url), 'utf8')
   const splug = readFileSync(new URL('../android/app/src/main/java/de/blckwngd/ajna/view/StereoPlugin.java', import.meta.url), 'utf8')

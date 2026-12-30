@@ -340,7 +340,7 @@ export class NearbyList {
     row.distEl.textContent = distanceText(d)
     row.bearing = bearingDeg(pos, o)
     this._turnArrow(row)
-    row.arrowEl.style.fill = `var(--sc-mode-${this.filters?.modeOf?.(o) || 'all'})`
+    row.arrowEl.style.fill = `var(--ui-${this.filters?.modeOf?.(o) || 'all'})`
     // Bei einem Menschen steht statt der Art sein Karma — `anwesenheitsText`
     // liefert dafür fertige Sterne.
     const art = String(o.type || '').toLowerCase() === PRESENCE_TYPE
@@ -383,18 +383,18 @@ export class NearbyList {
     const s = document.createElement('style')
     s.id = 'nearby-list-style'
     s.textContent = `
-      .nb-empty { color: var(--sc-dim); text-align: center; padding: 28px 12px; font-size: 14px; }
+      .nb-empty { color: var(--ui-dim); text-align: center; padding: 28px 12px; font-size: 14px; }
       .nb-empty[hidden] { display: none; }
       .nb-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px;
-        padding: 4px 12px 4px 8px; background: none; border: 0; border-bottom: 1px solid var(--sc-line);
-        color: var(--sc-ink); font: inherit; text-align: left; cursor: pointer; }
+        padding: 4px 12px 4px 8px; background: none; border: 0; border-bottom: 1px solid var(--ui-line);
+        color: var(--ui-ink); font: inherit; text-align: left; cursor: pointer; }
       /* Das Ausgewählte steht schon groß in der Auswertung darüber. */
       .nb-row.nb-selected { display: none; }
       .nb-arrow { width: 22px; height: 22px; flex: none; }
       .nb-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
       .nb-name { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .nb-sub { color: var(--sc-dim); font-size: 13px; }
-      .nb-dist { font: 500 18px var(--sc-cond); white-space: nowrap; }
+      .nb-sub { color: var(--ui-dim); font-size: 13px; }
+      .nb-dist { font: 500 18px var(--ui-cond); white-space: nowrap; }
     `
     document.head.appendChild(s)
   }

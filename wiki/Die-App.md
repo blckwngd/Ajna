@@ -15,14 +15,18 @@
 
 Der Haupt-Client liegt unter `/` und hat vier Reiter. Daneben gibt es Einzelseiten für Sonderfälle: `/index-map.html` (nur Karte, Desktop-Editor) und `/index-ar.html` (nur 3D/AR, ohne Reiterleiste).
 
+Alle Ansichten haben denselben Aufbau: oben eine farbige Titelleiste mit Standort und weiteren Knöpfen, links die **Modi**, unten die Karte des gewählten Objekts. Die Farbe zeigt, worum es geht: Orange für Live, Violett für Spiel, Blau für Info, Grün für Technik, Rot für Menschen. Dunkel, hell oder automatisch wählst du unter *Einstellungen › Darstellung & Sprache*.
+
 ## 🗺 Karte
 
 ![Kartenansicht](img/app-karte.png)
 
 Zweidimensionale Übersicht auf Basis von OpenStreetMap. Objekte erscheinen als Symbole an ihren echten Koordinaten.
 
-- **Grundkarte umschalten** (oben rechts): hell, dunkel, Satellit. Die Wahl wird gemerkt.
-- **Objekt antippen** öffnet das Aktionsmenü — welche Aktionen erscheinen, hängt von deinen Rechten am Objekt ab.
+- **Kartenebenen** (Knopf oben rechts): die Ajna-Karte in den Farben der App, eine helle, eine dunkle und Satellit; dazu die Interessensbereiche. Die Wahl wird gemerkt.
+- **Objekt antippen** zeigt unten seine Karte mit Entfernung, Richtung und den wichtigsten Aktionen. *Im Scanner* erfasst es dort, *Mehr …* öffnet alle Aktionen — welche erscheinen, hängt von deinen Rechten am Objekt ab. Ein Tipp ins Leere schließt die Karte.
+- **Modus** (Leiste links): zeigt nur eine Art von Inhalten, siehe [Scanner](#-scanner).
+- **Knöpfe rechts**: vergrößern, verkleinern, zur eigenen Position.
 - **Eigene Objekte verschieben**: mit gedrücktem Zeiger ziehen.
 - **Rechtsklick / langes Tippen** auf freie Fläche legt ein neues Objekt an dieser Stelle an.
 - **Inhaltsfilter** (Knopf *Filter*): Agents melden an, welche Ebenen sie liefern. Hier wählst du pro Agent aus, was du sehen willst — z. B. POIs ja, WLAN-Netze nein. Ganz oben stehen die Modi des Scanners für den schnellen Wechsel.
@@ -30,20 +34,22 @@ Zweidimensionale Übersicht auf Basis von OpenStreetMap. Objekte erscheinen als 
 
 ## 🥽 AR
 
-![AR-Ansicht mit Minimap](img/app-ar.png)
+![AR-Ansicht mit anvisiertem Objekt](img/app-ar.png)
 
 <sub>Entwicklungs-Instanz mit Testdaten; ohne immersives WebXR ersetzt eine Himmelskuppel das Kamerabild.</sub>
 
-Dieselbe Welt in 3D, am selben Ort stehend, am Telefon gleich mit Kamerabild. Die Brille 🥽 oben rechts schaltet die Stereo-Ansicht für eine Cardboard-Halterung: zwei Augen nebeneinander, Querformat, die Leisten verschwinden; ein Tipp auf den Bildschirm beendet sie. Objekte wählst du dort mit dem Blick: Anschauen zeigt Karte und Aktionen vor dir, gut eine Sekunde auf einer Aktion verweilen löst sie aus. Lange gedrückt öffnet die Brille stattdessen Chrome für immersives WebXR, angemeldet und mit denselben Filtern; ohne ARCore nimmt Chrome dort seine eigene Cardboard-Darstellung.
+Dieselbe Welt in 3D, am selben Ort stehend, am Telefon gleich mit Kamerabild. Die Brille oben rechts schaltet die Stereo-Ansicht für eine Cardboard-Halterung: zwei Augen nebeneinander, Querformat, die Leisten verschwinden; ein Tipp auf den Bildschirm beendet sie. Objekte wählst du dort mit dem Blick: Anschauen zeigt Karte und Aktionen vor dir, gut eine Sekunde auf einer Aktion verweilen löst sie aus. Lange gedrückt öffnet die Brille stattdessen Chrome für immersives WebXR, angemeldet und mit denselben Filtern; ohne ARCore nimmt Chrome dort seine eigene Cardboard-Darstellung.
 
+- **Titelleiste**: Standort und Genauigkeit, Güte des Kompasses und unter *⋯* Kamerabild, Editor und Debug. Darunter läuft der Kompass mit.
+- **Modus** (Knopf links): antippen zeigt alle Modi.
 - **Beschriftungen** schweben über den Objekten, an einer schmalen Säule zum Boden verankert. Sie skalieren mit der Entfernung; die angeschaute Tafel wird größer. Was draufsteht, bestimmt der Agent über `appearance.label` ([Objektmodell](Objektmodell.md)).
 - **Kulisse**: Straßen, Gebäude und Gewässer aus OSM als Drahtgitter, dazu ein Höhenrelief. Beides zieht mit der Kamera mit.
-- **Minimap** (🧭): runde Karte des aktuellen Kamerastandorts, nordorientiert, mit Blickkegel. Ziehen verschiebt sie, die vier Eckknöpfe schalten Kartenstil, Zoom und Schließen.
+- **Minimap**: runde Karte des aktuellen Kamerastandorts, nordorientiert, mit Blickkegel. Ziehen verschiebt sie, die vier Eckknöpfe schalten Kartenstil, Zoom und Schließen.
   Objekte im sichtbaren Umkreis erscheinen als reines Symbol und laufen live mit; den Namen zeigt ein Tooltip beim Überfahren (am Telefon beim Antippen). Anfassen lässt sich dort nichts — gehandelt wird in der AR-Ansicht oder auf der großen Karte. Der Inhaltsfilter gilt auch hier.
   Der Ausschnitt folgt der Flughöhe: je höher die Kamera, desto weiter der abgedeckte Radius. Zoomst du von Hand, gilt dein Abstand zur automatischen Stufe weiter — beim Steigen und Sinken zoomt die Karte dann entsprechend mit.
-- **Leiste am rechten Rand**: Inventar (🎒), Chat (💬), Freunde (👥), Aufträge (📜), Inhaltsfilter (👓) und Minimap (🧭) liegen in einer Leiste, die der Griff am rechten Rand ein- und ausfährt. Antippen eines Knopfs oder ein Tipp daneben schließt sie wieder; **📌 Anheften** lässt sie offen. Langer Druck auf einen Knopf zeigt seinen Namen. Am Rechner: Taste **H** für die Leiste, die Buchstaben am Knopf (I, C, E, Q, F, M) für die Fenster.
+- **Leiste am rechten Rand**: Inventar, Chat, Freunde, Aufträge, Inhaltsfilter und Minimap liegen in einer Leiste, die der Griff am rechten Rand ein- und ausfährt. Antippen eines Knopfs oder ein Tipp daneben schließt sie wieder; **Anheften** (Nadel) lässt sie offen. Langer Druck auf einen Knopf zeigt seinen Namen. Am Rechner: Taste **H** für die Leiste, die Buchstaben am Knopf (I, C, E, Q, F, M) für die Fenster.
 - **Sammelobjekte** verhalten sich wie auf der Karte: eingeklappt tragen sie das Abzeichen in ihrer Beschriftung, Aufklappen und Hineinlegen laufen über das Aktionsmenü; aus dem Inventar heraus „📍 Platzieren" wählen und die Truhe antippen. Beute aus einer aufgeklappten Truhe lässt sich einsammeln — damit ist sie aus der Truhe heraus.
-- **Schnellzugriff**: das anvisierte Objekt zeigt am rechten Rand seine wichtigsten Aktionen.
+- **Schnellzugriff**: das anvisierte Objekt zeigt unten seine Karte und die wichtigsten Aktionen.
 
 ## 📡 Scanner
 
@@ -51,11 +57,11 @@ Dieselbe Welt in 3D, am selben Ort stehend, am Telefon gleich mit Kamerabild. Di
 
 Zeigt, was um dich herum ist: oben eine Sichtscheibe, die sich mit dir dreht, darunter die Auswertung des erfassten Ziels und die Liste der übrigen Objekte. Die Pfeile in der Liste sagen, wohin du dich drehen musst.
 
-- **Modus** (Leiste links): *Alles*, *Live* (Flugzeuge, Schiffe, Bus und Bahn, besenderte Tiere), *Spiel*, *Info* (Wikipedia, Denkmäler, Orte), *Technik* (WLAN, Sensoren, eigene Geräte) und *Menschen*. Der Modus gilt auch für Karte und AR; dort steht oben „Nur …“, ein Tipp darauf hebt ihn auf. Dein Inhaltsfilter bleibt unverändert, und nach einem Neustart gilt wieder *Alles*.
+- **Modus** (Leiste links): *Alles*, *Live* (Flugzeuge, Schiffe, Bus und Bahn, besenderte Tiere), *Spiel*, *Info* (Wikipedia, Denkmäler, Orte), *Technik* (WLAN, Sensoren, eigene Geräte) und *Menschen*. Der Modus gilt auch für Karte und AR und lässt sich dort ebenso umschalten. Dein Inhaltsfilter bleibt unverändert, und nach einem Neustart gilt wieder *Alles*.
 - **Zielen**: Sichtscheibe gedrückt halten und das Telefon schwenken. Was im Lichtkegel liegt, wird angezeigt; Loslassen erfasst es. Das braucht einen Kompass.
 - **Antippen** eines Punkts oder einer Zeile erfasst direkt. ✕ oder ein Tipp ins Leere löst wieder.
 - **Reichweite**: mit zwei Fingern oder über + und −, von 50 m bis 30 km. Gemerkt wird sie je Modus. Gezielt wird nur auf Objekte innerhalb der Reichweite.
-- **Helle Ansicht** (☀ oben rechts) für draußen bei Sonne.
+- **Hell und dunkel** (☀ oben rechts): hell für draußen bei Sonne. Gilt für die ganze App.
 
 ## Woher ein Objekt stammt
 
@@ -73,15 +79,14 @@ In Listen erscheint nur die Warnung — sonst ginge sie in Häkchen unter. Gewö
 ## ⚙️ Einstellungen
 
 Alle Einstellungen gelten **pro Gerät** und liegen lokal im Browser. Die
-Abschnitte lassen sich **auf- und zuklappen** (Überschrift antippen); offen
-ist immer nur einer, anfangs **Konto**. Welcher zuletzt offen war, merkt sich
-das Gerät.
+Übersicht zeigt zu jedem Abschnitt, was gerade eingestellt ist. Antippen öffnet
+ihn als eigene Seite, die Titelleiste führt zurück. Erklärungen stehen hinter ⓘ.
 
 | Abschnitt | Inhalt |
 |---|---|
 | **Konto** | Anmelden, abmelden; darunter *Verwaltung*: Server (mehrere gleichzeitig möglich), Profil, Inhaltsfilter |
 | **Privatsphäre** | Standort-Freigabe je Server, siehe [Privatsphäre](Privatsphaere.md) |
-| **Sprache & Audio** | Sprache der Oberfläche; Namen und Aktionen vorlesen lassen |
+| **Darstellung & Sprache** | Dunkel, hell oder automatisch; Sprache der Oberfläche; Namen und Aktionen vorlesen lassen |
 | **Sichtweite** | Wie weit Objekte, Kulisse, Gelände und Animationen gezeichnet werden |
 | **AR-Ansicht** | Blickfeld, Nord-Offset, Augenhöhe, Kompass-Anzeige, Objekt-Aura, Karten-Kompass |
 | **Tracking** | Kamera, Bewegungs-Tracking (SLAM), Marker, Kamera-Kalibrierung |

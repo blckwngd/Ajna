@@ -14,6 +14,7 @@
 // Selbst-enthaltend: erzeugt einen schwebenden 🎒-Button + das Overlay-Fenster
 // und injiziert eigenes CSS. Der Host reicht nur Callbacks herein.
 
+import { icon } from './icons.js'
 import { iconOf } from './Appearance.js'
 import { getFabBar } from './FabBar.js'
 import { t } from './i18n.js'
@@ -106,7 +107,7 @@ export class InventoryUI {
     this.fab.className = 'ajna-inv-fab'
     this.fab.type = 'button'
     this.fab.title = 'Inventar'
-    this.fab.textContent = '🎒'
+    this.fab.innerHTML = icon('inventory', 26)
     this.container.appendChild(this.fab)
     this.fab.addEventListener('click', () => this.toggle())
     // In der Leiste am rechten Rand, mit den übrigen Knöpfen (FabBar).
@@ -120,10 +121,10 @@ export class InventoryUI {
     this.root.className = 'ajna-inv-overlay'
     this.root.hidden = true
     this.root.innerHTML = `
-      <div class="ajna-inv-window" role="dialog" aria-label="Inventar">
-        <div class="ajna-inv-head">
-          <span class="ajna-inv-title">🎒 Inventar</span>
-          <button type="button" class="ajna-inv-close" title="Schließen">✕</button>
+      <div class="ajna-inv-window ui-sheet" role="dialog" aria-label="Inventar">
+        <div class="ui-head">
+          <h3>${t('Inventar')}</h3>
+          <button type="button" class="ajna-inv-close" aria-label="${t('Schließen')}">✕</button>
         </div>
         <div class="ajna-inv-body">
           <div class="ajna-inv-section-label">Gegenstände</div>
@@ -369,40 +370,31 @@ export class InventoryUI {
     s.textContent = `
       .ajna-inv-fab {
         position: fixed; right: 16px; bottom: ${bottom}; z-index: 4000;
-        width: 52px; height: 52px; border-radius: 50%; border: 1px solid #3a3a44;
-        background: rgba(24,24,30,0.94); color: #fff; font-size: 24px; cursor: pointer;
-        box-shadow: 0 3px 12px rgba(0,0,0,0.4);
+        width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--ui-line);
+        background: var(--ui-panel); color: var(--ui-ink); font-size: 24px; cursor: pointer;
+        box-shadow: 0 3px 12px var(--ui-shadow);
       }
       .ajna-inv-fab:active { transform: scale(0.96); }
       .ajna-inv-overlay {
+        --ui-accent: var(--ui-game);
         position: fixed; inset: 0; z-index: 5500; display: flex;
         align-items: center; justify-content: center;
-        background: rgba(0,0,0,0.5); padding: 16px;
-        padding-bottom: calc(16px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+        background: var(--ui-scrim);
       }
       /* Höhere Spezifität als die Basisregel, sonst überstimmt display:flex das
          hidden-Attribut → Fenster wäre immer offen und ließe sich nicht schließen. */
       .ajna-inv-overlay[hidden] { display: none; }
       .ajna-inv-window {
         width: min(560px, 96vw); max-height: 82vh; display: flex; flex-direction: column;
-        background: linear-gradient(180deg, #23242c, #1a1b21);
-        border: 2px solid #4a3f2e; border-radius: 12px; color: #e8e6df;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.6); overflow: hidden;
-        font: 14px system-ui, sans-serif;
-      }
-      .ajna-inv-head {
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 10px 14px; background: rgba(74,63,46,0.35);
-        border-bottom: 1px solid #4a3f2e;
-      }
-      .ajna-inv-title { font-weight: 700; letter-spacing: 0.3px; }
-      .ajna-inv-close {
-        background: none; border: none; color: #bbb; font-size: 18px; cursor: pointer;
+        background: var(--ui-panel);
+        border: 2px solid var(--ui-line); border-radius: 12px; color: var(--ui-ink);
+        box-shadow: 0 10px 40px var(--ui-shadow); overflow: hidden;
+        font: 14px var(--ui-font);
       }
       .ajna-inv-body { padding: 12px 14px; overflow-y: auto; }
       .ajna-inv-section-label {
-        font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
-        color: #b9a77f; margin: 4px 0 8px;
+        font-size: 13px;
+        color: var(--ui-warn); margin: 4px 0 8px;
       }
       .ajna-inv-grid {
         display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
@@ -412,37 +404,37 @@ export class InventoryUI {
         position: relative;
         display: flex; flex-direction: column; align-items: center; gap: 4px;
         padding: 8px 4px; min-height: 78px; cursor: pointer; user-select: none;
-        background: rgba(255,255,255,0.04); border: 1px solid #3a3a44; border-radius: 8px;
+        background: var(--ui-tint); border: 1px solid var(--ui-line); border-radius: 4px 12px 12px 4px;
         text-align: center;
       }
       .ajna-inv-badge {
         position: absolute; top: 3px; right: 4px;
-        background: #c9a24b; color: #1a1a1a; font: 700 10px/15px system-ui, sans-serif;
-        border-radius: 8px; padding: 0 5px; min-width: 15px;
+        background: var(--ui-warn); color: var(--ui-on); font: 700 12.5px/15px var(--ui-font);
+        border-radius: 4px 12px 12px 4px; padding: 0 5px; min-width: 15px;
       }
-      .ajna-inv-slot:hover { background: rgba(255,255,255,0.08); }
-      .ajna-inv-slot.selected { border-color: #c9a24b; box-shadow: 0 0 0 1px #c9a24b inset; }
+      .ajna-inv-slot:hover { background: var(--ui-raised); }
+      .ajna-inv-slot.selected { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent) inset; }
       .ajna-inv-slot.device.offline { opacity: 0.55; }
       .ajna-inv-emoji { font-size: 30px; line-height: 1; }
       .ajna-inv-name {
-        font-size: 11px; line-height: 1.15; max-width: 100%;
+        font-size: 13px; line-height: 1.15; max-width: 100%;
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%;
       }
-      .ajna-inv-status { font-size: 9px; color: #9a9; }
-      .ajna-inv-empty { color: #8a8a90; font-size: 13px; padding: 12px 4px; }
+      .ajna-inv-status { font-size: 12px; color: var(--ui-dim); }
+      .ajna-inv-empty { color: var(--ui-dim); font-size: 14px; padding: 12px 4px; }
       .ajna-inv-foot {
-        border-top: 1px solid #4a3f2e; padding: 10px 14px; background: rgba(0,0,0,0.25);
+        border-top: 1px solid var(--ui-line); padding: 10px 14px; background: var(--ui-field);
       }
       .ajna-inv-foot-name { font-weight: 600; margin-bottom: 8px; }
       .ajna-inv-foot-actions { display: flex; flex-wrap: wrap; gap: 8px; }
       .ajna-inv-act {
-        padding: 7px 11px; border-radius: 8px; border: 1px solid #3a3a44;
-        background: rgba(255,255,255,0.06); color: #e8e6df; font-size: 13px; cursor: pointer;
+        padding: 4px 14px; border-radius: 20px; min-height: 40px; border: 1px solid var(--ui-line);
+        background: var(--ui-tint); color: var(--ui-ink); font-size: 14px; cursor: pointer;
       }
-      .ajna-inv-act:hover { background: rgba(255,255,255,0.12); }
-      .ajna-inv-act.danger { border-color: #7a3a3a; color: #f2b8b8; }
-      .ajna-inv-menge { width: 72px; padding: 6px 8px; border-radius: 8px;
-        border: 1px solid #3a3a44; background: rgba(0,0,0,.35); color: #eaeaea;
+      .ajna-inv-act:hover { background: var(--ui-raised); }
+      .ajna-inv-act.danger { border-color: var(--ui-bad); color: var(--ui-bad); }
+      .ajna-inv-menge { width: 72px; padding: 6px 8px; border-radius: 4px 12px 12px 4px;
+        border: 1px solid var(--ui-line); background: var(--ui-field); color: var(--ui-ink);
         font: inherit; text-align: right; }
       .ajna-inv-von { align-self: center; opacity: .7; margin-right: 4px; }
     `

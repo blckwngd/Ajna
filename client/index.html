@@ -9,13 +9,13 @@
 :root {
   --tabbar-height: 56px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --bg: #0f1115;
-  --fg: #eaeaea;
-  --fg-muted: #8a8f99;
-  --accent: #2c5d8f;
-  --accent-hi: #356da6;
-  --card: #1a1d24;
-  --border: #2a2f37;
+  /* Older rules read these; the colours themselves live in core/theme.js. */
+  --bg: var(--ui-bg, #0b0f14);
+  --fg: var(--ui-ink, #e6ebf0);
+  --fg-muted: var(--ui-dim, #94a3b3);
+  --accent: var(--ui-accent, #9fb0c3);
+  --card: var(--ui-panel, #131a22);
+  --border: var(--ui-line, #26313d);
 }
 
 html, body {
@@ -46,20 +46,11 @@ html, body {
 }
 .shell-view.active { display: block; }
 
-/* Hinweis in Karte und AR: Ein Scanner-Modus grenzt gerade die Welt ein. */
-.mode-chip {
-  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1000;
-  min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; cursor: pointer;
-  background: var(--m); color: #0b0f14; font: 600 14px system-ui, sans-serif;
-  box-shadow: 0 2px 10px rgba(0,0,0,.4);
-}
-.mode-chip[hidden] { display: none; }
-
 .shell-tabbar {
   display: flex;
   height: calc(var(--tabbar-height) + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
-  background: #16191f;
+  background: var(--card);
   border-top: 1px solid var(--border);
 }
 .shell-tabbar button {
@@ -68,27 +59,30 @@ html, body {
   border: none; padding: 0; cursor: pointer;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
-  gap: 2px;
-  font: inherit; font-size: 11px;
+  gap: 2px; border-top: 3px solid transparent;
+  font: 500 13.5px var(--ui-cond, system-ui);
   -webkit-tap-highlight-color: transparent;
 }
-.shell-tabbar button .tab-icon { font-size: 22px; line-height: 1; }
-.shell-tabbar button.active { color: var(--fg); }
-.shell-tabbar button.active .tab-icon { transform: scale(1.05); }
-.shell-tabbar button:active { background: rgba(255,255,255,0.04); }
+.shell-tabbar button.active { color: var(--fg); border-top-color: var(--ui-tab, var(--accent)); }
+.shell-tabbar button.active .tab-icon { color: var(--ui-tab, var(--accent)); }
+.shell-tabbar button:active { background: var(--ui-tint); }
+.shell-tabbar button:focus-visible { outline: 2px solid var(--fg); outline-offset: -3px; }
 
 /* ─── Map-View ─────────────────────────────────────────────────── */
-#map { width: 100%; height: 100%; background: #1a1d24; }
+#map { width: 100%; height: 100%; background: var(--ui-bg); --ui-map-top: 58px; }
+.leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--ui-panel) 75%, transparent); color: var(--ui-dim); }
+.leaflet-container .leaflet-control-attribution a { color: inherit; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--ui-panel); color: var(--ui-ink); }
 
 /* ─── AR-View (Babylon, lazy via mobile.js) ────────────────────── */
 .shell-view[data-view="ar"] { background: #000; }
 #renderCanvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 /* AR-Overlay (EditorUI im 'ar'-Modus) — kompakt über dem Canvas. */
 .shell-view[data-view="ar"] #ui {
-  position: absolute; top: 10px; left: 10px;
+  position: absolute; top: 56px; left: 8px;
   max-width: 300px; max-height: 55%; overflow: auto;
-  background: rgba(0,0,0,0.6); color: #fff; padding: 10px;
-  border-radius: 8px; z-index: 10; font-size: 13px;
+  background: var(--ui-panel); color: var(--ui-ink); padding: 12px;
+  border: 1px solid var(--ui-line); border-radius: 4px 16px 16px 16px; z-index: 1020; font-size: 14px;
 }
 .ar-loading {
   position: absolute; inset: 0; display: flex;
@@ -97,15 +91,6 @@ html, body {
   pointer-events: none;  /* never block canvas touch, even if it lingers */
 }
 .ar-loading[hidden] { display: none; }
-/* Brille: Stereo-Ansicht (Tipp) bzw. WebXR in Chrome (lange drücken). */
-.ar-xr-launch {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px);
-  right: calc(env(safe-area-inset-right, 0px) + 10px); z-index: 11;   /* Querformat: neben der Android-Leiste */
-  width: 44px; height: 44px; border-radius: 50%;
-  border: 1px solid rgba(255,255,255,0.35); background: rgba(0,0,0,0.55);
-  color: #fff; font-size: 22px; line-height: 1; cursor: pointer; padding: 0;
-}
-.ar-xr-launch[hidden] { display: none; }
 /* Stereo-Ansicht an: die AR-Fläche über allem, Leisten und Overlay weg, ein
    Tipp auf die ganze Fläche beendet sie (Hinweis blendet nach 3 s aus). */
 .stereo-on .shell-view[data-view="ar"] { position: fixed; inset: 0; z-index: 15000; display: block; }
@@ -168,95 +153,85 @@ html, body {
   /* border-box: sonst ragt 100% + Padding über die View hinaus und übermalt
      die Tabbar. Unten zusätzlich Safe-Area, wie im Objekte-Tab. */
   box-sizing: border-box;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-  display: flex; flex-direction: column; gap: 12px;
+  padding: 8px 8px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 6px; background: var(--ui-bg);
   -webkit-overflow-scrolling: touch;
 }
-.settings-section {
-  background: var(--card);
-  border-radius: 8px;
-  padding: 14px 16px;
-}
-.settings-section h3 {
-  margin: 0 0 10px;
-  font-size: 11px; color: #f1c40f;
-  text-transform: uppercase; letter-spacing: 0.06em;
-}
-/* Einklappbare Abschnitte der Einstellungen (Akkordeon, MobileShell._fold):
-   große Überschrift als Kopfzeile zum Antippen, ein Pfeil rechts, offen ist
-   immer nur ein Abschnitt. Am Desktop begrenzt die Spalte die Breite, damit
-   Schieberegler nicht über den ganzen Bildschirm laufen. */
-.settings-fold { padding: 0; }
+.settings-title { flex: none; }
+.settings-section { background: var(--ui-panel); border-radius: 4px 14px 14px 4px; padding: 14px 16px; }
+.settings-section h3 { margin: 0 0 10px; font: 600 15px var(--ui-cond); color: var(--ui-accent); letter-spacing: 0.03em; }
+.device-modal-body .settings-section { margin-bottom: 8px; }
+/* Overview: one row per page, its state below the title. An open page hides
+   the other rows; its own row becomes the title bar that leads back. */
+.settings-fold { padding: 0; border-left: 6px solid var(--ui-accent); flex: none; }
 .settings-fold-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  width: 100%; box-sizing: border-box; padding: 14px 16px; min-height: 54px;
-  background: none; border: 0; color: var(--fg); font: inherit; text-align: left;
+  display: flex; align-items: center; gap: 14px;
+  width: 100%; box-sizing: border-box; padding: 9px 14px; min-height: 60px;
+  background: none; border: 0; border-radius: 0 14px 14px 0; color: var(--ui-ink); font: inherit; text-align: left;
   cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.settings-fold-head:hover { background: rgba(255,255,255,0.03); }
-.settings-fold-head:focus-visible { outline: 2px solid #f1c40f; outline-offset: -2px; border-radius: 8px; }
-.settings-fold .settings-fold-head h3 {
-  margin: 0; font-size: 19px; font-weight: 600; color: var(--fg);
-  text-transform: none; letter-spacing: 0;
-}
-.settings-fold.open .settings-fold-head h3 { color: #f1c40f; }
-.settings-fold-chevron {
-  color: var(--fg-muted); font-size: 26px; line-height: 1;
-  transition: transform 0.15s ease; transform: rotate(0deg);
-}
-.settings-fold.open .settings-fold-chevron { transform: rotate(90deg); }
-.settings-fold-body { padding: 0 16px 14px; }
+.settings-fold-head:hover { background: var(--ui-tint); }
+.settings-fold-icon { color: var(--ui-accent); }
+.settings-fold-text { flex: 1; min-width: 0; }
+.settings-fold .settings-fold-head h3 { margin: 0; font: 600 17px var(--ui-font); color: inherit; letter-spacing: 0; }
+.settings-fold-state { display: block; color: var(--ui-dim); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settings-fold-chevron { color: var(--ui-dim); font-size: 24px; line-height: 1; }
+.settings-fold-back { display: none; }
+.settings-fold-body { padding: 6px 14px 14px; }
 .settings-fold-body[hidden] { display: none; }
+.settings-view.has-open > :not(.open) { display: none; }
+.settings-fold.open { background: none; border: 0; }
+.settings-fold.open > .settings-fold-head { min-height: 44px; padding: 0 16px 0 14px; background: var(--ui-accent); color: var(--ui-on); border-radius: 22px 4px 4px 4px; }
+.settings-fold.open > .settings-fold-head h3 { font: 600 19px var(--ui-cond); letter-spacing: .05em; text-transform: uppercase; }
+.settings-fold.open .settings-fold-back { display: block; font-size: 30px; line-height: 1; }
+.settings-fold.open .settings-fold-chevron, .settings-fold.open .settings-fold-icon, .settings-fold.open .settings-fold-state { display: none; }
+.settings-fold.open > .settings-fold-body { margin-top: 8px; background: var(--ui-panel); border-radius: 4px 4px 14px 14px; }
 @media (min-width: 860px) {
   .settings-view { align-items: center; }
   .settings-view > * { width: 100%; max-width: 720px; }
 }
-.settings-subhead {
-  margin: 16px 0 6px; font-size: 11px; color: #f1c40f;
-  text-transform: uppercase; letter-spacing: 0.06em;
-}
-.settings-row {
-  display: flex; align-items: center; gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border);
-}
+.settings-subhead { margin: 18px 0 8px; font: 600 15px var(--ui-cond); color: var(--ui-accent); letter-spacing: 0.03em; }
+.settings-subhead:first-child { margin-top: 6px; }
+.settings-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--ui-line); }
 .settings-row:last-child { border-bottom: none; padding-bottom: 0; }
 .settings-row .label { flex: 1; }
-.settings-row .meta { color: var(--fg-muted); font-size: 12px; }
+.settings-view .meta, .device-modal .meta { color: var(--ui-dim); font-size: 13.5px; }
 .settings-row > .meta { white-space: nowrap; }
 
-.settings-input {
-  display: block; width: 100%;
-  background: #0f1115; color: var(--fg);
-  border: 1px solid var(--border); border-radius: 6px;
-  padding: 10px 12px; font: inherit; font-size: 15px;
-  margin: 6px 0;
-  box-sizing: border-box;
-  -webkit-appearance: none;
-  appearance: none;
-}
-.settings-input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+/* One control per line: name, ⓘ, then the switch or value; sliders below. */
+.settings-view label.meta, .device-modal label.meta { color: var(--ui-ink); font-size: 15px; }
+.settings-fold-body > label.meta { min-height: 44px; margin-top: 0 !important; flex-wrap: wrap; }
+.settings-fold-body > label.meta:has(> input[type="checkbox"]) { flex-wrap: nowrap; }
+.leaflet-tooltip.leaflet-tooltip { background: var(--ui-panel); color: var(--ui-ink); border-color: var(--ui-line); font: 14px var(--ui-font); }
+.leaflet-tooltip-top::before { border-top-color: var(--ui-line) !important; }
+.settings-fold-body > label.meta > span:first-child { flex: 1; min-width: 0 !important; }
+.settings-fold-body > label.meta > input[type="checkbox"] { order: 2; margin-left: auto; }
+.settings-fold-body > label.meta > input[type="range"] { order: 3; flex: 1 0 100% !important; }
+.settings-fold-body > label.meta > span[data-role] { font: 500 19px var(--ui-cond); color: var(--ui-ink); }
+.settings-fold-body > label.meta:has(> input[type="range"]) { padding: 6px 0; }
 
-.settings-btn {
-  display: block; width: 100%;
-  background: var(--accent); color: #fff;
-  border: none; border-radius: 6px;
-  padding: 12px; font: inherit; font-size: 15px;
-  cursor: pointer; margin-top: 6px;
-  -webkit-tap-highlight-color: transparent;
-}
-.settings-btn:active { background: var(--accent-hi); }
-.settings-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.settings-btn.secondary { background: #232831; }
-.settings-btn.secondary:active { background: #2e3540; }
+.settings-choice { display: flex; gap: 4px; }
+.settings-choice button { flex: 1; min-height: 44px; border: 1px solid var(--ui-line); background: var(--ui-raised); color: var(--ui-ink);
+  font: 500 16px var(--ui-cond); cursor: pointer; }
+.settings-choice button:first-child { border-radius: 22px 0 0 22px; }
+.settings-choice button:last-child { border-radius: 0 22px 22px 0; }
+.settings-choice button[aria-checked="true"] { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-on); }
 
-.settings-btn-inline {
-  background: #232831; color: var(--fg);
-  border: none; border-radius: 6px;
-  padding: 6px 12px; font: inherit; font-size: 13px;
-  cursor: pointer;
-}
-.settings-btn-inline:active { background: #2e3540; }
+.settings-input, .settings-view select, .device-modal select, .settings-view input[type="number"] {
+  background: var(--ui-field); color: var(--ui-ink); border: 1px solid var(--ui-line); border-radius: 10px;
+  min-height: 44px; padding: 8px 12px; font: inherit; font-size: 15px; box-sizing: border-box; }
+.settings-input { display: block; width: 100%; margin: 6px 0; -webkit-appearance: none; appearance: none; }
+.settings-select { width: 100%; }
+.settings-input:focus { outline: 2px solid var(--ui-accent); border-color: var(--ui-accent); }
+
+.settings-btn { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 8px; padding: 10px 16px;
+  background: var(--ui-accent); color: var(--ui-on); border: 1.5px solid var(--ui-accent); border-radius: 22px;
+  font: 600 15px var(--ui-font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.settings-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.settings-btn.secondary { background: none; color: var(--ui-ink); font-weight: 400; }
+.settings-btn.secondary:active, .settings-btn-inline:active { background: var(--ui-raised); }
+.settings-btn-inline { min-height: 40px; padding: 4px 16px; background: none; color: var(--ui-ink); border: 1.5px solid var(--ui-accent);
+  border-radius: 20px; font: 14px var(--ui-font); cursor: pointer; }
 
 /* ─── EditorSection (Legacy) ───────────────────────────────────────
    map.js erwartet dieses Element zur Initialisierung von EditorUI.
@@ -279,7 +254,7 @@ html, body {
       <div id="ui"></div>
       <!-- Goggles: tap = the app's own Cardboard split (StereoView), long press =
            hand the page to Chrome for immersive WebXR (MobileShell). -->
-      <button type="button" class="ar-xr-launch" data-action="ar-stereo" hidden
+      <button type="button" class="ui-seg" data-action="ar-stereo" hidden
               title="Stereo-Ansicht für die Brille" aria-label="Stereo-Ansicht für die Brille">🥽</button>
       <div class="ar-loading" data-role="ar-loading" hidden>AR wird geladen …</div>
     </section>
@@ -293,16 +268,16 @@ html, body {
   </div>
   <nav class="shell-tabbar" role="tablist">
     <button data-tab="map" class="active" role="tab" aria-label="Karte">
-      <span class="tab-icon">🗺️</span><span>Karte</span>
+      <span class="tab-icon"><svg class="ui-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></span><span>Karte</span>
     </button>
     <button data-tab="ar" role="tab" aria-label="AR">
-      <span class="tab-icon">🥽</span><span>AR</span>
+      <span class="tab-icon"><svg class="ui-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4M12 8.5l3 1.7v3.6l-3 1.7-3-1.7v-3.6z"/></svg></span><span>AR</span>
     </button>
     <button data-tab="nearby" role="tab" aria-label="Scanner">
-      <span class="tab-icon">📡</span><span>Scanner</span>
+      <span class="tab-icon"><svg class="ui-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 12l5-6M12 16a4 4 0 1 0 0-8"/></svg></span><span>Scanner</span>
     </button>
     <button data-tab="settings" role="tab" aria-label="Einstellungen">
-      <span class="tab-icon">⚙️</span><span>Einstellungen</span>
+      <span class="tab-icon"><svg class="ui-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span><span>Einstellungen</span>
     </button>
   </nav>
 </div>

@@ -24,6 +24,11 @@ import { klickDaneben } from './klickDaneben.js'
 import { infoHint } from './InfoHint.js'
 import { ScannerView } from './ScannerView.js'
 import { ALL, scanMode } from './scanModes.js'
+import { ViewFrame, gpsText } from './ViewFrame.js'
+import { MapCard } from './MapCard.js'
+import { TAPE_H, drawTape } from './compassTape.js'
+import { icon } from './icons.js'
+import { CHOICES, THEMES, setThemeChoice, themeChoice } from './theme.js'
 import { hapticPattern } from './aim/haptics.js'
 import { ObjectActions } from './ObjectActions.js'
 import { Toast } from './Toast.js'
@@ -74,11 +79,27 @@ const UWB_NET_KEY = 'ajna_uwb_network'   // persisted active PANS network id
 const MINIMAP_TABS = new Set(['ar'])
 
 const TAB_DEFS = [
-  { id: 'map',      icon: '🗺️', label: 'Karte' },
-  { id: 'ar',       icon: '🥽', label: 'AR' },
-  { id: 'nearby',   icon: '📡', label: 'Scanner' },
-  { id: 'settings', icon: '⚙️', label: 'Einstellungen' }
+  { id: 'map',      label: 'Karte' },
+  { id: 'ar',       label: 'AR' },
+  { id: 'nearby',   label: 'Scanner' },
+  { id: 'settings', label: 'Einstellungen' }
 ]
+
+/** Symbol and colour of each settings page. */
+const SECTION_LOOK = {
+  account:  { icon: 'account',  color: 'people' },
+  privacy:  { icon: 'lock',     color: 'info' },
+  display:  { icon: 'language', color: 'game' },
+  range:    { icon: 'eye',      color: 'live' },
+  ar:       { icon: 'ar',       color: 'game' },
+  tracking: { icon: 'tracking', color: 'tech' },
+  devices:  { icon: 'devices',  color: 'tech' },
+  system:   { icon: 'system',   color: 'all' },
+  debug:    { icon: 'debug',    color: 'all' },
+  help:     { icon: 'help',     color: 'info' },
+}
+const THEME_LABELS = { dark: 'Dunkel', light: 'Hell', auto: 'Automatisch' }
+const TAPE_MS = 100
 
 export class MobileShell {
   /**
@@ -125,7 +146,7 @@ export class MobileShell {
     // AKTIVE Ansicht, der Knopf wirkt also in Karte UND AR, und keine der
     // beiden streitet mit der anderen um dieselbe Kennung.
     this._filterFab = getFabBar().createLauncher({
-      id: 'filter', label: 'Inhaltsfilter', emoji: '👓', hotkey: 'f',
+      id: 'filter', label: 'Inhaltsfilter', icon: 'filter', hotkey: 'f',
       onClick: () => {
         const dlg = this.getUI?.()?.filterDialog
         if (!dlg?.open) { console.warn('[mobile] filterDialog nicht verfuegbar'); return }
@@ -349,7 +370,7 @@ export class MobileShell {
         },
       })
     }
-    this._wireModeChip()
+    this._wireFrames(_nbPos)
     this.gps = hub.gps   // für den Echt/Dummy-GPS-Schalter in den Einstellungen
     hub.setPositionFallback(() => window.ajnaGeo?.position || null)
 
@@ -494,13 +515,13 @@ export class MobileShell {
     if (!this._selPopup) {
       const el = document.createElement('div')
       el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--tabbar-height, 0px) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 16px);transform:translateX(-50%);z-index:6000;'
-        + 'background:rgba(18,18,22,0.96);color:#eaeaea;border:1px solid #3a3a44;border-radius:10px;'
-        + 'padding:8px 12px;font:13px ui-monospace,Menlo,Consolas,monospace;display:flex;gap:12px;'
-        + 'align-items:center;box-shadow:0 8px 32px rgba(0,0,0,0.55)'
+        + 'background:var(--ui-panel);color:var(--ui-ink);border:1px solid var(--ui-line);border-radius:22px;'
+        + 'padding:4px 4px 4px 16px;font:15px var(--ui-font);display:flex;gap:12px;'
+        + 'align-items:center;box-shadow:0 8px 32px var(--ui-shadow)'
       const label = document.createElement('span'); label.dataset.role = 'sel-name'
       const x = document.createElement('button')
       x.textContent = '✕'
-      x.style.cssText = 'background:none;border:1px solid #555;color:#eaeaea;border-radius:6px;cursor:pointer;padding:2px 9px'
+      x.style.cssText = 'width:40px;height:40px;background:var(--ui-raised);border:0;color:inherit;border-radius:20px;cursor:pointer'
       x.addEventListener('click', () => this.wand?.clearLock())
       el.append(label, x)
       document.body.appendChild(el)
@@ -515,8 +536,8 @@ export class MobileShell {
     try {
       const el = document.createElement('div')
       el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--tabbar-height, 56px) + 24px);transform:translateX(-50%);z-index:6500;'
-        + 'max-width:86vw;background:rgba(120,40,40,0.95);color:#ffe8e8;border:1px solid #a05050;border-radius:10px;'
-        + 'padding:8px 14px;font:13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.5)'
+        + 'max-width:86vw;background:var(--ui-danger);color:var(--ui-on-danger);border-radius:14px;'
+        + 'padding:10px 16px;font:15px var(--ui-font);box-shadow:0 8px 24px var(--ui-shadow)'
       el.textContent = text
       document.body.appendChild(el)
       setTimeout(() => el.remove(), 3500)
@@ -562,7 +583,10 @@ export class MobileShell {
     this._quests = null
     if (window.ajnaQuestEditor) delete window.ajnaQuestEditor
     this._scanner?.destroy(); this._scanner = null
-    this._modeChip?.remove(); this._modeChip = null
+    this._mapFrame?.destroy(); this._arFrame?.destroy(); this._mapCard?.destroy()
+    this._mapFrame = this._arFrame = this._mapCard = null
+    clearInterval(this._tapeTimer)
+    if (window.ajnaMapCard) delete window.ajnaMapCard
     if (window.ajnaTalkTo) delete window.ajnaTalkTo
   }
 
@@ -582,7 +606,11 @@ export class MobileShell {
     const tabs = document.querySelectorAll('.shell-tabbar button[data-tab]')
     const views = document.querySelectorAll('.shell-view[data-view]')
     tabs.forEach(btn => {
-      btn.addEventListener('click', () => this.switchTo(btn.dataset.tab))
+      btn.addEventListener('click', () => {
+        // The open tab again: from a settings page back to the overview.
+        if (btn.dataset.tab === 'settings' && this.activeTab === 'settings') this._showSection(null)
+        this.switchTo(btn.dataset.tab)
+      })
     })
     // Initial-Sichtbarkeit konsolidieren (HTML hatte die map-Tab schon aktiv,
     // aber bei Hot-Reload-Stand koennte das verschoben sein).
@@ -607,7 +635,7 @@ export class MobileShell {
     }
 
     this._minimap?.setVisible(MINIMAP_TABS.has(tabId))
-    this._updateModeChip()
+    this._runTape(tabId === 'ar')
     // AR-View: die Babylon-Szene direkt im Tab laden. Render-Loop nur aktiv,
     // solange der AR-Tab offen ist.
     if (tabId === 'ar') {
@@ -985,32 +1013,98 @@ export class MobileShell {
 
 
   /**
-   * Hinweis in Karte und AR, dass ein Scanner-Modus die Welt eingrenzt. Ohne
-   * ihn sähe eine halb leere Karte nach einem Fehler aus. Antippen hebt ihn auf.
+   * Title bar, mode rail and buttons on the map and in AR. The active mode is
+   * always visible there — a half-empty map would otherwise look broken.
    */
-  _wireModeChip() {
-    const filters = window.agentFilters
-    if (!filters?.getMode) return
-    const chip = document.createElement('button')
-    chip.type = 'button'
-    chip.className = 'mode-chip'
-    chip.hidden = true
-    chip.addEventListener('click', () => filters.setMode(ALL))
-    document.querySelector('.shell-views')?.appendChild(chip)
-    this._modeChip = chip
-    this._unsubs.push(filters.onChange(() => this._updateModeChip()))
+  _wireFrames(getPosition) {
+    const filters = window.agentFilters || null
+    const mapView = document.querySelector('.shell-view[data-view="map"]')
+    const arView = document.querySelector('.shell-view[data-view="ar"]')
+    if (!mapView || !arView) return
+
+    const map = this._mapFrame = new ViewFrame({ parent: mapView, title: t('Karte'), filters })
+    const gps = map.addSegment({ html: gpsText(getPosition()) })
+    const showGps = () => {
+      const text = gpsText(getPosition())
+      if (gps.textContent !== text) gps.textContent = text
+    }
+    this._unsubs.push(this.positionSource?.onPosition?.(showGps) || (() => {}))
+    map.addMenu({ html: icon('layers'), label: t('Kartenansicht'), items: () => {
+      const base = window.ajnaMapBase
+      const items = (base?.list() || []).map(b => ({ label: b.label, checked: b.key === base.current(), onClick: () => base.set(b.key) }))
+      const debug = window.ajnaInterestAreaDebug
+      if (isAdvanced() && debug) items.push({ label: t('Interessensbereiche'), checked: !!debug.on, onClick: () => debug.toggle() })
+      return items
+    } })
+
+    const round = document.createElement('div')
+    round.className = 'ui-round'
+    const add = (html, label, onClick) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.innerHTML = html
+      b.title = label
+      b.setAttribute('aria-label', label)
+      b.addEventListener('click', onClick)
+      round.appendChild(b)
+      return b
+    }
+    add('+', t('Vergrößern'), () => window.map?.zoomIn())
+    add('−', t('Verkleinern'), () => window.map?.zoomOut())
+    const locate = add(icon('locate'), t('Meine Position'), () => window.ajnaGpsControl?.toggle())
+    const onFollow = (ev) => locate.setAttribute('aria-pressed', String(ev.detail === 'following'))
+    window.addEventListener('ajna:map-follow', onFollow)
+    this._unsubs.push(() => window.removeEventListener('ajna:map-follow', onFollow))
+    map.el.appendChild(round)
+
+    this._mapCard = new MapCard({
+      parent: mapView, ajna: this.ajna, actions: this._nearbyActions, filters, getPosition,
+      onScan: (rec) => { this.switchTo('nearby'); this._scanner?.lock(rec.id) },
+      onEdit: (rec) => this.getUI?.()?.editorUI?.fillEditor?.(rec),
+      onMore: (rec, button) => {
+        const r = button.getBoundingClientRect()
+        this.getUI?.()?.objectActions?.showFor(rec, r.left, r.top)
+      },
+    })
+    window.ajnaMapCard = this._mapCard   // the map bundle reports the tapped marker
+
+    // AR: the picture stays free. main.js puts its GPS and compass state into
+    // the bar and Editor/Debug into the menu, once it is loaded.
+    const ar = this._arFrame = new ViewFrame({ parent: arView, title: t('AR'), filters, folded: true })
+    const goggles = arView.querySelector('[data-action="ar-stereo"]')
+    if (goggles) { goggles.className = 'ui-seg'; goggles.innerHTML = icon('goggles'); goggles.dataset.last = ''; ar.bar.appendChild(goggles) }
+    window.ajnaArFrame = ar
+    const tape = document.createElement('canvas')
+    tape.className = 'ui-tape'
+    ar.el.insertBefore(tape, ar.rail || null)
+    this._tape = tape
+
+    const tint = () => document.documentElement.style.setProperty('--ui-tab', `var(--ui-${filters?.getMode?.() || ALL})`)
+    tint()
+    if (filters?.onChange) this._unsubs.push(filters.onChange(tint))
   }
 
-  _updateModeChip() {
-    const chip = this._modeChip
-    if (!chip) return
-    const key = window.agentFilters.getMode()
-    chip.hidden = key === ALL || !['map', 'ar'].includes(this.activeTab)
-    if (chip.hidden) return
-    const mode = scanMode(key)
-    chip.style.setProperty('--m', mode.dark)
-    chip.textContent = `${t('Nur {mode}', { mode: t(mode.label) })}  ✕`
-    chip.setAttribute('aria-label', t('Modus aufheben und alles zeigen'))
+  /** The compass strip over the camera picture; it runs only while AR is open. */
+  _runTape(on) {
+    clearInterval(this._tapeTimer)
+    if (!on || !this._tape) return
+    let drawn
+    this._tapeTimer = setInterval(() => {
+      if (document.hidden) return
+      const cv = this._tape, W = cv.clientWidth, h = window.ajnaCameraView?.()?.heading
+      const heading = Number.isFinite(h) ? h : null
+      const mode = window.agentFilters?.getMode?.() || ALL
+      const sig = `${W}|${heading === null ? '' : heading.toFixed(1)}|${mode}`
+      if (!W || sig === drawn) return
+      drawn = sig
+      const dpr = Math.min(3, window.devicePixelRatio || 1)
+      cv.width = W * dpr; cv.height = TAPE_H * dpr
+      const ctx = cv.getContext('2d')
+      ctx.scale(dpr, dpr)
+      // Over a camera picture only light on dark works, whatever the theme.
+      const v = THEMES.dark.vars
+      drawTape(ctx, { W, heading, accent: scanMode(mode).dark, ink: v.ink, dim: '#c3ccd6', on: v.on, outline: v.bg })
+    }, TAPE_MS)
   }
 
   /** Editor öffnen — mit echtem Inventar, eigenen Gruppen und Sichtbarkeit. */
@@ -1180,56 +1274,92 @@ export class MobileShell {
           <div style="display:flex;justify-content:flex-end;margin:6px 0">
             <button class="settings-btn secondary" data-action="debug-log-clear" style="width:auto;padding:2px 10px">Leeren</button>
           </div>
-          <pre data-role="debug-log" style="max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:11px ui-monospace,Menlo,Consolas,monospace;background:rgba(0,0,0,0.25);padding:8px;border-radius:6px;margin:0">${escapeHtml(this._debugLogText())}</pre>
+          <pre data-role="debug-log" style="max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--ui-field);padding:8px;border-radius:6px;margin:0">${escapeHtml(this._debugLogText())}</pre>
         </details>
       `)}
 `
   }
 
-  // ── Einklappbare Abschnitte (Akkordeon) ───────────────────────────────
-  // Jeder Abschnitt hat eine Kopfzeile zum Antippen; offen ist immer höchstens
-  // EINER, anfangs „Konto". Welcher, bleibt pro Gerät gemerkt — auch über den
-  // Neuaufbau des Panels hinweg, den jedes Wand-/UWB-Ereignis auslöst.
-  // Eigene Kopfzeile statt <details>: der native Pfeil ist je nach Browser
-  // nicht wegzubekommen und stünde neben dem eigenen.
-  static OPEN_KEY = 'ajna.settings.open'
-  static DEFAULT_OPEN = 'account'
-  _openSection() {
-    if (this._openId !== undefined) return this._openId
-    let id = MobileShell.DEFAULT_OPEN
-    try {
-      const v = JSON.parse(localStorage.getItem(MobileShell.OPEN_KEY) || 'null')
-      if (Array.isArray(v)) id = v[0] ?? null          // older builds stored a list
-      else if (v === null || typeof v === 'string') id = v
-    } catch {}
+  // ── Pages ─────────────────────────────────────────────────────────────
+  // The overview lists all sections with their current state; a tap opens one
+  // as a page of its own, its title bar leads back. Which one is open survives
+  // the rebuild of the panel that every wand or UWB event triggers.
+  _showSection(id) {
     this._openId = id
-    return id
-  }
-  _setSectionOpen(id, open) {
-    this._openId = open ? id : (this._openSection() === id ? null : this._openSection())
-    try { localStorage.setItem(MobileShell.OPEN_KEY, JSON.stringify(this._openId)) } catch {}
-  }
-  /** Accordion: open `id` (closing the others) or close it if it is the open one. */
-  _toggleSection(root, id) {
-    const willOpen = this._openSection() !== id
-    this._setSectionOpen(id, willOpen)
+    const root = document.getElementById('mobileSettings')
+    if (!root) return
+    root.classList.toggle('has-open', !!id)
     for (const sec of root.querySelectorAll('.settings-fold')) {
-      const on = sec.dataset.section === this._openId
+      const on = sec.dataset.section === id
       sec.classList.toggle('open', on)
-      const body = sec.querySelector(':scope > .settings-fold-body')
-      if (body) body.hidden = !on
-      sec.querySelector(':scope > .settings-fold-head')?.setAttribute('aria-expanded', String(on))
+      sec.querySelector(':scope > .settings-fold-body').hidden = !on
+      sec.querySelector(':scope > .settings-fold-head').setAttribute('aria-expanded', String(on))
+      sec.querySelector('.settings-fold-state').textContent = this._sectionState(sec.dataset.section)
     }
-    if (willOpen) root.querySelector(`.settings-fold[data-section="${id}"]`)?.scrollIntoView({ block: 'nearest' })
+    root.scrollTop = 0
   }
-  /** One collapsible settings section. `body` is trusted template HTML. */
+
+  /** What is set right now, in a few words. */
+  _sectionState(id) {
+    const get = (key) => { try { return localStorage.getItem(key) } catch { return null } }
+    const onOff = (on) => on ? t('An') : t('Aus')
+    switch (id) {
+      case 'account': {
+        const user = this.ajna.isLoggedIn?.() ? this.ajna.currentUser() : null
+        return user ? user.username || user.email || '' : t('Nicht angemeldet')
+      }
+      case 'privacy': return t(privacy.label(privacy.getDefault()))
+      case 'display': return [t(THEME_LABELS[themeChoice()]), SPRACHEN.find(s => s.code === sprache())?.label].filter(Boolean).join(' · ')
+      case 'range': return `${t('Objekte')} ${formatRange(readRange('objects'))}`
+      case 'ar': return t('Blickfeld, Kompass, Objektkarte')
+      case 'tracking': return [
+        `SLAM ${onOff((get('ajna.track.slam') || 'off') !== 'off')}`,
+        `Marker ${onOff((get('ajna.track.marker') || '0') !== '0')}`].join(' · ')
+      case 'devices': return !devicesEnabled() ? t('Aus') : [
+        this.wandConnected && t('Zauberstab'), this.uwbConnected && 'UWB'].filter(Boolean).join(' · ') || t('Nichts verbunden')
+      case 'system': return `${t('Hintergrund')} ${onOff(MobileShell._bgServiceOn())}`
+      case 'debug': return t('Zustand und Protokoll')
+      case 'help': return t('Handbuch')
+      default: return ''
+    }
+  }
+
+  /** One settings page. `body` is trusted template HTML. */
   _fold(id, title, body) {
-    const open = this._openSection() === id
+    const open = this._openId === id
+    const look = SECTION_LOOK[id]
     return `
-      <section class="settings-section settings-fold${open ? ' open' : ''}" data-section="${id}">
-        <button type="button" class="settings-fold-head" aria-expanded="${open}"><h3>${escapeHtml(title)}</h3><span class="settings-fold-chevron" aria-hidden="true">›</span></button>
+      <section class="settings-section settings-fold${open ? ' open' : ''}" data-section="${id}" style="--ui-accent:var(--ui-${look.color})">
+        <button type="button" class="settings-fold-head" aria-expanded="${open}">
+          <span class="settings-fold-back" aria-hidden="true">‹</span>
+          <span class="settings-fold-icon">${icon(look.icon, 24)}</span>
+          <span class="settings-fold-text"><h3>${escapeHtml(title)}</h3><span class="settings-fold-state">${escapeHtml(this._sectionState(id))}</span></span>
+          <span class="settings-fold-chevron" aria-hidden="true">›</span>
+        </button>
         <div class="settings-fold-body"${open ? '' : ' hidden'}>${body}</div>
       </section>`
+  }
+
+  /**
+   * An explanation below a control moves behind its ⓘ. Lines that carry a
+   * state (data-role) or a link stay where they are.
+   */
+  _tuckExplanations(root) {
+    for (const note of root.querySelectorAll('.settings-fold-body > div.meta:not([data-role])')) {
+      const row = note.previousElementSibling
+      if (note.children.length || row?.tagName !== 'LABEL' || !note.textContent.trim()) continue
+      const text = note.textContent.replace(/\s+/g, ' ').trim()
+      const hint = infoHint(text)
+      hint.style.order = 1   // after the name, before a switch (order 2)
+      const name = [...row.childNodes].find(n => n.nodeType === 1 ? n.tagName === 'SPAN' : n.textContent.trim())
+      if (name?.nodeType === 3) {
+        const span = document.createElement('span')
+        name.replaceWith(span); span.append(name)
+        span.after(hint)
+      } else if (name) name.after(hint)
+      else row.append(hint)
+      note.remove()
+    }
   }
 
   /** Fill the camera select with the back cameras the browser names right now;
@@ -1299,7 +1429,9 @@ export class MobileShell {
               <span class="meta" data-role="range-${name}-val" style="min-width:52px;text-align:right">${formatRange(v)}</span>`
     }
 
+    root.classList.toggle('has-open', !!this._openId)
     root.innerHTML = `
+      <div class="ui-bar settings-title"><div class="ui-bar-title" role="heading" aria-level="1">${t('Einstellungen')}</div></div>
       ${this._fold('account', t('Konto'), `
         ${loggedIn ? `
           <div class="settings-row">
@@ -1347,12 +1479,17 @@ export class MobileShell {
         <button class="settings-btn secondary" data-action="privacy-apply-all" style="margin-top:6px">Auf alle Server anwenden</button>
       `)}
 
-      ${this._fold('display', t('Sprache & Audio'), `
+      ${this._fold('display', t('Darstellung & Sprache'), `
+        <div class="settings-subhead">${t('Farben')}</div>
+        <div class="settings-choice" role="radiogroup" aria-label="${t('Farben')}">
+          ${CHOICES.map(c => `<button type="button" role="radio" data-theme-choice="${c}" aria-checked="${themeChoice() === c}">${t(THEME_LABELS[c])}</button>`).join('')}
+        </div>
+        <div class="settings-subhead">${t('Sprache')}</div>
         <select data-field="sprache" class="settings-select">
           ${SPRACHEN.map(s => `<option value="${s.code}">${s.label}</option>`).join('')}
         </select>
         <div class="meta" style="margin-top:6px">
-          ${t('Nur die Oberfläche — die Ansicht lädt dabei neu. Auftragstexte und Namen bleiben, wie ihre Verfasser sie geschrieben haben.')}
+          ${t('Die Ansicht lädt dabei neu.')}
         </div>
         <label class="meta" style="display:flex;align-items:center;gap:8px;margin-top:12px">
           <input type="checkbox" data-field="wand-audio" ${WandAudioFeedback.isEnabled() ? 'checked' : ''}>
@@ -1502,8 +1639,8 @@ export class MobileShell {
           Tracking-Engine noch Bewegungssensoren; Bild-Marker laufen über die Engine.
         </div>
         <label class="meta" style="display:flex;align-items:center;gap:10px;margin-top:8px">
-          <span style="white-space:nowrap">Kamera-Kalibrierung</span>
-          <span data-field="aruco-fn" style="flex:1">${arucoFn ? `Brennweite ${arucoFn.toFixed(3)} × Bildkante` : 'nicht kalibriert (Vorgabe 0,78)'}</span>
+          <span>Kamera-Kalibrierung</span>
+          <span class="meta" data-field="aruco-fn" style="flex:1 1 100%;order:3">${arucoFn ? `Brennweite ${arucoFn.toFixed(3)} × Bildkante` : 'nicht kalibriert (Vorgabe 0,78)'}</span>
           <button type="button" class="settings-btn-inline" data-action="aruco-calibrate" style="width:auto;padding:2px 10px">Kalibrieren…</button>
         </label>
         <div class="meta" style="margin-top:6px">
@@ -1549,12 +1686,18 @@ export class MobileShell {
       `)}
     `
 
-    // Akkordeon: Kopfzeile antippen öffnet den Abschnitt und schließt den
-    // bisherigen; der Zustand überlebt den Neuaufbau des Panels.
     for (const head of root.querySelectorAll('.settings-fold-head')) {
-      head.addEventListener('click', () => this._toggleSection(root, head.closest('.settings-fold').dataset.section))
+      const id = head.closest('.settings-fold').dataset.section
+      head.addEventListener('click', () => this._showSection(this._openId === id ? null : id))
+    }
+    for (const b of root.querySelectorAll('[data-theme-choice]')) {
+      b.addEventListener('click', () => {
+        setThemeChoice(b.dataset.themeChoice)
+        for (const o of root.querySelectorAll('[data-theme-choice]')) o.setAttribute('aria-checked', String(o === b))
+      })
     }
 
+    this._tuckExplanations(root)
     this._wireSettingsEvents(root)
     this._updateDebugInfo()
   }
@@ -1568,18 +1711,11 @@ export class MobileShell {
     const s = document.createElement('style')
     s.id = 'deviceModalStyles'
     s.textContent = `
-      .device-modal-overlay { position:fixed; inset:0; z-index:2000;
-        background:rgba(0,0,0,0.6); display:flex; align-items:flex-end; justify-content:center; }
-      .device-modal { width:100%; max-width:560px; max-height:88vh; background:var(--bg,#0f1115);
-        color:var(--fg,#eaeaea); border:1px solid var(--border,#2a2f37); border-bottom:none;
-        border-top-left-radius:14px; border-top-right-radius:14px; display:flex; flex-direction:column;
-        box-shadow:0 -8px 40px rgba(0,0,0,0.6); padding-bottom:env(safe-area-inset-bottom,0px); }
-      .device-modal-header { display:flex; align-items:center; justify-content:space-between;
-        padding:14px 16px; border-bottom:1px solid var(--border,#2a2f37); }
-      .device-modal-header h3 { margin:0; font-size:15px; }
-      .device-modal-close { background:transparent; border:none; color:var(--fg-muted,#8a8f99);
-        font-size:26px; line-height:1; cursor:pointer; padding:0 4px; }
-      .device-modal-body { padding:14px 16px; overflow-y:auto; }`
+      .device-modal-overlay { position:fixed; inset:0; z-index:2000; --ui-accent:var(--ui-tech);
+        background:var(--ui-scrim); display:flex; align-items:flex-end; justify-content:center; }
+      .device-modal { width:100%; max-width:560px; max-height:88vh; display:flex; flex-direction:column;
+        box-shadow:0 -8px 40px var(--ui-shadow); }
+      .device-modal-body { padding:4px 2px; overflow-y:auto; }`
     document.head.appendChild(s)
   }
 
@@ -1590,10 +1726,10 @@ export class MobileShell {
     overlay.id = 'deviceModal'
     overlay.className = 'device-modal-overlay'
     overlay.innerHTML = `
-      <div class="device-modal" role="dialog" aria-modal="true">
-        <header class="device-modal-header">
+      <div class="device-modal ui-sheet" role="dialog" aria-modal="true">
+        <header class="ui-head">
           <h3>${escapeHtml(title)}</h3>
-          <button class="device-modal-close" aria-label="Schließen">×</button>
+          <button class="device-modal-close" aria-label="${t('Schließen')}">✕</button>
         </header>
         <div class="device-modal-body">${contentHtml}</div>
       </div>`
@@ -1656,7 +1792,7 @@ export class MobileShell {
         ${pointing.map(d => `<label class="meta" style="display:flex;gap:10px;align-items:center;margin:4px 0">
           <input type="radio" name="aim-pointing" value="${esc(d.id)}" ${s.pointingId === d.id ? 'checked' : ''}>
           <span>${esc(d.label)}${esc(state(d))}${esc(relNote(d))}${esc(cal(d.id))}</span></label>`).join('')}
-        ${s.fallbackFrom ? `<div class="meta" style="color:#e0b020">Gewähltes Gerät nicht erreichbar — das Telefon zeigt solange.</div>` : ''}
+        ${s.fallbackFrom ? `<div class="meta" style="color:var(--ui-warn)">Gewähltes Gerät nicht erreichbar — das Telefon zeigt solange.</div>` : ''}
         <label class="meta" style="display:flex;gap:10px;align-items:center;margin-top:8px">
           <input type="checkbox" data-field="aim-raise" ${s.raiseToAim ? 'checked' : ''}> Arm heben zum Peilen, senken zum Wählen
         </label>

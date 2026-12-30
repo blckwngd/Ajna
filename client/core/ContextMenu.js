@@ -52,15 +52,15 @@ export class ContextMenu {
         position: fixed;
         display: flex;
         flex-direction: column;
-        background: rgba(18,18,22,0.96);
-        color: #eaeaea;
-        border: 1px solid #3a3a44;
-        border-radius: 6px;
-        box-shadow: 0 6px 24px rgba(0,0,0,0.5);
-        font: 12px ui-monospace, Menlo, Consolas, monospace;
+        background: var(--ui-panel);
+        color: var(--ui-ink);
+        border: 1px solid var(--ui-line);
+        border-radius: 4px 16px 16px 16px;
+        box-shadow: 0 6px 24px var(--ui-shadow);
+        font: 15px var(--ui-font);
         z-index: 5000;
         min-width: 200px;
-        max-width: 280px;
+        max-width: 300px;
         padding: 4px 0;
         user-select: none;
       }
@@ -74,54 +74,50 @@ export class ContextMenu {
       }
       .ajna-context-menu .ctx-filter {
         position: sticky; top: 0; z-index: 1;
-        background: rgba(18,18,22,0.98);
+        background: var(--ui-panel);
         padding: 4px 10px 6px;
-        border-bottom: 1px solid rgba(255,255,255,0.08);
+        border-bottom: 1px solid var(--ui-line);
       }
       .ajna-context-menu .ctx-filter input {
         width: 100%; box-sizing: border-box;
-        background: #15151b; color: #eaeaea;
-        border: 1px solid #3a3a44; border-radius: 4px;
+        background: var(--ui-panel); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 4px;
         padding: 6px 8px; font: inherit;
       }
-      .ajna-context-menu .ctx-filter input:focus { outline: none; border-color: #2c5d8f; }
+      .ajna-context-menu .ctx-filter input:focus { outline: none; border-color: var(--ui-accent); }
       .ajna-context-menu .ctx-leer {
-        padding: 8px 14px; color: #888;
+        padding: 8px 14px; color: var(--ui-dim);
       }
       .ajna-context-menu .ctx-header {
         padding: 6px 12px 6px;
-        font-size: 11px;
-        color: #f1c40f;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        border-bottom: 1px solid rgba(255,255,255,0.08);
+        font-size: 13px;
+        color: var(--ui-accent);
+        border-bottom: 1px solid var(--ui-line);
         margin-bottom: 4px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
       .ajna-context-menu .ctx-item {
-        padding: 5px 14px;
+        padding: 11px 16px;
         cursor: pointer;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .ajna-context-menu .ctx-item:hover { background: #2c5d8f; }
-      .ajna-context-menu .ctx-item.danger:hover { background: #8c3030; }
-      .ajna-context-menu .ctx-item.disabled { color: #666; cursor: default; }
+      .ajna-context-menu .ctx-item:hover { background: var(--ui-accent); color: var(--ui-on); }
+      .ajna-context-menu .ctx-item.danger:hover { background: var(--ui-danger); color: var(--ui-on-danger); }
+      .ajna-context-menu .ctx-item.disabled { color: var(--ui-dim); cursor: default; }
       .ajna-context-menu .ctx-item.disabled:hover { background: transparent; }
       .ajna-context-menu .ctx-separator {
         height: 1px;
-        background: rgba(255,255,255,0.08);
+        background: var(--ui-raised);
         margin: 4px 0;
       }
       .ajna-context-menu .ctx-section-label {
         padding: 4px 14px 2px;
-        font-size: 10px;
-        color: #888;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        font-size: 12.5px;
+        color: var(--ui-dim);
       }
     `
     document.head.appendChild(style)

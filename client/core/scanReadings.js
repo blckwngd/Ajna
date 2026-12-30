@@ -52,7 +52,7 @@ export function courseOf(o) {
  */
 export function readingsFor(o, { distanceM, bearing }) {
   const s = o?.state || {}
-  const out = [{ label: t('Entfernung'), ...splitDistance(distanceM) }]
+  const out = Number.isFinite(distanceM) ? [{ label: t('Entfernung'), ...splitDistance(distanceM) }] : []
   if (Number.isFinite(bearing)) {
     out.push({ label: t('Peilung'), value: fmt(Math.round(bearing) % 360), unit: `° ${windName(bearing)}` })
   }

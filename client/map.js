@@ -3,6 +3,14 @@ import { EditorUI } from "./core/EditorUI.js"
 import { GPSProvider } from "./core/GPSProvider.js"
 import { t, starteSprache, setzeSprache, sprache, fehlende } from "./core/i18n.js"
 import { startCompass } from "./core/Compass.js"
+import { initTheme, themeBase, mapColors, onThemeChange } from "./core/theme.js"
+import { createStyledLayer } from "./core/styledMap.js"
+import { SELECTION_EVENT } from "./core/MapCard.js"
+
+initTheme()
+// Inside the app the shell draws title bar, buttons and object card; the
+// stand-alone page keeps Leaflet's own controls.
+const inShell = () => !!document.querySelector('.shell-tabbar')
 
 // Sprache laden, bevor irgendetwas gezeichnet wird. Ohne Datei bleibt es
 // Deutsch — die Oberfläche ist nie halb leer, nur unübersetzt.
@@ -454,7 +462,9 @@ function addMarker(obj) {
   // Hover-Tooltip mit dem Objekt-Namen (Leaflet zeigt/blendet ihn automatisch
   // bei mouseover / mouseout)
   marker.bindTooltip(obj.name || 'unnamed', { direction: 'top', offset: [0, -8] })
-  marker.bindPopup(() => popupHtml(obj.id))   // einmalig; Inhalt beim Öffnen aktuell
+  // In the shell the card shows the object; anchors keep the popup with their
+  // coordinates.
+  if (!inShell() || (obj.type || '').toLowerCase() === 'uwb_anchor') marker.bindPopup(() => popupHtml(obj.id))   // einmalig; Inhalt beim Öffnen aktuell
 
   // Abdeckungs-Kreis um den Mittelpunkt (z. B. geschätzte WLAN-Reichweite),
   // sofern das Objekt einen state.coverage_radius (in Metern) trägt.
@@ -528,12 +538,20 @@ function addMarker(obj) {
       else _placeAt(auftrag.rec, marker.getLatLng(), auftrag.ids)
       return
     }
+    if (window.ajnaMapCard && (obj.type || '').toLowerCase() !== 'uwb_anchor') { window.ajnaMapCard.show(fresh); return }
     if (!objectActions) return
     const origEvt = e.originalEvent
     objectActions.showFor(fresh, origEvt.clientX, origEvt.clientY)
   })
+  // Long press or right click: all actions at once.
+  marker.on('contextmenu', e => {
+    e.originalEvent?.preventDefault()
+    const { clientX = 0, clientY = 0 } = e.originalEvent || {}
+    objectActions?.showFor(ajna.getObjectById(obj.id) || obj, clientX, clientY)
+  })
 
   markerLayer.set(obj.id, marker)
+  if (obj.id === selectedId) marker.getElement()?.classList.add('marker-selected')
   // Realtime-Interact-Subscription nur für Objekte, die der Agent als
   // "realtime-würdig" markiert (state.realtime === true) — z. B. interaktive
   // NPCs. Statische Massendaten (WLANs, POIs) öffnen KEINE Subscription:
@@ -597,6 +615,14 @@ function removeMarker(id) {
   movingIds.delete(id)
   unsubscribeMarkerInteract(id)
 }
+
+// The object shown in the card (MapCard) keeps corner brackets around it.
+let selectedId = null
+window.addEventListener(SELECTION_EVENT, ev => {
+  markerLayer.get(selectedId)?.getElement()?.classList.remove('marker-selected')
+  selectedId = ev.detail
+  markerLayer.get(selectedId)?.getElement()?.classList.add('marker-selected')
+})
 
 // Hover-Highlight aus den Editor-Listen: setzt eine Markierungs-Klasse
 // auf das Marker-Element und zeichnet, falls das Objekt außerhalb der
@@ -709,6 +735,16 @@ function injectHighlightStyles() {
       outline: 2px solid #f1c40f;
       border-radius: 4px;
     }
+    .map-marker.marker-selected::after {
+      content: ''; position: absolute; left: -9px; top: -9px; width: 36px; height: 36px; pointer-events: none;
+      
+      background:
+        linear-gradient(var(--ui-ink) 0 0) 0 0 / var(--l) 2.5px, linear-gradient(var(--ui-ink) 0 0) 0 0 / 2.5px var(--l),
+        linear-gradient(var(--ui-ink) 0 0) 100% 0 / var(--l) 2.5px, linear-gradient(var(--ui-ink) 0 0) 100% 0 / 2.5px var(--l),
+        linear-gradient(var(--ui-ink) 0 0) 0 100% / var(--l) 2.5px, linear-gradient(var(--ui-ink) 0 0) 0 100% / 2.5px var(--l),
+        linear-gradient(var(--ui-ink) 0 0) 100% 100% / var(--l) 2.5px, linear-gradient(var(--ui-ink) 0 0) 100% 100% / 2.5px var(--l);
+      background-repeat: no-repeat;
+    }
     .map-marker.wand-target {
       background: rgba(55, 214, 122, 0.35);
       outline: 2px solid #37d67a;
@@ -810,7 +846,7 @@ async function init() {
   // auf einem Canvas statt als einzelne SVG-Elemente → skaliert auf hunderte.
   // maxZoom 22: für präzises Platzieren (Marker/Anker) über die native Tile-
   // Auflösung hinaus zoomen — die Layer skalieren via maxNativeZoom hoch.
-  const map = window.L.map('map', { preferCanvas: true, maxZoom: 22 }).setView(center, zoom)
+  const map = window.L.map('map', { preferCanvas: true, maxZoom: 22, zoomControl: !inShell() }).setView(center, zoom)
   // Eigenes GPS-Control: erster Klick aktiviert Watch + Follow + Marker,
   // weitere Klicks toggeln nur Follow. Auf Capacitor-Native triggern wir
   // das per Event-Listener (s. mobile.js) sofort beim App-Start.
@@ -821,7 +857,9 @@ async function init() {
 
   const gpsControl = setupMapGps(map, {
     positionSource: _hub.positionSource,
-    onActivate: () => _hub.gps.start()
+    onActivate: () => _hub.gps.start(),
+    button: !inShell(),
+    onState: (state) => window.dispatchEvent(new CustomEvent('ajna:map-follow', { detail: state })),
   })
   window.ajnaGpsControl = gpsControl
 
@@ -901,7 +939,7 @@ async function init() {
   // und den letzten Publish-Grund. Holt die InterestArea-Instanz aus window
   // (Shell oder Desktop). Nur zur Fehlersuche, standardmäßig aus.
   try {
-    window.ajnaInterestAreaDebug = new InterestAreaDebug({ map, ajna, getInterestArea: () => window.ajnaInterestArea })
+    window.ajnaInterestAreaDebug = new InterestAreaDebug({ map, ajna, button: !inShell(), getInterestArea: () => window.ajnaInterestArea })
   } catch (err) { console.warn('[map] InterestAreaDebug init:', err?.message || err) }
 
   // Adress-Lupe: fluechtige Punkte an den gefundenen Adressen, Popup mit den
@@ -921,7 +959,8 @@ async function init() {
 
   injectHighlightStyles()
 
-  // Basemaps (alle frei, ohne API-Key): hell (OSM), dunkel (CARTO dark_all),
+  // Basemaps (alle frei, ohne API-Key): Ajna (eigene Darstellung aus
+  // Vektorkacheln, folgt dem Farbschema), hell (OSM), dunkel (CARTO dark_all),
   // Satellit (Esri World Imagery). Der Layer-Umschalter (oben rechts) bietet alle
   // an; die Wahl bleibt gemerkt. Der Label-Kontrast (injectHighlightStyles) folgt
   // dem `contrast` der aktiven Basemap — Satellit nutzt den dunklen Kontrast
@@ -941,23 +980,42 @@ async function init() {
     maxNativeZoom: 19, maxZoom: 22,
     attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
   })
+  const styledTiles = createStyledLayer(window.L)
   const BASEMAPS = {
+    styled:    { label: t('Ajna'),         layer: styledTiles, contrast: null },   // null: follows the theme
     light:     { label: t('Karte hell'),   layer: lightTiles, contrast: 'light' },
     dark:      { label: t('Karte dunkel'), layer: darkTiles,  contrast: 'dark'  },
-    satellite: { label: 'Satellit',     layer: satTiles,   contrast: 'dark'  },
+    satellite: { label: t('Satellit'),     layer: satTiles,   contrast: 'dark'  },
   }
-  let mapBase = 'light'
-  try { const s = localStorage.getItem('ajna_map_theme'); if (s && BASEMAPS[s]) mapBase = s } catch {}
-  BASEMAPS[mapBase].layer.addTo(map)
-  applyMapTheme(BASEMAPS[mapBase].contrast)
-  const baseLayers = {}
-  for (const key of Object.keys(BASEMAPS)) baseLayers[BASEMAPS[key].label] = BASEMAPS[key].layer
-  window.L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map)
-  map.on('baselayerchange', e => {
-    const key = Object.keys(BASEMAPS).find(k => BASEMAPS[k].layer === e.layer) || 'light'
-    try { localStorage.setItem('ajna_map_theme', key) } catch {}
-    applyMapTheme(BASEMAPS[key].contrast)
-  })
+  const KEY_BASE = 'ajna.map.base'
+  let mapBase = 'styled'
+  try { const s = localStorage.getItem(KEY_BASE); if (s && BASEMAPS[s]) mapBase = s } catch {}
+  const applyBase = () => {
+    applyMapTheme(BASEMAPS[mapBase].contrast || themeBase())
+    map.getContainer().style.background = mapColors().ground
+  }
+  const setBase = (key) => {
+    if (!BASEMAPS[key]) return
+    mapBase = key
+    try { localStorage.setItem(KEY_BASE, key) } catch {}
+    for (const [k, b] of Object.entries(BASEMAPS)) if (k !== key) map.removeLayer(b.layer)
+    if (!map.hasLayer(BASEMAPS[key].layer)) BASEMAPS[key].layer.addTo(map)
+    applyBase()
+  }
+  setBase(mapBase)
+  onThemeChange(() => { applyBase(); if (mapBase === 'styled') styledTiles.redraw() })
+  // For the layers button of the shell.
+  window.ajnaMapBase = {
+    list: () => Object.entries(BASEMAPS).map(([key, b]) => ({ key, label: b.label })),
+    current: () => mapBase,
+    set: setBase,
+  }
+  if (!inShell()) {
+    const baseLayers = {}
+    for (const b of Object.values(BASEMAPS)) baseLayers[b.label] = b.layer
+    window.L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map)
+    map.on('baselayerchange', e => setBase(Object.keys(BASEMAPS).find(k => BASEMAPS[k].layer === e.layer)))
+  }
 
   const editorSection = document.getElementById('editorSection')
   editorUI = new EditorUI({
@@ -1016,13 +1074,14 @@ async function init() {
   // EditorUI nachträglich exponieren (ajnaUI entsteht vor init) — die Shell
   // (Objekte-Tab „Bearbeiten") öffnet darüber den Karten-Editor.
   window.ajnaUI.editorUI = editorUI
+  window.ajnaUI.objectActions = objectActions
 
   // ── Inventar: Fenster + Platzieren (Tipp-Modus & Drag&Drop) ──
   // Der Tipp-Modus selbst (_placing, _placeAt) lebt auf Modulebene: der
   // Klick auf einen Marker (addMarker) muss ihn sehen, damit ein angetipptes
   // Sammelobjekt das Stück aufnimmt.
   window.map.on('click', (e) => {
-    if (!_placing) return
+    if (!_placing) { window.ajnaMapCard?.clear(); return }
     const auftrag = _placing
     _endPlacing()
     _placeAt(auftrag.rec, e.latlng, auftrag.ids)

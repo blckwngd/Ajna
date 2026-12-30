@@ -153,9 +153,9 @@ export class EditorUI {
       ` : ''}
 
       <div id="objectEditorOverlay" class="ed-modal-overlay" hidden>
-        <div class="ed-modal">
-          <div class="ed-modal-head">
-            <h4 id="objectEditorTitle">Objekt-Editor</h4>
+        <div class="ed-modal ui-sheet">
+          <div class="ui-head">
+            <h3 id="objectEditorTitle">Objekt-Editor</h3>
             <button type="button" id="editorCloseBtn" class="ed-modal-close" title="Schließen">✕</button>
           </div>
           <form id="sharedEditorForm">
@@ -363,45 +363,41 @@ export class EditorUI {
     // aus index-ar.html (Spezifität 100) ohne !important.
     style.textContent = `
       #ui.editor-panel, #editorSection.editor-panel {
-        background: rgba(18,18,22,0.92);
-        color: #eaeaea;
-        font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+        background: var(--ui-panel);
+        color: var(--ui-ink);
+        font: 13.5px/1.4 var(--ui-font);
         padding: 10px 12px;
-        border-radius: 8px;
-        box-shadow: 0 6px 24px rgba(0,0,0,0.4);
+        border-radius: 4px 12px 12px 4px;
+        box-shadow: 0 6px 24px var(--ui-shadow);
         max-height: calc(100vh - 20px);
         overflow-y: auto;
       }
       .editor-panel .ed-header h3 {
         margin: 0 0 8px;
-        font-size: 13px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #f1c40f;
+        font-size: 14px;
+        color: var(--ui-accent);
       }
       /* Objekt-ID: zum Nachschlagen da, nicht zum Lesen — deshalb klein und
          zurückgenommen, aber auswählbar und mit einem Klick kopierbar. */
       .editor-panel .ed-objid {
         display: block;
         margin: -4px 0 8px;
-        font: 10px/1.4 ui-monospace, Menlo, Consolas, monospace;
-        color: #7f8796;
+        font: 12.5px/1.4 var(--ui-font);
+        color: var(--ui-dim);
         cursor: pointer;
         user-select: all;
         overflow-wrap: anywhere;
       }
-      .editor-panel .ed-objid:hover { color: #aab4c4; }
+      .editor-panel .ed-objid:hover { color: var(--ui-dim); }
       .editor-panel .ed-objid[hidden] { display: none; }
       .editor-panel h4 {
         margin: 0 0 6px;
-        font-size: 11px;
-        color: #aab;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        font-size: 13px;
+        color: var(--ui-dim);
       }
       .editor-panel .ed-section {
         padding: 8px 0;
-        border-top: 1px solid rgba(255,255,255,0.08);
+        border-top: 1px solid var(--ui-line);
       }
       .editor-panel .ed-section:first-of-type { border-top: none; }
       .editor-panel .ed-row {
@@ -415,8 +411,8 @@ export class EditorUI {
       .editor-panel input[type=number] {
         display: block;
         width: 100%; box-sizing: border-box;
-        background: #15151a; color: #eaeaea;
-        border: 1px solid #2a2a32; border-radius: 4px;
+        background: var(--ui-panel); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 10px; min-height: 40px;
         padding: 3px 6px; font: inherit;
         margin: 2px 0;
       }
@@ -425,97 +421,89 @@ export class EditorUI {
         gap: 4px 8px; align-items: center;
         margin-bottom: 6px;
       }
-      .editor-panel .ed-grid label { color: #aab; }
+      .editor-panel .ed-grid label { color: var(--ui-dim); }
       .editor-panel .ed-buttons {
         display: flex; gap: 6px; margin-top: 4px;
       }
       .editor-panel .ed-btn {
-        flex: 1; padding: 5px 8px; cursor: pointer;
-        background: #2a2a32; color: #eaeaea;
-        border: 1px solid #3a3a44; border-radius: 4px;
+        flex: 1; padding: 4px 14px; cursor: pointer;
+        background: var(--ui-raised); color: var(--ui-ink);
+        border: 1px solid var(--ui-line); border-radius: 20px; min-height: 40px;
         font: inherit;
       }
-      .editor-panel .ed-btn:hover { background: #34343d; }
+      .editor-panel .ed-btn:hover { background: var(--ui-hover); }
       .editor-panel .ed-btn:disabled { opacity: 0.5; cursor: default; }
       .editor-panel .ed-btn-primary {
-        background: #2c5d8f; border-color: #3a78b6;
+        background: var(--ui-accent); color: var(--ui-on); border-color: var(--ui-accent);
       }
-      .editor-panel .ed-btn-primary:hover { background: #356da6; }
+      .editor-panel .ed-btn-primary:hover { background: var(--ui-accent); color: var(--ui-on); }
       .editor-panel .ed-btn-icon {
         flex: 0 0 auto; padding: 2px 8px;
       }
       .editor-panel .ed-btn-sm {
-        flex: 0 0 auto; padding: 2px 8px; font-size: 11px;
+        flex: 0 0 auto; padding: 2px 8px; font-size: 13px;
       }
       .editor-panel .ed-status {
-        margin-top: 5px; font-size: 11px; color: #aab;
+        margin-top: 5px; font-size: 13px; color: var(--ui-dim);
         min-height: 1em;
       }
       .editor-panel .ed-user-display {
-        background: #15151a;
-        border: 1px solid #2a2a32; border-radius: 4px;
+        background: var(--ui-panel);
+        border: 1px solid var(--ui-line); border-radius: 4px 12px 12px 4px;
         padding: 4px 8px; margin: 2px 0;
-        color: #f1c40f;
+        color: var(--ui-accent);
       }
       .editor-panel .ed-object-list {
         max-height: 220px; overflow-y: auto;
         margin-top: 4px;
-        background: #15151a; border-radius: 4px;
+        background: var(--ui-panel); border-radius: 4px 12px 12px 4px;
       }
       .editor-panel .ed-object-row {
         display: flex; align-items: center; justify-content: space-between;
         gap: 8px; padding: 4px 6px;
         cursor: pointer;
-        border-bottom: 1px solid rgba(255,255,255,0.05);
+        border-bottom: 1px solid var(--ui-line);
       }
       .editor-panel .ed-object-row:last-child { border-bottom: none; }
-      .editor-panel .ed-object-row:hover { background: #2a2a32; }
+      .editor-panel .ed-object-row:hover { background: var(--ui-raised); }
       .editor-panel .ed-object-info {
         flex: 1; min-width: 0; line-height: 1.2;
       }
       .editor-panel .ed-object-info strong {
         display: block;
-        color: #f1c40f;
+        color: var(--ui-accent);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       .editor-panel .ed-object-meta {
-        font-size: 10px; color: #888;
+        font-size: 12.5px; color: var(--ui-dim);
       }
       .editor-panel .ed-object-empty {
-        padding: 6px; color: #777; font-style: italic; text-align: center;
+        padding: 6px; color: var(--ui-dim); font-style: italic; text-align: center;
       }
       /* ── Objekt-Editor als Modal-Overlay (statt Seitenleiste) ── */
       .editor-panel .ed-modal-overlay {
         position: fixed; inset: 0; z-index: 5200; display: flex;
         align-items: center; justify-content: center;
-        background: rgba(0,0,0,0.5); padding: 16px;
-        padding-bottom: calc(16px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+        background: var(--ui-scrim); --ui-accent: var(--ui-info);
       }
       /* höhere Spezifität als display:flex, sonst wäre das Modal immer offen */
       .editor-panel .ed-modal-overlay[hidden] { display: none; }
       .editor-panel .ed-modal {
         width: min(460px, 96vw); max-height: 86vh; overflow-y: auto;
-        background: #1b1c22; border: 1px solid #3a3a44; border-radius: 12px;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.6); padding: 14px 16px;
+        background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: 12px;
+        box-shadow: 0 10px 40px var(--ui-shadow); padding: 14px 16px;
         text-align: left;
-      }
-      .editor-panel .ed-modal-head {
-        display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
-      }
-      .editor-panel .ed-modal-head h4 { margin: 0; }
-      .editor-panel .ed-modal-close {
-        background: none; border: none; color: #bbb; font-size: 18px; cursor: pointer;
       }
       .editor-panel .ed-modal .ed-grid { grid-template-columns: 96px 1fr; }
       .editor-panel .ed-color-cell { display: flex; align-items: center; gap: 8px; justify-self: start; }
       .editor-panel .ed-color-cell input[type=color] { width: 44px; height: 26px; padding: 0; }
       .editor-panel .ed-rot-cell { display: flex; gap: 4px; justify-self: start; }
       .editor-panel .ed-rot-cell input { width: 50px; }
-      .editor-panel .ed-full-label { display: block; color: #aab; margin: 6px 0 2px; }
+      .editor-panel .ed-full-label { display: block; color: var(--ui-dim); margin: 6px 0 2px; }
       .editor-panel .ed-json {
-        width: 100%; box-sizing: border-box; background: #15151a; color: #cfe;
-        border: 1px solid #2a2a32; border-radius: 4px; padding: 6px;
-        font: 12px ui-monospace, Menlo, Consolas, monospace; resize: vertical; margin-bottom: 6px;
+        width: 100%; box-sizing: border-box; background: var(--ui-panel); color: var(--ui-good);
+        border: 1px solid var(--ui-line); border-radius: 4px 12px 12px 4px; padding: 6px;
+        font: 13.5px var(--ui-font); resize: vertical; margin-bottom: 6px;
       }
       .editor-panel #gltfUrl[hidden], .editor-panel #gltfUrlLabel[hidden] { display: none; }
     `
