@@ -39,6 +39,7 @@ const TYPE_LABELS = {
   npc: 'NPC', enemy: 'Gegner', poi: 'POI', item: 'Item', hint: 'Hinweis',
   dragon: 'Drache', animal: 'Tier', wifi: 'WLAN', ship: 'Schiff',
   aircraft: 'Flugzeug', call: 'Auftrag', uwb_anchor: 'UWB-Anker',
+  chest: 'Truhe', diamond: 'Diamant', robot: 'Roboter', default: 'Objekt', mast: 'Mast',
 }
 /** Was es ist: der Agent darf es genauer sagen (`state.label`, z. B. „Straßenbahn"). */
 export function kindLabel(o) {

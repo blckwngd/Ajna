@@ -13,7 +13,7 @@
 // Wenn der Stub bricht, weil das Modul eine neue DOM-API benutzt: Stub erweitern,
 // nicht den Test löschen.
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
 // ── Minimaler DOM-Stub ───────────────────────────────────────────────────
 const listeners = new Map()
@@ -5139,6 +5139,12 @@ console.log('\n── ArUco-Marker im Client')
     (() => { const oa = src('../client/core/ObjectActions.js'), m = src('../client/map.js'); return /EXAMINE_ACTIONS\.has\([^\n]*this\.canShowCard\(\)/.test(oa)
       && /canShowCard: \(\) => !_stereoHud\?\.active/.test(main) && [main, m].every(s => /onExamine: \(rec\) => \{[\s\S]{0,120}objectActions\.showCard\(rec\)/.test(s))
       && /if \(!carded\) this\._toast\.show/.test(src('../client/core/MobileShell.js')) })())
+  check('jedes mitgelieferte Modell hat ein Bild für die Objektkarte (sonst: npm run models:thumbs)',
+    (() => { const dir = new URL('../client/models/', import.meta.url)
+      const missing = readdirSync(dir, { recursive: true }).map(f => String(f).replaceAll('\\', '/')).filter(f => /\.(glb|gltf)$/i.test(f))
+        .filter(f => !existsSync(new URL('thumbs/' + f.replace(/\.\w+$/, '.webp'), dir)))
+      if (missing.length) console.log('   fehlt:', missing.join(', '))
+      return !missing.length })())
   check('die Objektkarte schreibt Fremdtexte nur als Text',
     (() => { const c = src('../client/core/ObjectCard.js'); return /q\('h2'\)\.textContent/.test(c) && /q\('\.oc-story'\)\.textContent/.test(c) && /dt\.textContent = label; dd\.textContent = value/.test(c) })())
   check('die Bibliothek führt die Verankerung: addAnchorTag, removeAnchorTag, setAnchorMode in Client und Manager',

@@ -8,6 +8,7 @@ globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) 
 const { modeOf, SCAN_MODES } = await import('./scanModes.js')
 const { readingsFor, bearingDeg, ageText, courseOf, distanceText, windName } = await import('./scanReadings.js')
 const { nextRange, zoomFor, roadStyle, RANGES_M, DEFAULT_RANGE_M } = await import('./scanMap.js')
+const { modelPictureOf } = await import('./Appearance.js')
 const { AgentFilters } = await import('./AgentFilters.js')
 const { nextSelection } = await import('./FilterDialog.js')
 const { factsOf, imageOf, lifeOf, storyOf } = await import('./objectFacts.js')
@@ -107,6 +108,14 @@ test('the object card prints only facts the record carries', () => {
   assert.deepEqual(factsOf(quest).filter(x => x.label === 'Status'), [{ label: 'Status', value: 'angenommen' }])
   assert.equal(imageOf({ state: { image: 'https://upload.wikimedia.org/a.jpg' } }), 'https://upload.wikimedia.org/a.jpg')
   for (const image of ['http://x/a.jpg', 'javascript:alert(1)', 'https://x/a"onload=1', 7]) assert.equal(imageOf({ state: { image } }), null)
+})
+
+test('a model of the client has a picture, any other has none', () => {
+  const pic = (gltf, color) => modelPictureOf({ appearance: { gltf, color } })
+  assert.deepEqual(pic('/models/Fox.glb', '#ff0000'), { src: '/models/thumbs/Fox.webp', tint: null }, 'textured models keep their colours')
+  assert.equal(pic('/models/Slime.glb', '#00ff00').tint, '#00ff00')
+  assert.equal(modelPictureOf({ _serverUrl: 'https://a.example', appearance: { gltf: '/models/quaternius_men/Punk.gltf' } }).src, '/models/thumbs/quaternius_men/Punk.webp')
+  for (const url of ['https://x.example/house.glb', '/models/../secret.glb', '/models/a"b.glb', '']) assert.equal(pic(url), null)
 })
 
 test('bearing and wind names', () => {

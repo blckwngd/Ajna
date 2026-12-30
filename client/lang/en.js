@@ -749,6 +749,9 @@ export const texte = {
   'Adresse': 'Address',
   'Denkmalnummer': 'Monument number',
   'Tragbar': 'Portable',
+  'Mast': 'Mast',
+  'Roboter': 'Robot',
+  'Truhe': 'Chest',
   'ja': 'yes',
 }
 

@@ -155,6 +155,20 @@ export function gltfUrlOf(record) {
   return url
 }
 
+// Models without a texture of their own: the app tints them with appearance.color.
+const TINTED_MODELS = new Set(['Slime.glb', 'MawGooey.glb'])
+
+/**
+ * Picture of a model that ships with the client, made by
+ * tools/render-model-thumbs.mjs. Other models have none.
+ * @returns {{src:string, tint:string|null}|null}
+ */
+export function modelPictureOf(record) {
+  const m = /\/models\/((?:[\w-]+\/)*[\w-]+)\.(glb|gltf)$/i.exec(gltfUrlOf(record) || '')
+  if (!m) return null
+  return { src: `/models/thumbs/${m[1]}.webp`, tint: TINTED_MODELS.has(`${m[1]}.${m[2]}`) ? colorOf(record) : null }
+}
+
 // ─── Beschriftung (appearance.label) ───────────────────────────────────────
 //
 // Ein Agent liefert eine VORLAGE, der Client setzt sie ein:

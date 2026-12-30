@@ -6,7 +6,7 @@
 
 import { t } from './i18n.js'
 import { icon } from './icons.js'
-import { iconOf } from './Appearance.js'
+import { emojiOf, iconOf, modelPictureOf } from './Appearance.js'
 import { scanMode } from './scanModes.js'
 import { PRESENCE_TYPE, anwesenheitsText } from './PresenceService.js'
 import { NearbyList, kindLabel } from './NearbyList.js'
@@ -20,6 +20,12 @@ import { UI_CSS } from './uiStyles.js'
 
 const ID = 'ajnaObjectCard'
 const MAX_ACTIONS = 3
+// Placeholder where neither picture, model nor emoji says what it is.
+const PLACEHOLDERS = { item: 'box', default: 'box', chest: 'box', aircraft: 'plane', ship: 'ship', car: 'car', player: 'account' }
+const glyphOf = (record, mode) => {
+  const placeholder = PLACEHOLDERS[String(record.type || '').toLowerCase()]
+  return (emojiOf(record) || !placeholder) && iconOf(record, '') || icon(placeholder || mode.icon, 104)
+}
 const isExamine = (key) => /^(examine|untersuchen|read|lesen)$/i.test(String(key || ''))
 
 export function closeObjectCard() { document.getElementById(ID)?._close?.() }
@@ -41,7 +47,7 @@ export function openObjectCard(record, { ajna, filters = null, actions = null, p
   wrap.innerHTML = `
     <div class="oc-card" role="dialog" aria-modal="true" aria-labelledby="ocName">
       <div class="oc-head"><h2 id="ocName"></h2><button type="button" class="oc-close" aria-label="${t('Schließen')}">✕</button></div>
-      <div class="oc-art"><span class="oc-glyph" aria-hidden="true">${iconOf(record, '') || icon(mode.icon, 104)}</span></div>
+      <div class="oc-art"><span class="oc-glyph" aria-hidden="true">${glyphOf(record, mode)}</span></div>
       <div class="oc-kind">${icon(mode.icon, 18)}<span></span></div>
       <div class="oc-body">
         <div class="oc-life" hidden><span>${t('Leben')}</span><div><i></i></div><strong></strong></div>
@@ -55,13 +61,23 @@ export function openObjectCard(record, { ajna, filters = null, actions = null, p
   q('h2').textContent = NearbyList.nameOf(record)
   q('.oc-kind span').textContent = person ? anwesenheitsText(record).sterne : kindLabel(record)
 
-  const src = imageOf(record)
-  if (src) {
+  const photo = imageOf(record), model = photo ? null : modelPictureOf(record)
+  if (photo || model) {
     const img = new Image()
     img.alt = ''
     img.referrerPolicy = 'no-referrer'
-    img.onload = () => q('.oc-art').replaceChildren(img)      // until then, and on failure, the symbol
-    img.src = src
+    // Until then, and on failure, the symbol stays.
+    img.onload = () => {
+      const art = q('.oc-art')
+      art.replaceChildren(img)
+      art.classList.toggle('oc-model', !!model)
+      if (!model?.tint) return
+      const tint = document.createElement('i')
+      tint.style.backgroundColor = model.tint
+      tint.style.webkitMaskImage = tint.style.maskImage = `url("${model.src}")`
+      art.append(tint)
+    }
+    img.src = photo || model.src
   }
 
   const life = lifeOf(record)
@@ -134,6 +150,10 @@ function injectStyles() {
 .oc-art { flex: 0 1 205px; min-height: 90px; display: grid; place-items: center; overflow: hidden; border-radius: 16px 16px 0 0;
   background: repeating-radial-gradient(circle at 50% 50%, transparent 0 25px, color-mix(in srgb, var(--ui-accent) 28%, transparent) 25px 26px), radial-gradient(circle, color-mix(in srgb, var(--ui-accent) 34%, var(--ui-panel)), var(--ui-bg) 78%); }
 .oc-art img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
+.oc-art.oc-model { position: relative; isolation: isolate; }
+.oc-art.oc-model img, .oc-art.oc-model i { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); }
+.oc-art.oc-model img { object-fit: contain; }
+.oc-art.oc-model i { mix-blend-mode: multiply; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
 .oc-glyph { font-size: 92px; line-height: 1; color: var(--ui-accent); filter: drop-shadow(0 6px 10px var(--ui-shadow)); }
 .oc-kind { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--ui-raised); border-block: 1px solid var(--ui-line); font: 500 16px var(--ui-cond); }
 .oc-kind svg { color: var(--ui-accent); }

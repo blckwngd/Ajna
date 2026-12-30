@@ -30,6 +30,10 @@ Neue Oberfläche nimmt nur `--ui-…`, keine festen Farben. `theme.test.mjs` pr�
 den Kontrast beider Themes und ob jede benutzte Variable existiert. Ein neues
 Theme ist ein Eintrag in `THEMES`.
 
+Bilder der 3D-Modelle liegen fertig in `client/models/thumbs/`. Nach einem
+neuen Modell `npm run models:thumbs` starten; `test:ui` meldet fehlende. Live
+gerendert wird nicht: Eine Figur wiegt rund 3 MB, ihr Bild gut 10 KB.
+
 Die Schalter im Inhaltsfilter zeigen Auswahl und Modus zusammen
 (`AgentFilters.shownLayers`). Dazugeschaltetes steht nur im Speicher.
 In der Stereo- und WebXR-Ansicht bleibt die Antwort Text in der Szene, der
