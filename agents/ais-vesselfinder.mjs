@@ -441,6 +441,7 @@ async function cleanup() {
       ships.delete(mmsi)
       console.log(`[ais-vf] − ${s.name} (${mmsi}) außer Sicht`)
     } catch (err) {
+      if (err?.status === 404) { ships.delete(mmsi); continue }   // already gone
       s.inflight = false
       console.warn(`[ais-vf] delete ${mmsi}: ${err?.message || err}`)
     }

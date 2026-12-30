@@ -5,10 +5,12 @@
 // Analog zur AIS-Bridge (Schiffe), aber für FLUGZEUGE. icao24 (Transponder-
 // Adresse, hex) ist der stabile Identifier; type-Tag "aircraft".
 //
-// QUELLEN (ADSB_SOURCE): Community-Aggregatoren mit v2-API — kein Key,
+// QUELLEN (ADSB_SOURCE, Liste nach Vorrang): lehnt eine ab, übernimmt die nächste
+// (lib/aircraft-sources.mjs). Community-Aggregatoren mit v2-API — kein Key,
 // UNGEFILTERT inkl. Militär (dbFlags-Bit → state.mil + „Militär"-Layer) —
 // oder klassisch OpenSky (OAuth2, serverseitig gefiltert, Credit-Budget):
-//   adsblol (Default) | adsbfi | airplaneslive | opensky
+//   Default: adsbfi,adsblol und mit OpenSky-Zugang zuletzt opensky
+//   airplaneslive verlangt seit 2026 einen Schlüssel und lehnt sonst ab.
 // Die drei v2-Quellen sind API-kompatibel (gleiche Endpunkt-Form + Felder).
 //
 // UNTERSCHIEDE zu AIS/POI/Wigle — hier steckt die eigentliche Arbeit:
@@ -36,8 +38,8 @@
 //
 // Konfiguration (ENV oder .env im CWD):
 //   AJNA_URL / AJNA_USER / AJNA_PASS   Ajna-Login (Pflicht — dedizierter Agent-User)
-//   ADSB_SOURCE        adsblol (Default) | adsbfi | airplaneslive | opensky
-//   OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET  nur bei ADSB_SOURCE=opensky (sonst anonym)
+//   ADSB_SOURCE        z. B. „adsbfi,adsblol,opensky" (Default siehe oben)
+//   OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET  nur für opensky (sonst anonym)
 //   ADSB_CENTER_LAT / ADSB_CENTER_LON  Fallback-Zentrum (Default 50.11, 8.68 — Frankfurt)
 //   ADSB_RADIUS_KM     Sichtradius in km (Default: 50)
 //   ADSB_POLL_S        Poll-Intervall in s bei aktiven Bereichen (Default: 30;
@@ -53,6 +55,7 @@
 import { bootAgent, die, envNum, envInt, envStr, publishManifest, ladeBestand } from './lib/agent-base.mjs'
 import { bboxAroundKm, centerOf, flatDistKm, KM_PER_DEG_LAT } from '../client/core/geoMath.js'
 import { watchInterestAreas } from '../client/core/interestAreas.js'
+import { V2_SOURCES, pauseFor, readV2, sourceChain } from './lib/aircraft-sources.mjs'
 
 import { simpleSetup } from './lib/setup-wizard.mjs'
 import { yawFuerKursGrad } from '../client/core/yaw.js'
@@ -83,23 +86,17 @@ const OS_TOKEN_URL  = 'https://auth.opensky-network.org/auth/realms/opensky-netw
 // ─── Datenquelle ───────────────────────────────────────────────────────────
 // v2-Quellen: Punkt+Radius (nautische Meilen), Antwort { ac: [...] } mit
 // einheitlichen Feldnamen (hex/flight/t/r/alt_*/gs/track/*_rate/dbFlags).
-const SOURCES = {
-  adsblol:       { label: 'adsb.lol',       v2: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` },
-  adsbfi:        { label: 'adsb.fi',        v2: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` },
-  airplaneslive: { label: 'airplanes.live', v2: (lat, lon, nm) => `https://api.airplanes.live/v2/point/${lat}/${lon}/${nm}` },
-  opensky:       { label: 'OpenSky' },
-}
-const SOURCE_KEY = (envStr('ADSB_SOURCE') || 'adsblol').toLowerCase().replace(/[^a-z]/g, '')
-const SOURCE = SOURCES[SOURCE_KEY]
-if (!SOURCE) die(`ADSB_SOURCE="${SOURCE_KEY}" unbekannt — erlaubt: ${Object.keys(SOURCES).join(' | ')}`)
+const SOURCES = { ...V2_SOURCES, opensky: { label: 'OpenSky' } }
 const UA = { 'User-Agent': 'ajna-adsb-bridge/1.0' }
-
 const AUTHED = !!(OS_CLIENT_ID && OS_CLIENT_SECRET)
+const SOURCE_KEYS = (envStr('ADSB_SOURCE') || (AUTHED ? 'adsbfi,adsblol,opensky' : 'adsbfi,adsblol'))
+  .toLowerCase().split(',').map(k => k.replace(/[^a-z]/g, '')).filter(Boolean)
+for (const k of SOURCE_KEYS) if (!SOURCES[k]) die(`ADSB_SOURCE="${k}" unbekannt — erlaubt: ${Object.keys(SOURCES).join(' | ')}`)
+const SOURCE_LABELS = SOURCE_KEYS.map(k => SOURCES[k].label).join(', ')
+const sources = sourceChain(SOURCE_KEYS)
 
-console.log(`[adsb] Quelle ${SOURCE.label} · Zentrum ${CENTER_LAT.toFixed(3)}, ${CENTER_LON.toFixed(3)} · Radius ${RADIUS_KM} km · Poll ${(POLL_MS/1000)|0} s`)
-console.log(SOURCE.v2
-  ? `[adsb] ungefiltert (inkl. Militär) · kein Key nötig · max ${MAX_AIRCRAFT} Flugzeuge`
-  : `[adsb] Auth: ${AUTHED ? 'OAuth2 (OPENSKY_CLIENT_ID gesetzt)' : 'ANONYM'} · Budget-Puffer ${MIN_CREDITS} Credits · max ${MAX_AIRCRAFT} Flugzeuge`)
+console.log(`[adsb] Quellen ${SOURCE_LABELS} · Zentrum ${CENTER_LAT.toFixed(3)}, ${CENTER_LON.toFixed(3)} · Radius ${RADIUS_KM} km · Poll ${(POLL_MS/1000)|0} s`)
+console.log(`[adsb] max ${MAX_AIRCRAFT} Flugzeuge${SOURCE_KEYS.includes('opensky') ? ` · OpenSky ${AUTHED ? 'mit Zugang' : 'anonym'}, Budget-Puffer ${MIN_CREDITS} Credits` : ''}`)
 
 if (await publishManifest(ajna, {
   // source bleibt "opensky" als STABILE Agent-Identität (Filter-Auswahlen,
@@ -107,7 +104,7 @@ if (await publishManifest(ajna, {
   // ist per ADSB_SOURCE wählbar und steht in state.provider/Beschreibung.
   source: 'opensky',
   agent_name: 'ADS-B-Bridge',
-  description: `Flugzeuge via ${SOURCE.label} im Radius ${RADIUS_KM} km${SOURCE.v2 ? ' (ungefiltert inkl. Militär)' : ''}`,
+  description: `Flugzeuge via ${SOURCE_LABELS} im Radius ${RADIUS_KM} km`,
   // Unbegrenztes Render-Budget: sonst zeigt der Client nur die 50 kamera-
   // nächsten (DEFAULT_RENDER_BUDGET) und cullt den Rest per Distanz — bei
   // Flugzeugen ist aber gerade die Weitsicht der Punkt. Die Gesamtzahl deckelt
@@ -175,7 +172,6 @@ function boxesFrom(areas) {
 
 // ─── OpenSky-Abfrage ───────────────────────────────────────────────────────
 let creditsLeft = null     // aus X-Rate-Limit-Remaining
-let pausedUntil = 0        // bis wann nicht pollen (429 / Budget)
 
 async function fetchBox(box) {
   const params = new URLSearchParams({
@@ -186,17 +182,12 @@ async function fetchBox(box) {
   const tk = await getToken().catch(err => { console.warn(`[adsb] Token: ${err?.message || err}`); return null })
   if (tk) headers.Authorization = `Bearer ${tk}`
 
-  const r = await fetch(`${OS_STATES_URL}?${params}`, { headers })
+  const r = await fetch(`${OS_STATES_URL}?${params}`, { headers, signal: AbortSignal.timeout(15_000) })
   const rem = r.headers.get('x-rate-limit-remaining')
   if (rem !== null && Number.isFinite(Number(rem))) creditsLeft = Number(rem)
 
-  if (r.status === 429) {
-    const retry = parseInt(r.headers.get('retry-after') || '0', 10)
-    pausedUntil = Date.now() + (Number.isFinite(retry) && retry > 0 ? retry * 1000 : 60_000)
-    throw new Error(`429 — Limit erreicht, Pause ${Math.round((pausedUntil - Date.now()) / 1000)} s`)
-  }
   if (r.status === 401 && AUTHED) { token = null; throw new Error('401 — Token abgelaufen, wird erneuert') }
-  if (!r.ok) throw new Error(`OpenSky ${r.status}`)
+  if (!r.ok) refuse('opensky', r)
 
   const data = await r.json()
   return Array.isArray(data?.states) ? { states: data.states, time: data.time } : { states: [], time: null }
@@ -248,24 +239,38 @@ function parseV2(p, nowMs) {
   }
 }
 
-// Quellen-agnostischer Abruf: liefert normierte Flugzeuge inkl. measuredAt.
-async function fetchAircraft(box) {
-  if (!SOURCE.v2) {
+/** A feed said no: leave it alone for as long as it asks. */
+function refuse(key, r) {
+  const ms = pauseFor(r.status, r.headers)
+  sources.pause(key, ms)
+  throw new Error(`HTTP ${r.status}, Pause ${Math.round(ms / 60_000)} min`)
+}
+
+// Quellen-agnostischer Abruf: normierte Flugzeuge inkl. measuredAt und provider.
+async function fetchFrom(key, box) {
+  if (key === 'opensky') {
     const res = await fetchBox(box)   // OpenSky (BBOX, Token, Credits)
+    if (creditsLeft !== null && creditsLeft < MIN_CREDITS) sources.pause(key, 15 * 60_000)
     const t = res.time ? res.time * 1000 : Date.now()
-    return res.states.map(parseState).filter(Boolean).map(a => ({ ...a, measuredAt: t }))
+    return res.states.map(parseState).filter(Boolean).map(a => ({ ...a, measuredAt: t, provider: key }))
   }
   const nm = Math.max(1, Math.min(250, Math.ceil(RADIUS_KM / 1.852)))
-  const r = await fetch(SOURCE.v2(box.cLat.toFixed(4), box.cLon.toFixed(4), nm), { headers: UA })
-  if (r.status === 429) {
-    const retry = parseInt(r.headers.get('retry-after') || '0', 10)
-    pausedUntil = Date.now() + (Number.isFinite(retry) && retry > 0 ? retry * 1000 : 60_000)
-    throw new Error(`429 — Limit erreicht, Pause ${Math.round((pausedUntil - Date.now()) / 1000)} s`)
+  const r = await fetch(SOURCES[key].url(box.cLat.toFixed(4), box.cLon.toFixed(4), nm), { headers: UA, signal: AbortSignal.timeout(15_000) })
+  if (!r.ok) refuse(key, r)
+  const { list, nowMs } = readV2(await r.json())
+  return list.map(p => parseV2(p, nowMs)).filter(Boolean).map(a => ({ ...a, provider: key }))
+}
+
+/** Ask the feeds in order. @returns {Promise<object[]|null>} null = none answered */
+async function fetchAircraft(box) {
+  for (let key = sources.current(); key; key = sources.current()) {
+    try { return await fetchFrom(key, box) }
+    catch (err) {
+      console.warn(`[adsb] ${SOURCES[key].label}: ${err?.message || err}`)
+      if (sources.current() === key) sources.pause(key, 60_000)   // network trouble
+    }
   }
-  if (!r.ok) throw new Error(`${SOURCE.label} ${r.status}`)
-  const data = await r.json()
-  const nowMs = Number.isFinite(data.now) ? data.now : Date.now()
-  return (data.ac || []).map(p => parseV2(p, nowMs)).filter(Boolean)
+  return null
 }
 
 function describe(a) {
@@ -279,7 +284,7 @@ function describe(a) {
   if (a.reg) parts.push(a.reg)
   if (a.country) parts.push(a.country)
   parts.push(`ICAO ${a.icao24}`)
-  return parts.join(' · ') + ` (Quelle: ${SOURCE.label})`
+  return parts.join(' · ') + ` (Quelle: ${SOURCES[a.provider].label})`
 }
 
 // Kompasskurs (Grad, CW von Nord) → Babylon-Yaw.
@@ -295,23 +300,19 @@ const degToYaw = deg => yawFuerKursGrad(deg)
 // ─── Reconcile ─────────────────────────────────────────────────────────────
 async function tick(areas) {
   const now = Date.now()
-  if (now < pausedUntil) return                       // 429/Budget-Pause
-  if (creditsLeft !== null && creditsLeft < MIN_CREDITS) {
-    // Budget fast leer → nicht weiter verbrennen. Bestand läuft per Client-
-    // Extrapolation weiter und wird dann vom Stale-Cleanup abgeräumt.
-    if (now % 300000 < POLL_MS) console.warn(`[adsb] Budget niedrig (${creditsLeft} Credits) → Poll ausgesetzt`)
-    return
-  }
+  if (!sources.current()) return                      // alle Quellen in Pause
 
   const { boxes, fromAreas } = boxesFrom(areas)
 
   // Alle Kästen abfragen, per icao24 vereinen. Distanz zum nächsten Kasten-
   // Zentrum merken → für den MAX_AIRCRAFT-Deckel (nächste zuerst).
   const byIcao = new Map()
-  for (const box of boxes) {
-    let list
-    try { list = await fetchAircraft(box) }
-    catch (err) { console.warn(`[adsb] fetch: ${err?.message || err}`); continue }
+  let answered = false
+  for (const [i, box] of boxes.entries()) {
+    if (i) await new Promise(done => setTimeout(done, 1100))   // the feeds allow one request a second
+    const list = await fetchAircraft(box)
+    if (!list) break
+    answered = true
     for (const a of list) {
       if (!a.icao24) continue
       const d = flatDistKm(box.cLat, box.cLon, a.lat, a.lon)
@@ -320,13 +321,14 @@ async function tick(areas) {
     }
   }
 
+  if (!answered) return
   let list = Array.from(byIcao.values())
   const total = list.length
   if (list.length > MAX_AIRCRAFT) {
     list.sort((x, y) => x._d - y._d)
     list = list.slice(0, MAX_AIRCRAFT)
   }
-  console.log(`[adsb] ${total} Flugzeuge aus ${SOURCE.label} (${fromAreas ? `${boxes.length} Bereich(e)` : 'Zentrum'})${total > list.length ? `, auf ${list.length} gedeckelt` : ''}${creditsLeft !== null ? ` · ${creditsLeft} Credits übrig` : ''}`)
+  console.log(`[adsb] ${total} Flugzeuge aus ${[...new Set(list.map(a => SOURCES[a.provider].label))].join(', ') || SOURCE_LABELS} (${fromAreas ? `${boxes.length} Bereich(e)` : 'Zentrum'})${total > list.length ? `, auf ${list.length} gedeckelt` : ''}${creditsLeft !== null ? ` · ${creditsLeft} Credits übrig` : ''}`)
 
   const seen = new Set()
   let created = 0, updated = 0, failed = 0
@@ -341,7 +343,7 @@ async function tick(areas) {
     const state = {
       // source = stabile Agent-Identität für Filter/Interest-Areas (Manifest-
       // Key, historisch "opensky") — die echte Datenquelle steht in provider.
-      source: 'opensky', provider: SOURCE_KEY, icao24: a.icao24,
+      source: 'opensky', provider: a.provider, icao24: a.icao24,
       callsign: a.callsign || null, country: a.country || null,
       registration: a.reg || null, type_code: a.typeCode || null,
       ...(a.mil ? { mil: true } : {}),     // Militär-Flag (v2-Quellen, dbFlags)
@@ -391,6 +393,7 @@ async function tick(areas) {
       updated++
     } catch (err) {
       failed++
+      if (err?.status === 404) planes.delete(a.icao24)   // someone removed it, the next poll makes a new one
       console.warn(`[ajna] update ${a.icao24} fehlgeschlagen: ${err?.response?.data?.message || err?.message || err}`)
     } finally {
       plane.inflight = false
@@ -411,6 +414,7 @@ async function cleanup() {
       planes.delete(icao)
       console.log(`[ajna] − ${plane.name} (${icao}) stale — entfernt`)
     } catch (err) {
+      if (err?.status === 404) { planes.delete(icao); continue }   // already gone
       plane.inflight = false
       console.warn(`[ajna] cleanup ${icao} fehlgeschlagen: ${err?.message || err}`)
     }

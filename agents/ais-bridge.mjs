@@ -345,6 +345,7 @@ async function cleanupStaleShips() {
       const ageS = Math.round((now - ship.lastSeenMs) / 1000)
       console.log(`[ajna] − ${ship.name} (MMSI ${mmsi}) stale ${ageS}s — entfernt`)
     } catch (err) {
+      if (err?.status === 404) { ships.delete(mmsi); continue }   // already gone
       // Map-Eintrag stehen lassen; nächster Cleanup-Tick retried.
       ship.inflight = false
       console.warn(`[ajna] cleanup MMSI ${mmsi} fehlgeschlagen: ${err?.message || err}`)

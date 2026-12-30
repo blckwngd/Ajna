@@ -108,7 +108,7 @@ Einen Agenten dazuzunehmen sind drei Schritte:
 >
 > Wer `agents/.env.cits-bridge` anlegt, bekommt einen Agenten, der die Datei nie liest und mit „Fehlende Konfiguration" abbricht.
 
-Zum Ausprobieren startet `npm run stack:all` den Stack zusammen mit POI, AIS, WiGLE und World-Director in einem Terminal.
+Zum Ausprobieren startet `npm run stack:all` den Stack zusammen mit POI, AIS, ADS-B, WiGLE und World-Director in einem Terminal.
 
 > **Ein Agent je Objekt.** Mehrere Agents dürfen dasselbe Objekt anfassen, aber sie stimmen sich nicht ab — bei gleichzeitigen Änderungen gewinnt die letzte. Unter Windows ist die häufigste Ursache ein zweiter, vergessener Prozess: zwei Schreiber lassen Figuren springen.
 

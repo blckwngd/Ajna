@@ -58,7 +58,7 @@ Einzeln geht auch:
 | `npm run start` | Express auf Port 3000 |
 | `npm run caddy` | nur Caddy mit `Caddyfile.prod` |
 | `npm run build` | einmaliger Webpack-Build |
-| `npm run stack:all` | Stack **plus** die Agents POI, AIS, WiGLE und World-Director |
+| `npm run stack:all` | Stack **plus** die Agents POI, AIS, ADS-B, WiGLE und World-Director |
 
 ### Erreichbar unter
 
