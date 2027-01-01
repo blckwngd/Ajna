@@ -69,7 +69,17 @@ export function emojiOf(record) {
 export const TYPE_EMOJI = {
   poi: '📍', npc: '🧑', enemy: '👹', animal: '🐾', dragon: '🐉',
   item: '💎', hint: '💡', wifi: '📶', uwb_anchor: '⚓', call: '📣',
+  diamond: '💎', robot: '🤖', mast: '📡', ship: '🚢', aircraft: '✈️',
 }
+
+// A treasure chest. Most phones have no emoji for it yet, so it is drawn;
+// sized in em, it goes wherever an emoji goes.
+const CHEST_SYMBOL = '<svg viewBox="0 0 24 24" width="1.25em" height="1.25em" style="vertical-align:-.25em" aria-hidden="true">'
+  + '<g stroke="#3d2410" stroke-width="1.4" stroke-linejoin="round"><path d="M2.500 11V9a5 5 0 0 1 5-5h9a5 5 0 0 1 5 5v2z" fill="#b8722c"/>'
+  + '<path d="M2.500 11h19v9h-19z" fill="#94561f"/><path d="M5.500 4.500h2.500V20H5.500zM16 4.500h2.500V20H16zM2.500 10h19v2.300h-19z" fill="#f0bd42" stroke-width=".8"/>'
+  + '<path d="M9.800 9.300h4.400v5.400H9.800z" fill="#ffd968"/></g><circle cx="12" cy="12" r="1" fill="#3d2410"/></svg>'
+const isChest = (record) => String(record?.type || '').toLowerCase() === 'chest'
+  || /(^|\/)TreasureChest\.glb$/i.test(String(appearanceOf(record)?.gltf || '').split(/[?#]/)[0])
 
 /**
  * Anzeige-Symbol eines Objekts: `appearance.emoji` schlägt Typ-Tabelle schlägt
@@ -84,6 +94,7 @@ export const TYPE_EMOJI = {
  * @returns {string}
  */
 export function iconOf(record, fallback = '📦') {
+  if (!emojiOf(record) && isChest(record)) return CHEST_SYMBOL
   const roh = emojiOf(record) || TYPE_EMOJI[String(record?.type || '').toLowerCase()] || fallback
   // Nach Code-Punkten schneiden, nicht nach Code-Einheiten: ein zusammengesetztes
   // Emoji (Familie, Flagge) würde sonst mitten im Surrogatpaar zerfallen.

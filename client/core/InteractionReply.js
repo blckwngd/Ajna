@@ -192,8 +192,10 @@ export function isCollectAction(action) {
  */
 export async function applyInteractionSideEffect(ajna, record, action) {
   if (isCollectAction(action) && record?.id) {
+    // Wand and voice get here without a button that could have been missing.
+    if (!record.state?.portable) return { handled: true, ok: false, error: t('Das Objekt ist nicht als aufnehmbar markiert.') }
     // Aufnehmen = ins Inventar (carried_by), nicht mehr löschen. Der Server
-    // prüft die Rechte (Owner oder portable).
+    // prüft die Rechte.
     try { await ajna.pickup(record.id); return { handled: true, ok: true } }
     catch (err) {
       const detail = err?.response?.error || err?.message || String(err)

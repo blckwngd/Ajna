@@ -312,7 +312,7 @@ function markerIconFor(obj) {
   // Heuristik: WLAN-Verschlüsselungssymbol bzw. das Typ-Emoji (iconOf).
   const emoji = type === 'wifi' && !emojiOf(obj)
     ? encStyleOf(obj).symbol
-    : iconOf(obj, '❌')
+    : iconOf(obj)
   // Glow (appearance.glow, z. B. eingeschaltetes HA-Gerät): Halo ums Symbol.
   // glowOf validiert strikt auf Hex — der Wert landet in einem style-Attribut.
   const glow = glowOf(obj)

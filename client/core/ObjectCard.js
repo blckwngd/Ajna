@@ -16,13 +16,14 @@ import { wikiLinkOf } from './wikiLinks.js'
 import { ageText, bearingDeg } from './scanReadings.js'
 import { factsOf, imageOf, lifeOf, photoCreditOf, storyOf } from './objectFacts.js'
 import { isCollectAction } from './InteractionReply.js'
+import { isContainer, isExpanded } from './containers.js'
 import { abstandM } from './aktionsReichweite.js'
 import { UI_CSS } from './uiStyles.js'
 
 const ID = 'ajnaObjectCard'
 const MAX_ACTIONS = 3
 // Placeholder where neither picture, model nor emoji says what it is.
-const PLACEHOLDERS = { item: 'box', default: 'box', chest: 'box', aircraft: 'plane', ship: 'ship', car: 'car', player: 'account' }
+const PLACEHOLDERS = { item: 'box', default: 'box', aircraft: 'plane', ship: 'ship', car: 'car', player: 'account' }
 const glyphOf = (record, mode) => {
   const placeholder = PLACEHOLDERS[String(record.type || '').toLowerCase()]
   return (emojiOf(record) || !placeholder) && iconOf(record, '') || icon(placeholder || mode.icon, 104)
@@ -128,6 +129,7 @@ export function openObjectCard(record, { ajna, filters = null, actions = null, p
   }
   if (actions && !record.carried_by) {
     const collectible = actions.canCollect(record)
+    if (isContainer(record)) button(isExpanded(record) ? t('Zuklappen') : t('Aufklappen'), () => actions.toggleContainer(record))
     const own = actions.actionsFor(record).filter(a => !isExamine(a.key) && !(collectible && isCollectAction(a.key)))
     for (const a of own.slice(0, MAX_ACTIONS)) button(a.label, () => actions.trigger(record, a.key))
     if (collectible) button(t('Einsammeln'), () => actions.collect(record))

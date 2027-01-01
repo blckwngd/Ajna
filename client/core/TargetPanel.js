@@ -14,6 +14,7 @@ import { NearbyList, kindLabel } from './NearbyList.js'
 import { readingsFor, ageText } from './scanReadings.js'
 import { textureOf } from './Appearance.js'
 import { describeRequires } from './InteractionReply.js'
+import { isContainer, isExpanded } from './containers.js'
 
 const MAX_ACTIONS = 3
 /** Every record offers it; here it is the "Details" button. */
@@ -46,15 +47,16 @@ export class TargetPanel {
   show(rec, rel) {
     const acts = (this.actions?.actionsFor?.(rec) || []).filter(a => !isExamine(a)).slice(0, MAX_ACTIONS)
     const owner = this.ajna.isOwn?.(rec) === true
-    const canPick = !rec.carried_by && (owner || !!rec.state?.portable) && String(rec.type || '').toLowerCase() !== PRESENCE_TYPE
+    const canPick = this.actions?.canCollect?.(rec) === true
+    const fold = isContainer(rec) ? (isExpanded(rec) ? 'close' : 'open') : ''
     const wiki = wikiLinkOf(rec)
     const image = textureOf(rec)
-    const sig = JSON.stringify([rec.id, rel.locked, owner, canPick, wiki, image, acts])
-    if (sig !== this._sig) { this._sig = sig; this._id = rec.id; this._build({ acts, owner, canPick, wiki, image, locked: rel.locked }) }
+    const sig = JSON.stringify([rec.id, rel.locked, owner, canPick, fold, wiki, image, acts])
+    if (sig !== this._sig) { this._sig = sig; this._id = rec.id; this._build({ acts, owner, canPick, fold, wiki, image, locked: rel.locked }) }
     this._fill(rec, rel)
   }
 
-  _build({ acts, owner, canPick, wiki, image, locked }) {
+  _build({ acts, owner, canPick, fold, wiki, image, locked }) {
     this.container.className = 'sc-target'
     this.container.innerHTML = `
       <div class="sc-t-head">
@@ -97,6 +99,7 @@ export class TargetPanel {
     acts.forEach((a, i) => button(a.label, r => this.actions.trigger(r, a.key), i === 0))
     if (wiki) button(t('Artikel'), () => { window.open(wiki, '_blank', 'noopener') }, !acts.length)
     button(t('Details'), r => this.actions.trigger(r, 'examine'), !acts.length && !wiki)
+    if (fold) button(fold === 'close' ? t('Zuklappen') : t('Aufklappen'), r => this.actions.toggleContainer(r))
     if (this.onShowOnMap) button(t('Auf Karte'), r => this.onShowOnMap(r))
     if (this.onScan) button(t('Im Scanner'), r => this.onScan(r))
     if (canPick) button(t('Einsammeln'), r => this.actions._pickup(r))

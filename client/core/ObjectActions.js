@@ -13,7 +13,7 @@
 
 import { renderServerBadgeText } from './ServerBadge.js'
 import { provenanceText } from './Provenance.js'
-import { applyInteractionSideEffect } from './InteractionReply.js'
+import { applyInteractionSideEffect, isCollectAction } from './InteractionReply.js'
 import { openObjectCard } from './ObjectCard.js'
 import { PRESENCE_TYPE } from './PresenceService.js'
 import { privacy } from './PrivacyPolicy.js'
@@ -113,7 +113,9 @@ export class ObjectActions {
     const list = record.type === 'call'
       ? this._callActions(record, actions, this._meFor(record))
       : actions
-    return list.map(a => ({ key: a.key, label: labelFor(a) }))
+    const collectible = this.canCollect(record)
+    const possible = list.filter(a => collectible || !isCollectAction(a.key))
+    return (possible.length || !list.length ? possible : FALLBACK_ACTIONS).map(a => ({ key: a.key, label: labelFor(a) }))
   }
 
   /** What the player may do with it; asks the server unless they own it. */
@@ -125,10 +127,11 @@ export class ObjectActions {
     return { isOwner, ownerRight, canEdit: ownerRight || rights.includes('edit') }
   }
 
-  /** May "Einsammeln" be offered? The server has the last word. */
+  /** May "Einsammeln" be offered? Only for what is marked as portable, also to
+   *  its owner. The server has the last word. */
   canCollect(record) {
     const me = this._meFor(record)
-    return !!me && !record.carried_by && record.type !== PRESENCE_TYPE && (me.id === record.owner || !!record.state?.portable)
+    return !!me && !record.carried_by && record.type !== PRESENCE_TYPE && !!record.state?.portable
   }
 
   collect(record) { return this._pickup(record) }
@@ -164,8 +167,8 @@ export class ObjectActions {
     const cfg = containerConfig(record)
     const insideId = parentIdOf(record)
 
-    // Einsammeln: eigene Objekte immer, fremde nur wenn `portable`. Nicht,
-    // wenn das Objekt schon getragen wird. Server prüft die Rechte final.
+    // Einsammeln: nur, was als aufnehmbar markiert ist und nicht schon
+    // getragen wird. Server prüft die Rechte final.
     const collectible = this.canCollect(record)
 
     const shownActions = this.actionsFor(record)
@@ -179,7 +182,7 @@ export class ObjectActions {
       this.onGizmo && { label: '✥ Verschieben/Drehen', onClick: () => this.onGizmo(record) },
       cfg && {
         label: isExpanded(record) ? t('▾ Zuklappen') : t('▸ Aufklappen'),
-        onClick: () => this._toggleContainer(record),
+        onClick: () => this.toggleContainer(record),
       },
       cfg && canEdit && candidate && candidate.id !== record.id && !placeCheck(candidate, record, index) && {
         label: t('📥 „{name}" hierin platzieren', { name: candidate.name || candidate.id }),
@@ -468,7 +471,7 @@ export class ObjectActions {
 
   // ── Sammelobjekte ──────────────────────────────────────────────────────
 
-  _toggleContainer(record) {
+  toggleContainer(record) {
     const on = toggleExpanded(record)
     // „Erst beim Aufklappen laden": die Kinder sind noch nicht da.
     if (on && containerConfig(record)?.load === 'on_expand') {

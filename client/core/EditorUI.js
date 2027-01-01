@@ -7,6 +7,7 @@ import { t, serverFehler } from './i18n.js'
 import { klickDaneben } from './klickDaneben.js'
 import { containerConfig, parentIdOf, takeOut, deleteAsked, ContainerIndex } from './containers.js'
 import { anchorOf } from './anchors.js'
+import { addInfoHints, closeInfoHint } from './InfoHint.js'
 
 const EXT_MODELS_KEY = 'ajna_allow_ext_models'
 
@@ -31,6 +32,37 @@ const EDITOR_TYPES = [
   { key: 'hint',    label: 'Hinweis',     emoji: '💡', actions: [{ key: 'examine', label: 'Untersuchen' }] },
   { key: 'call',    label: 'Auftrag',     emoji: '📣', actions: [{ key: 'accept', label: 'Auftrag annehmen' }, { key: 'complete', label: 'Auftrag erledigen' }] },
 ]
+
+// What each setting does, by the id of its field. A function, because the
+// language is chosen after this module has loaded.
+const fieldHints = () => ({
+  name: t('Steht an der Karte, in Listen und auf der Objektkarte.'),
+  type: t('Bestimmt Symbol, Filter und die passenden Aktionen.'),
+  lat: t('Breitengrad. Größer ist weiter nördlich.'),
+  lon: t('Längengrad. Größer ist weiter östlich.'),
+  altitude: t('Höhe in Metern. Wovon aus gemessen wird, steht im Feld darunter.'),
+  altitude_ref: t('Über Boden: Das Objekt folgt dem Gelände. Über Normalnull: feste Höhe, etwa für Flugzeuge.'),
+  scale: t('Vergrößert oder verkleinert die 3D-Darstellung. 1 ist normal, 2 doppelt so groß.'),
+  rotX: t('Dreht das 3D-Modell: Neigung, Drehung um die Hochachse, seitliches Kippen.'),
+  emoji: t('Emoji für Karte und Inventar. Leer: das Symbol des Typs.'),
+  color: t('Färbt 3D-Modelle ohne eigene Textur. Ohne Haken bleibt die Farbe des Modells.'),
+  gltfSelect: t('Aussehen in der 3D- und AR-Ansicht. Auf die Karte wirkt es sich nicht aus.'),
+  gltfUrl: t('Adresse einer eigenen Modelldatei (GLB).'),
+  portable: t('Spieler, die das Objekt sehen, können es einsammeln. Es gehört dann ihnen.'),
+  isContainer: t('Das Objekt kann andere enthalten, zum Beispiel eine Truhe ihre Beute. Der Inhalt wandert mit.'),
+  containerBadge: t('Was neben dem Namen über den Inhalt steht.'),
+  containerView: t('Wo der Inhalt nach dem Aufklappen erscheint: an seiner eigenen Position oder im Kreis um das Objekt.'),
+  containerExpanded: t('Der Inhalt ist gleich zu sehen. Jeder Spieler kann selbst auf- und zuklappen.'),
+  containerLoad: t('Erst beim Aufklappen spart Daten, wenn viel enthalten ist. Anzahl und Status fehlen bis dahin.'),
+  heading: t('Blickrichtung in Grad, im Uhrzeigersinn ab Nord. Der Inhalt dreht sich mit.'),
+  uwbNode: t('Nummer des Ankers im UWB-Netz.'),
+  uwbLocalX: t('Lage des Ankers im UWB-Netz: x, y und z in Millimetern.'),
+  uwbNetwork: t('Kennung des UWB-Netzes. Nur Anker desselben Netzes werden zusammen gerechnet.'),
+  localEast: t('Abstand zum Sammelobjekt in Metern: rechts, vorn, hoch.'),
+  localHeading: t('Drehung gegenüber dem Sammelobjekt.'),
+  anchorMode: t('Fixiert: Der Marker zeigt dem Spieler, wo er steht. Mobil: Das Objekt folgt dem Marker.'),
+  stateJson: t('Alle weiteren Daten des Objekts, auch seine Aktionen. Nur ändern, wenn du weißt, was sie bedeuten.'),
+})
 
 export class EditorUI {
   constructor({ ajna, container, mode = 'map', onObjectSelected = null, onObjectsUpdated = null, onFocusPlayer = null, onObjectHover = null, onManageGroups = null, onManageServers = null, onManageProfile = null, onManageFilters = null, onEditorActivate = null, objectFilter = null, onToggleArMode = null, getArMode = null, onSaved = null, onQuestEditor = null }) {
@@ -193,6 +225,39 @@ export class EditorUI {
               <input id="gltfUrl" name="gltfUrl" type="text" placeholder="https://…/modell.glb">
               <label for="portable">Aufnehmbar</label>
               <input id="portable" name="portable" type="checkbox" style="width:auto;justify-self:start;">
+              <label for="isContainer">Sammelobjekt</label>
+              <input id="isContainer" name="isContainer" type="checkbox" style="width:auto;justify-self:start">
+            </div>
+            <!-- Sammelobjekt (docs/sammelobjekte.md): ein Objekt, das andere
+                 enthält. Die Darstellung gehört dem Besitzer, das Aufklappen
+                 jedem Spieler für sich. Nur sichtbar, wenn eingeschaltet. -->
+            <div id="containerFields" class="ed-anchor" hidden>
+              <div class="ed-grid">
+                <label for="containerBadge">Abzeichen</label>
+                <select id="containerBadge" name="containerBadge">
+                  <option value="both">Anzahl und Status</option>
+                  <option value="count">nur Anzahl</option>
+                  <option value="status">nur Status</option>
+                  <option value="none">keins</option>
+                </select>
+                <label for="containerView">Aufgeklappt</label>
+                <select id="containerView" name="containerView">
+                  <option value="placed">Inhalt an seiner Position</option>
+                  <option value="exploded">Inhalt im Kreis darum</option>
+                </select>
+                <label for="containerExpanded">Anfangs aufgeklappt</label>
+                <input id="containerExpanded" name="containerExpanded" type="checkbox" style="width:auto;justify-self:start">
+                <label for="containerLoad">Inhalt laden</label>
+                <select id="containerLoad" name="containerLoad">
+                  <option value="always">sofort</option>
+                  <option value="on_expand">erst beim Aufklappen</option>
+                </select>
+              </div>
+            </div>
+            <!-- Bezug für Inhalt und Marker, sonst ohne Wirkung. -->
+            <div id="headingField" class="ed-grid" hidden>
+              <label for="heading">Ausrichtung (°)</label>
+              <input id="heading" name="heading" type="text" inputmode="decimal" value="0" style="justify-self:start;width:90px">
             </div>
             <div id="anchorFields" class="ed-anchor" hidden>
               <div class="ed-full-label">UWB-Anker (präzise Position)</div>
@@ -220,38 +285,6 @@ export class EditorUI {
               <button type="button" class="ed-btn" data-action="quest-editor"
                       style="justify-self:start">Auftrag bearbeiten …</button>
               <div class="ed-full-label" data-role="call-reward-info" style="opacity:.75;font-weight:normal"></div>
-            </div>
-            <!-- Sammelobjekt (docs/sammelobjekte.md): ein Objekt, das andere
-                 enthält. Die Darstellung gehört dem Besitzer, das Aufklappen
-                 jedem Spieler für sich. -->
-            <div id="containerFields" class="ed-anchor">
-              <div class="ed-full-label">Sammelobjekt</div>
-              <div class="ed-grid">
-                <label for="isContainer">Enthält Objekte</label>
-                <input id="isContainer" name="isContainer" type="checkbox" style="width:auto;justify-self:start">
-                <label for="containerBadge">Abzeichen</label>
-                <select id="containerBadge" name="containerBadge">
-                  <option value="both">Anzahl und Status</option>
-                  <option value="count">nur Anzahl</option>
-                  <option value="status">nur Status</option>
-                  <option value="none">keins</option>
-                </select>
-                <label for="containerView">Aufgeklappt</label>
-                <select id="containerView" name="containerView">
-                  <option value="placed">Kinder an ihrer Position</option>
-                  <option value="exploded">Kinder im Kreis (Explosionsansicht)</option>
-                </select>
-                <label for="containerExpanded">Anfangs aufgeklappt</label>
-                <input id="containerExpanded" name="containerExpanded" type="checkbox" style="width:auto;justify-self:start">
-                <label for="containerLoad">Inhalt laden</label>
-                <select id="containerLoad" name="containerLoad">
-                  <option value="always">sofort</option>
-                  <option value="on_expand">erst beim Aufklappen</option>
-                </select>
-                <label for="heading">Ausrichtung (°)</label>
-                <input id="heading" name="heading" type="text" inputmode="decimal" value="0"
-                       title="Im Uhrzeigersinn ab Nord — Bezug für den Versatz der Kinder" style="justify-self:start;width:90px">
-              </div>
             </div>
             <div id="parentFields" class="ed-anchor" hidden>
               <div class="ed-full-label">Enthalten in</div>
@@ -338,6 +371,8 @@ export class EditorUI {
       this._editAnchor(a => { a.tags.splice(i, 1) })
     })
     this.editorForm?.stateJson?.addEventListener('input', () => this._renderMarkerAnchor())
+    this.headingField = this.editorOverlay?.querySelector('#headingField')
+    if (this.editorForm) addInfoHints(this.editorForm, fieldHints())
     this.parentFields = this.editorOverlay?.querySelector('#parentFields')         // „Enthalten in"
     this._editingLocal = false   // relatives Kind: der Versatz wird mitgespeichert
     this._populateTypeSelect()
@@ -494,7 +529,8 @@ export class EditorUI {
         box-shadow: 0 10px 40px var(--ui-shadow); padding: 14px 16px;
         text-align: left;
       }
-      .editor-panel .ed-modal .ed-grid { grid-template-columns: 96px 1fr; }
+      .editor-panel .ed-modal .ed-grid { grid-template-columns: 130px 1fr; }
+      .editor-panel .ed-modal .ed-grid[hidden] { display: none; }
       .editor-panel .ed-color-cell { display: flex; align-items: center; gap: 8px; justify-self: start; }
       .editor-panel .ed-color-cell input[type=color] { width: 44px; height: 26px; padding: 0; }
       .editor-panel .ed-rot-cell { display: flex; gap: 4px; justify-self: start; }
@@ -615,8 +651,8 @@ export class EditorUI {
       this.setStatus(t('Objekt gelöscht'))
     })
 
-    // Sammelobjekt: die Darstellungsfelder gelten nur, wenn der Haken sitzt.
-    this.editorForm.isContainer?.addEventListener('change', () => this._updateContainerFieldsEnabled())
+    // Sammelobjekt: die Darstellungsfelder erscheinen nur, wenn es eines ist.
+    this.editorForm.isContainer?.addEventListener('change', () => this._updateContainerFieldsVisible())
     // „Herausnehmen": eine Ebene höher, die Weltlage bleibt (der Server macht das).
     this.editorOverlay?.querySelector('[data-action="take-out"]')?.addEventListener('click', async () => {
       const id = this.editorForm.objectId.value
@@ -846,6 +882,7 @@ export class EditorUI {
     const state = this._stateFromJson()
     const a = state ? anchorOf({ state }) : null
     box.hidden = !a
+    this._updateContainerFieldsVisible()
     if (!a) return
     if (f.anchorMode) f.anchorMode.value = a.mode === 'mobile' ? 'mobile' : 'fixed'
     const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -920,7 +957,7 @@ export class EditorUI {
     f.containerExpanded.checked = !!cfg?.expanded
     f.containerLoad.value = cfg?.load || 'always'
     f.heading.value = Number.isFinite(Number(obj?.heading)) ? String(Number(obj.heading)) : '0'
-    this._updateContainerFieldsEnabled()
+    this._updateContainerFieldsVisible()
 
     // „Enthalten in": nur bei einem Kind. Relativ (mit Versatz) oder mit
     // eigener Lage — im zweiten Fall bleiben die Versatzfelder leer und
@@ -942,10 +979,11 @@ export class EditorUI {
     }
   }
 
-  _updateContainerFieldsEnabled() {
-    const f = this.editorForm
-    const on = !!f.isContainer?.checked
-    for (const k of ['containerBadge', 'containerView', 'containerExpanded', 'containerLoad']) if (f[k]) f[k].disabled = !on
+  _updateContainerFieldsVisible() {
+    const on = !!this.editorForm.isContainer?.checked
+    if (this.containerFields) this.containerFields.hidden = !on
+    // The heading also turns objects that are anchored to a marker.
+    if (this.headingField) this.headingField.hidden = !on && this.markerAnchorFields?.hidden !== false
   }
 
   /** Was vom Sammelobjekt-Abschnitt in den Datensatz geht. */
@@ -1043,7 +1081,7 @@ export class EditorUI {
   }
 
   _openEditor()  { if (this.editorOverlay) this.editorOverlay.hidden = false }
-  _closeEditor() { if (this.editorOverlay) this.editorOverlay.hidden = true }
+  _closeEditor() { closeInfoHint(); if (this.editorOverlay) this.editorOverlay.hidden = true }
 
   /**
    * Objekt-ID in der Kopfzeile zeigen. Bei mehreren Servern ist es die

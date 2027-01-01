@@ -127,8 +127,9 @@ entscheidet für Karte, AR, Minimap und Nähe-Liste gemeinsam, was gezeigt wird.
   Tipp ab und öffnete den Verlauf, das Stück blieb im Rucksack (07.12.2026).
 * **Herausnehmen** im Kontextmenü oder im Editor — eine Ebene höher, die
   Weltlage bleibt.
-* **Editor:** Abschnitt „Sammelobjekt" (Haken „Enthält Objekte", Abzeichen,
-  Ansicht, anfangs aufgeklappt, Inhalt laden, Ausrichtung) und bei Kindern
+* **Editor:** Schalter „Sammelobjekt"; erst wenn er an ist, erscheinen
+  Abzeichen, Ansicht, anfangs aufgeklappt, Inhalt laden und Ausrichtung (die
+  Ausrichtung auch bei Objekten, die an einem Marker hängen). Bei Kindern
   „Enthalten in" mit Versatz (rechts/vorn/hoch, Drehung) und „Herausnehmen".
 * **Löschen** eines Sammelobjekts mit Inhalt fragt: alles mitlöschen oder nur
   das Sammelobjekt (der Inhalt rückt eine Ebene hoch). Weiss der Client den

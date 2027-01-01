@@ -17,6 +17,7 @@
 // Popup zeigt also nie einen veralteten Stand.
 
 import { icon } from './icons.js'
+import { t } from './i18n.js'
 
 const POPUP_CLASS = 'ajna-info-pop'
 let openPopup = null   // nur EINES gleichzeitig — zwei offene Zettel sind Unfug
@@ -39,14 +40,39 @@ export function infoHint(text, { title = '', label = 'Erklärung' } = {}) {
   const toggle = (e) => {
     e.preventDefault()
     e.stopPropagation()
-    if (openPopup?.owner === btn) { closePopup(); return }
+    if (openPopup?.owner === btn) {
+      // A click keeps open what the mouse-over showed; the next one closes it.
+      if (openPopup.hover) openPopup.hover = false
+      else closePopup()
+      return
+    }
     closePopup()
     showPopup(btn, val(text), val(title))
   }
   // click statt pointerdown: sonst schließt der eigene Klick das Popup sofort
   // wieder über den Außenklick-Listener.
   btn.addEventListener('click', toggle)
+  // Mouse only: a finger has no "over", its tap is the click above.
+  btn.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'mouse' || openPopup?.owner === btn) return
+    closePopup()
+    showPopup(btn, val(text), val(title))
+    openPopup.hover = true
+  })
+  btn.addEventListener('pointerleave', () => { if (openPopup?.owner === btn && openPopup.hover) closePopup() })
   return btn
+}
+
+/** Puts one behind every `label[for]` that has an entry in `hints`. */
+export function addInfoHints(root, hints) {
+  for (const label of root.querySelectorAll('label[for]')) {
+    const text = hints[label.htmlFor]
+    if (!text) continue
+    const row = document.createElement('span')
+    row.className = 'ajna-info-label'
+    label.replaceWith(row)
+    row.append(label, infoHint(text, { label: `${t('Erklärung')}: ${label.textContent.trim()}` }))
+  }
 }
 
 /** Offenes Popup schließen (z. B. wenn ein Dialog zumacht). */
@@ -78,8 +104,8 @@ function showPopup(btn, body, title) {
   // Schließen: Außenklick, Escape, Scrollen/Resize (dann stimmt die Position
   // nicht mehr — neu berechnen wäre Aufwand für einen Zettel, den man ohnehin
   // gleich wieder wegklickt).
-  const onDown = (e) => { if (!pop.contains(e.target) && e.target !== btn) closePopup() }
-  const onKey = (e) => { if (e.key === 'Escape') closePopup() }
+  const onDown = (e) => { if (!pop.contains(e.target) && !(e.target === btn || btn.contains?.(e.target))) closePopup() }
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation?.(); closePopup() } }   // the dialog behind it stays
   const onScroll = () => closePopup()
   setTimeout(() => document.addEventListener('pointerdown', onDown, true), 0)
   document.addEventListener('keydown', onKey, true)
@@ -173,6 +199,9 @@ function injectStyles() {
       opacity: 0; transform: translateY(-3px);
       transition: opacity 120ms ease-out, transform 120ms ease-out;
     }
+    .ajna-info-label { display: flex; align-items: center; justify-content: space-between; min-width: 0; }
+    .ajna-info-label > label { min-width: 0; }
+    .ajna-info-label:has(> label[hidden]) { display: none; }
     .${POPUP_CLASS}.show { opacity: 1; transform: translateY(0); }
     .ajna-info-title { font-weight: 600; color: var(--ui-ink); margin-bottom: 4px; }
   `
