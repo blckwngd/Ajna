@@ -1233,6 +1233,13 @@ Damit es nicht zweimal gedacht wird:
   längsten *unbenutzte*, nicht der älteste, damit die Heimatzelle einen Ausflug
   übersteht. 21 Tests.
 
+  **Nachtrag 01.01.2027: Der Geo-Cache der API hatte dieselbe Lücke.** Er
+  begrenzte auf 500 Einträge, lief aber schon bei 350–385 in die 96-MB-Grenze
+  (Absturz alle zwei bis neun Tage, 85–90 % der Einträge längst abgelaufen).
+  `server/geoCache.js` begrenzt jetzt nach **Größe** (`AJNA_GEO_MEMORY_MB`,
+  Vorgabe 30) und räumt Abgelaufenes alle zehn Minuten weg; auf Platte bleibt
+  es als Notnagel. Stand abrufbar unter `/ajnaapi/geo/_info`.
+
   **Und der Rest war nirgends begrenzt.** `--max-old-space-size` allein
   genügt nicht: es deckelt nur den alten Bereich, die junge Fläche legt V8 dazu.
   Gemessen mit Node 25.8 — ohne Flags 4288 MB Grenze, mit `=96` noch **288 MB**,

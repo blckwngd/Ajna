@@ -115,7 +115,12 @@ try {
   check('Zweitabruf kommt aus dem Speicher', b.body?.source === 'cache', `source=${b.body?.source}`)
   check('und fragt Overpass NICHT erneut', overpassAufrufe === nachErst)
 
-  const dateien = await readdir(cacheDir)
+  // Die Ablage läuft neben der Antwort her — kurz darauf warten.
+  let dateien = []
+  for (let i = 0; i < 20 && !dateien.length; i++) {
+    dateien = await readdir(cacheDir).catch(() => [])
+    if (!dateien.length) await warte(100)
+  }
   check('Antwort liegt auf Platte', dateien.length === 1, `${dateien.length} Datei(en)`)
 
   console.log('\n── Geo-Cache: überlebt den Neustart')
@@ -155,6 +160,20 @@ try {
   overpassVerzoegerung = 0
   check('alle vier Antworten sind gültig', viele.every(x => x.status === 200 && x.body?.features?.length === 1))
   check('aber nur EIN Overpass-Aufruf', overpassAufrufe - vorher === 1, `${overpassAufrufe - vorher} Aufruf(e)`)
+
+  console.log('\n── Geo-Cache: Speicher bleibt begrenzt')
+  const info = async () => (await fetch(`http://127.0.0.1:${port}/ajnaapi/geo/_info`)).json()
+  await apiStoppen()
+  port = await apiStarten({ AJNA_GEO_MEMORY_MB: '0.01' })
+  for (let i = 0; i < 60; i++) await hole(port, 40 + i / 100, 7)
+  let stand = await info()
+  check('viele neue Gegenden sprengen das Budget nicht', stand.cacheSize > 0 && stand.cacheSize < 60, `${stand.cacheSize} Einträge`)
+  const netz = overpassAufrufe
+  const alt = await hole(port, 40, 7)
+  check('Verdrängtes kommt von Platte, nicht aus dem Netz', alt.body?.source === 'cache-disk' && overpassAufrufe === netz, `source=${alt.body?.source}`)
+  for (let i = 0; i < 60; i++) await hole(port, 40 + i / 100, 7)
+  stand = await info()
+  check('auch Treffer von Platte halten das Budget ein', stand.cacheSize < 60, `${stand.cacheSize} Einträge`)
 } finally {
   await apiStoppen()
   fake.close()

@@ -36,6 +36,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile, readdir, stat, unlink } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { GeoMemoryCache } from './geoCache.js'
 
 // Overpass-Endpunkte in Reihenfolge: erster Treffer gewinnt, bei Ausfall/
 // Rate-Limit (429/504/Netzfehler) wird der nächste probiert. Die öffentliche
@@ -123,7 +124,11 @@ const FILTER_SETS = {
 //  In-Memory-Cache
 // ───────────────────────────────────────────────────────────────────────
 
-const cache = new Map()   // key → { ts, payload }
+// Budget in estimated heap megabytes. The API process may use 96 MB in total
+// (ecosystem.config.cjs) and needs about 17 MB for itself.
+const MEMORY_MB = Number(process.env.AJNA_GEO_MEMORY_MB) || 30
+const cache = new GeoMemoryCache({ maxBytes: MEMORY_MB * 1048576, ttlMs: CACHE_TTL_MS })
+setInterval(() => cache.prune(), 10 * 60_000).unref()
 
 function cacheKey(endpoint, lat, lon, radius, filter) {
   // Bucket auf ~110 m: 3 Nachkommastellen Lat/Lon. Anfragen, die nah
@@ -140,69 +145,54 @@ function cacheKey(endpoint, lat, lon, radius, filter) {
  * Von mehreren passenden gewinnt der kleinste, damit nicht unnötig viel Geometrie
  * zurückgeht.
  */
-function groessererTreffer(endpoint, params) {
-  const praefix = `${endpoint}|${params.lat.toFixed(3)}|${params.lon.toFixed(3)}|`
+function findWiderHit(endpoint, params) {
+  const prefix = `${endpoint}|${params.lat.toFixed(3)}|${params.lon.toFixed(3)}|`
   // Ein WEITER gefasster Filter enthält den engeren. Der Client zeichnet die
   // Kulisse mit „all", der Director plant mit „walkable" — bisher zwei
   // getrennte Overpass-Abfragen für dieselbe Straße. Jetzt reicht eine, und die
   // engere Sicht wird hier herausgeschnitten.
-  const kandidaten = [params.filter, ...(BREITER[endpoint]?.[params.filter] || [])]
-  let beste = null
-  for (const [k, eintrag] of cache) {
-    if (!k.startsWith(praefix)) continue
-    if ((Date.now() - eintrag.ts) > CACHE_TTL_MS) continue
-    const rest = k.slice(praefix.length)
+  const candidates = [params.filter, ...(WIDER_FILTERS[endpoint]?.[params.filter] || [])]
+  let best = null
+  for (const [k, payload] of cache.fresh()) {
+    if (!k.startsWith(prefix)) continue
+    const rest = k.slice(prefix.length)
     const i = rest.lastIndexOf('|')
     if (i < 0) continue
     const r = Number(rest.slice(0, i))
     const f = rest.slice(i + 1)
     if (!Number.isFinite(r) || r < params.radius) continue
-    if (!kandidaten.includes(f)) continue
+    if (!candidates.includes(f)) continue
     // Gleicher Filter gewinnt vor einem weiteren; sonst der kleinste Radius.
-    const rang = f === params.filter ? 0 : 1
-    if (!beste || rang < beste.rang || (rang === beste.rang && r < beste.radius)) {
-      beste = { radius: r, rang, filter: f, payload: eintrag.payload }
+    const rank = f === params.filter ? 0 : 1
+    if (!best || rank < best.rank || (rank === best.rank && r < best.radius)) {
+      best = { radius: r, rank, filter: f, payload }
     }
   }
-  if (!beste) return null
-  if (beste.filter === params.filter) return beste
-  const eng = ENGER[endpoint]?.[params.filter]
-  if (!eng) return null
-  return { ...beste, payload: { ...beste.payload, features: (beste.payload.features || []).filter(eng) } }
+  if (!best) return null
+  if (best.filter === params.filter) return best
+  const narrow = NARROW_BY[endpoint]?.[params.filter]
+  if (!narrow) return null
+  return { ...best, payload: { ...best.payload, features: (best.payload.features || []).filter(narrow) } }
 }
 
 /** Welcher gespeicherte Filter enthält den angefragten? */
-const BREITER = {
+const WIDER_FILTERS = {
   ways: { walkable: ['all'] },
 }
 
 /** Wie man aus dem weiteren Satz den engeren herausschneidet. */
-const ENGER = {
+const NARROW_BY = {
   ways: {
     walkable: (f) => /^(footway|path|pedestrian|residential|service|living_street|cycleway|track|unclassified|tertiary)$/
       .test(String(f?.tags?.highway || '')),
   },
 }
 
-function cacheGet(key) {
-  const entry = cache.get(key)
-  if (!entry) return null
-  if ((Date.now() - entry.ts) > CACHE_TTL_MS) {
-    cache.delete(key)
-    return null
-  }
-  return entry.payload
-}
-
 function cachePut(key, payload) {
-  const eintrag = { ts: Date.now(), payload }
-  cache.set(key, eintrag)
-  // simple Size-Cap, evictet ältesten Eintrag
-  if (cache.size > 500) {
-    const oldest = cache.keys().next().value
-    cache.delete(oldest)
-  }
-  plattePut(key, eintrag)   // fire and forget
+  const entry = { ts: Date.now(), payload }
+  const json = JSON.stringify(entry)
+  cache.set(key, entry, json.length)
+  diskPut(key, json)   // fire and forget
 }
 
 // ───────────────────────────────────────────────────────────────────────
@@ -214,44 +204,44 @@ function cachePut(key, payload) {
 // aktueller Verfassung minutenlang oder gar nicht. Die Antworten sind ein paar
 // hundert Kilobyte und ändern sich in Monaten kaum; sie gehören auf Platte.
 
-const HIER = dirname(fileURLToPath(import.meta.url))
-const CACHE_DIR = process.env.AJNA_GEO_CACHE_DIR || join(HIER, '..', '.cache', 'geo')
-const CACHE_MAX_DATEIEN = parseInt(process.env.AJNA_GEO_CACHE_MAX || '4000', 10)
+const HERE = dirname(fileURLToPath(import.meta.url))
+const CACHE_DIR = process.env.AJNA_GEO_CACHE_DIR || join(HERE, '..', '.cache', 'geo')
+const CACHE_MAX_FILES = parseInt(process.env.AJNA_GEO_CACHE_MAX || '4000', 10)
 
-const dateiFuer = (key) => join(CACHE_DIR, createHash('sha1').update(key).digest('hex') + '.json')
+const fileFor = (key) => join(CACHE_DIR, createHash('sha1').update(key).digest('hex') + '.json')
 
 /**
  * Eintrag von Platte lesen — OHNE Ablauf-Prüfung. Die macht der Aufrufer:
  * frisch wird normal ausgeliefert, abgelaufen dient als Notnagel.
- * @returns {{ts:number, payload:object}|null}
+ * @returns {{entry:{ts:number, payload:object}, jsonLength:number}|null}
  */
-async function plattenGet(key) {
+async function diskGet(key) {
   try {
-    const roh = await readFile(dateiFuer(key), 'utf8')
-    const e = JSON.parse(roh)
-    return (e && Number.isFinite(e.ts) && e.payload) ? e : null
+    const raw = await readFile(fileFor(key), 'utf8')
+    const e = JSON.parse(raw)
+    return (e && Number.isFinite(e.ts) && e.payload) ? { entry: e, jsonLength: raw.length } : null
   } catch { return null }   // nicht vorhanden oder kaputt — beides „kein Treffer"
 }
 
-let _aufraeumen = 0
-async function plattePut(key, eintrag) {
+let _diskWrites = 0
+async function diskPut(key, json) {
   try {
     await mkdir(CACHE_DIR, { recursive: true })
-    await writeFile(dateiFuer(key), JSON.stringify(eintrag), 'utf8')
+    await writeFile(fileFor(key), json, 'utf8')
   } catch (err) {
     console.warn(`[geo] Platten-Cache nicht schreibbar: ${err?.message || err}`)
     return
   }
   // Nicht bei jedem Schreiben aufräumen — jede 50. Ablage reicht.
-  if (++_aufraeumen % 50 !== 0) return
+  if (++_diskWrites % 50 !== 0) return
   try {
-    const dateien = await readdir(CACHE_DIR)
-    if (dateien.length <= CACHE_MAX_DATEIEN) return
-    const mitAlter = await Promise.all(dateien.map(async f => {
+    const files = await readdir(CACHE_DIR)
+    if (files.length <= CACHE_MAX_FILES) return
+    const withAge = await Promise.all(files.map(async f => {
       try { return { f, t: (await stat(join(CACHE_DIR, f))).mtimeMs } } catch { return null }
     }))
-    const sortiert = mitAlter.filter(Boolean).sort((a, b) => a.t - b.t)
-    for (const { f } of sortiert.slice(0, sortiert.length - CACHE_MAX_DATEIEN)) {
+    const sorted = withAge.filter(Boolean).sort((a, b) => a.t - b.t)
+    for (const { f } of sorted.slice(0, sorted.length - CACHE_MAX_FILES)) {
       await unlink(join(CACHE_DIR, f)).catch(() => {})
     }
   } catch (err) {
@@ -265,13 +255,13 @@ async function plattePut(key, eintrag) {
 // Kulisse, POI-Bridge und Director fragen dieselbe Gegend gern gleichzeitig ab.
 // Ohne Bündelung wären das drei Overpass-Aufrufe, die sich gegenseitig ins
 // Rate-Limit treiben — und drei Wartezeiten statt einer.
-const laufend = new Map()   // key → Promise<osm-JSON>
+const inFlight = new Map()   // key → Promise<osm-JSON>
 
-function overpassGebuendelt(key, ql) {
-  const da = laufend.get(key)
-  if (da) return da
-  const p = overpassQuery(ql).finally(() => laufend.delete(key))
-  laufend.set(key, p)
+function overpassShared(key, ql) {
+  const pending = inFlight.get(key)
+  if (pending) return pending
+  const p = overpassQuery(ql).finally(() => inFlight.delete(key))
+  inFlight.set(key, p)
   return p
 }
 
@@ -407,15 +397,16 @@ async function handleQuery(req, res, endpoint, defaultFilter, outDirective = 'ou
   catch (err) { return res.status(400).json({ error: err.message }) }
 
   const key = cacheKey(endpoint, params.lat, params.lon, params.radius, params.filter)
-  const hit = cacheGet(key)
+  const hit = cache.get(key)
   if (hit) return res.json({ ...hit, source: 'cache' })
 
   // Platte vor Netz: nach einem Neustart ist der Speicher-Cache leer, die
   // Antworten von gestern liegen aber noch da.
-  const vonPlatte = await plattenGet(key)
-  if (vonPlatte && (Date.now() - vonPlatte.ts) <= CACHE_TTL_MS) {
-    cache.set(key, vonPlatte)
-    return res.json({ ...vonPlatte.payload, source: 'cache-disk' })
+  const stored = await diskGet(key)
+  const fromDisk = stored?.entry
+  if (fromDisk && (Date.now() - fromDisk.ts) <= CACHE_TTL_MS) {
+    cache.set(key, fromDisk, stored.jsonLength)
+    return res.json({ ...fromDisk.payload, source: 'cache-disk' })
   }
 
   // GRÖSSERE ANTWORT WIEDERVERWENDEN.
@@ -429,9 +420,9 @@ async function handleQuery(req, res, endpoint, defaultFilter, outDirective = 'ou
   // Ein größerer Umkreis ENTHÄLT den kleineren. Die Extra-Elemente am Rand
   // stören niemanden: Die Kulisse zeichnet ohnehin nur, was in Sicht ist, und
   // ein Wegegraph mit ein paar Straßen mehr ist kein Fehler, sondern Auswahl.
-  const groesser = groessererTreffer(endpoint, params)
-  if (groesser) {
-    return res.json({ ...groesser.payload, source: 'cache-weiter', radiusIst: groesser.radius })
+  const wider = findWiderHit(endpoint, params)
+  if (wider) {
+    return res.json({ ...wider.payload, source: 'cache-weiter', radiusIst: wider.radius })
   }
 
   // BBOX statt `around:` — Overpass kann die Bounding-Box direkt über seinen
@@ -446,23 +437,23 @@ async function handleQuery(req, res, endpoint, defaultFilter, outDirective = 'ou
     (params.lat - dLat).toFixed(6), (params.lon - dLon).toFixed(6),
     (params.lat + dLat).toFixed(6), (params.lon + dLon).toFixed(6),
   ].join(',')
-  const anweisungen = Array.isArray(params.filterQL) ? params.filterQL : [params.filterQL]
+  const statements = Array.isArray(params.filterQL) ? params.filterQL : [params.filterQL]
   const ql = `[out:json][timeout:60];
 (
-${anweisungen.map(a => `  ${a}(${bbox});`).join('\n')}
+${statements.map(a => `  ${a}(${bbox});`).join('\n')}
 );
 ${outDirective}`
 
   let osm
   try {
-    osm = await overpassGebuendelt(key, ql)
+    osm = await overpassShared(key, ql)
   } catch (err) {
     // Notnagel: lieber alte Daten als eine leere Ebene. Overpass fällt
     // regelmäßig für Minuten aus; Gebäude und Straßen sind derweil unverändert.
-    if (vonPlatte) {
-      const alterMin = Math.round((Date.now() - vonPlatte.ts) / 60000)
-      console.warn(`[geo] Overpass aus — liefere ${alterMin} min alten Cache für ${endpoint}`)
-      return res.json({ ...vonPlatte.payload, source: 'cache-stale', staleMinutes: alterMin })
+    if (fromDisk) {
+      const ageMin = Math.round((Date.now() - fromDisk.ts) / 60000)
+      console.warn(`[geo] Overpass aus — liefere ${ageMin} min alten Cache für ${endpoint}`)
+      return res.json({ ...fromDisk.payload, source: 'cache-stale', staleMinutes: ageMin })
     }
     return res.status(502).json({ error: `overpass: ${err.message}` })
   }
@@ -498,7 +489,9 @@ export function mountGeoRoutes(app) {
       overpass: OVERPASS_URL,
       maxRadiusM: MAX_RADIUS_M,
       filters: FILTER_SETS,
-      cacheSize: cache.size
+      cacheSize: cache.size,
+      cacheMb: Math.round(cache.bytes / 104857.6) / 10,
+      cacheMaxMb: MEMORY_MB
     })
   })
 
